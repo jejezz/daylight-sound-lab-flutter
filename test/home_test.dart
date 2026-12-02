@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fake_audio_engine.dart';
+
 Future<FileHistory> _history({Map<String, Object> initial = const {}, DateTime Function()? clock}) async {
   SharedPreferences.setMockInitialValues(initial);
   return FileHistory(await SharedPreferences.getInstance(), clock: clock);
@@ -68,7 +70,7 @@ void main() {
           locale: locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: HomeScreen(history: history, onAbout: () {}),
+          home: HomeScreen(history: history, engine: FakeAudioEngine(), onAbout: () {}),
         );
 
     testWidgets('drop zone and history are shown even when history is empty', (tester) async {

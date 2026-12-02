@@ -17,5 +17,12 @@
   "history": "clockCounterClockwise",
   "clear": "trash",
   "remove": "x",
-  "missing": "warningCircle"
+  "missing": "warningCircle",
+  "play": "play",
+  "pause": "pause",
+  "stop": "stop",
+  "skipBack": "skipBack",
+  "speakerHigh": "speakerHigh",
+  "speakerLow": "speakerLow",
+  "speakerMute": "speakerSlash"
 }

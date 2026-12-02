@@ -4,8 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 오디오로 여는 파일 확장자 (소문자, 점 없이). 엔진(symphonia)이 붙으면 실제 지원 목록에 맞춘다.
-const kAudioExtensions = {'wav', 'mp3', 'flac', 'ogg', 'oga', 'opus', 'm4a', 'aac', 'aif', 'aiff', 'wma'};
+/// 오디오로 여는 파일 확장자 (소문자, 점 없이). 엔진(symphonia 0.6, `all` 기능)이 읽는 형식에 맞춘다:
+/// Opus·WMA는 symphonia가 디코딩하지 못해 뺐다.
+const kAudioExtensions = {'wav', 'mp3', 'flac', 'ogg', 'oga', 'm4a', 'aac', 'aif', 'aiff', 'caf'};
 
 bool isAudioPath(String path) {
   final ext = p.extension(path).toLowerCase();

@@ -50,6 +50,9 @@ dependencies:
   desktop_drop: ^0.8.4
   file_selector: ^1.1.0
   path: ^1.9.1
+  sound_lab_engine:
+    path: rust_builder
+  flutter_rust_bridge: 2.13.0
 
 dev_dependencies:
   flutter_test:

@@ -1,0 +1,23 @@
+# cargo-about 설정 — tool/licenses/rust_licenses.py가 쓴다 (licensing.md §2–3).
+# GPL·LGPL은 넣지 않는다 (Rust 크레이트는 정적으로 링크되므로 LGPL도 안 된다).
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Zlib",
+    "0BSD",
+    "Unlicense",
+    "Unicode-3.0",
+    # symphonia: 파일 단위 copyleft. 고치지 않고 쓰며, 소스 위치를 라이선스 화면에 적는다.
+    "MPL-2.0",
+]
+# 릴리스 대상 플랫폼 (CI: Windows x64, Linux x64, macOS universal).
+targets = [
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true

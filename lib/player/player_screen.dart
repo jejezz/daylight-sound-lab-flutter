@@ -1,0 +1,404 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+
+import '../l10n/app_localizations.dart';
+import '../theme/app_icons.dart';
+import '../theme/app_theme.dart';
+import '../window/focus_tint.dart';
+import 'audio_engine.dart';
+
+/// 표의 숫자처럼 자릿수를 맞춘다 (fonts.md §4).
+const _tabular = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
+
+/// 파일 하나를 재생하는 화면. 열기 → 정보·탐색 막대·재생 단추.
+/// 단축키: Space 재생/일시정지, ←/→ 5초, Home 처음으로, Esc 돌아가기.
+class PlayerScreen extends StatefulWidget {
+  const PlayerScreen({
+    super.key,
+    required this.path,
+    required this.engine,
+    this.pollInterval = const Duration(milliseconds: 50),
+  });
+
+  final String path;
+  final AudioEngine engine;
+
+  /// 위치를 읽는 간격. 테스트에서 줄이거나 늘린다.
+  final Duration pollInterval;
+
+  @override
+  State<PlayerScreen> createState() => _PlayerScreenState();
+}
+
+class _PlayerScreenState extends State<PlayerScreen> {
+  static const _step = Duration(seconds: 5);
+
+  PlaybackSession? _session;
+  String? _openError;
+  PlaybackStatus _status = const PlaybackStatus(
+    position: Duration.zero,
+    playing: false,
+    finished: false,
+  );
+  Timer? _poll;
+  double _volume = 1.0;
+
+  /// 탐색 막대를 끄는 동안의 값(밀리초). 놓을 때 한 번만 seek한다.
+  double? _dragMs;
+
+  @override
+  void initState() {
+    super.initState();
+    _open();
+  }
+
+  Future<void> _open() async {
+    try {
+      final session = await widget.engine.open(widget.path);
+      if (!mounted) {
+        session.dispose();
+        return;
+      }
+      setState(() => _session = session);
+      session.setVolume(_volume);
+      session.play();
+      _poll = Timer.periodic(widget.pollInterval, (_) => _refresh());
+      _refresh();
+    } on AudioOpenException catch (e) {
+      if (mounted) setState(() => _openError = e.message);
+    }
+  }
+
+  void _refresh() {
+    final status = _session?.status();
+    if (status != null && status != _status && mounted) {
+      setState(() => _status = status);
+    }
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _session?.dispose();
+    super.dispose();
+  }
+
+  Duration? get _duration => _session?.info.duration;
+
+  void _togglePlay() {
+    final s = _session;
+    if (s == null) return;
+    _status.playing ? s.pause() : s.play();
+    _refresh();
+  }
+
+  void _stop() {
+    final s = _session;
+    if (s == null) return;
+    s.pause();
+    s.seek(Duration.zero);
+    _refresh();
+  }
+
+  void _seek(Duration to) {
+    final s = _session;
+    if (s == null) return;
+    final max = _duration;
+    var target = to < Duration.zero ? Duration.zero : to;
+    if (max != null && target > max) target = max;
+    s.seek(target);
+    _refresh();
+  }
+
+  void _setVolume(double v) {
+    setState(() => _volume = v);
+    _session?.setVolume(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.space): _togglePlay,
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+            _seek(_status.position - _step),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+            _seek(_status.position + _step),
+        const SingleActivator(LogicalKeyboardKey.home): () =>
+            _seek(Duration.zero),
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(context).maybePop(),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          appBar: AppBar(
+            flexibleSpace: const FocusTint(),
+            title: Text(l10n.playerTitle),
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 880),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: _openError != null
+                    ? _OpenError(path: widget.path, message: _openError!)
+                    : _session == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : _body(context, l10n, _session!),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _body(
+    BuildContext context,
+    AppLocalizations l10n,
+    PlaybackSession session,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final info = session.info;
+    final duration = info.duration;
+    final positionMs = _dragMs ?? _status.position.inMilliseconds.toDouble();
+    final maxMs = (duration?.inMilliseconds ?? 0).toDouble();
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _FileHeader(path: widget.path, info: info),
+        const SizedBox(height: AppSpacing.xxl),
+        if (_status.error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+            child: Text(
+              l10n.playerError(_status.error!),
+              style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+            ),
+          ),
+        Slider(
+          key: const ValueKey('seek'),
+          value: maxMs <= 0 ? 0 : positionMs.clamp(0, maxMs),
+          max: maxMs <= 0 ? 1 : maxMs,
+          onChanged: maxMs <= 0 ? null : (v) => setState(() => _dragMs = v),
+          onChangeEnd: maxMs <= 0
+              ? null
+              : (v) {
+                  _seek(Duration(milliseconds: v.round()));
+                  setState(() => _dragMs = null);
+                },
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          child: Row(
+            children: [
+              Text(
+                formatPosition(Duration(milliseconds: positionMs.round())),
+                key: const ValueKey('position'),
+                style: _tabular.merge(theme.textTheme.bodySmall),
+              ),
+              const Spacer(),
+              Text(
+                duration == null ? '--:--' : formatPosition(duration),
+                key: const ValueKey('duration'),
+                style: _tabular.merge(theme.textTheme.bodySmall),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Row(
+          children: [
+            const Spacer(),
+            IconButton(
+              tooltip: l10n.playerRestart,
+              icon: const AppIcon(AppIcons.skipBack),
+              onPressed: () => _seek(Duration.zero),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            SizedBox.square(
+              dimension: 56,
+              child: IconButton.filled(
+                key: const ValueKey('playPause'),
+                tooltip: _status.playing ? l10n.playerPause : l10n.playerPlay,
+                iconSize: 28,
+                icon: AppIcon(_status.playing ? AppIcons.pause : AppIcons.play),
+                onPressed: _togglePlay,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            IconButton(
+              tooltip: l10n.playerStop,
+              icon: const AppIcon(AppIcons.stop),
+              onPressed: _stop,
+            ),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: _VolumeControl(volume: _volume, onChanged: _setVolume),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        Text(
+          l10n.playerShortcutsHint,
+          style: theme.textTheme.labelSmall,
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+}
+
+class _FileHeader extends StatelessWidget {
+  const _FileHeader({required this.path, required this.info});
+
+  final String path;
+  final AudioInfo info;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final facts = [
+      info.codec,
+      l10n.playerSampleRate(
+        (info.sampleRate / 1000).toStringAsFixed(
+          info.sampleRate % 1000 == 0 ? 0 : 1,
+        ),
+      ),
+      switch (info.channels) {
+        1 => l10n.playerMono,
+        2 => l10n.playerStereo,
+        final n => l10n.playerChannels(n),
+      },
+      if (info.bitsPerSample != null) l10n.playerBits(info.bitsPerSample!),
+    ];
+    return Row(
+      children: [
+        Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(
+            color: scheme.primary.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(AppRadius.tile),
+          ),
+          child: Center(
+            child: AppIcon(AppIcons.audioFile, size: 32, color: scheme.primary),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.lg),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 파일 이름은 사용자 콘텐츠라 시스템 글꼴 (fonts.md §3).
+              Text(
+                p.basename(path),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppFonts.userContent.merge(theme.textTheme.titleLarge),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                facts.join(' · '),
+                key: const ValueKey('facts'),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _VolumeControl extends StatelessWidget {
+  const _VolumeControl({required this.volume, required this.onChanged});
+
+  final double volume;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final icon = volume == 0
+        ? AppIcons.speakerMute
+        : (volume < 0.5 ? AppIcons.speakerLow : AppIcons.speakerHigh);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AppIcon(
+          icon,
+          size: 20,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        SizedBox(
+          width: 140,
+          child: Slider(
+            key: const ValueKey('volume'),
+            value: volume,
+            label: l10n.playerVolume,
+            semanticFormatterCallback: (v) =>
+                '${l10n.playerVolume} ${(v * 100).round()}%',
+            onChanged: onChanged,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _OpenError extends StatelessWidget {
+  const _OpenError({required this.path, required this.message});
+
+  final String path;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppIcon(AppIcons.missing, size: 48, color: theme.colorScheme.error),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            l10n.playerOpenFailed(p.basename(path)),
+            style: theme.textTheme.titleMedium,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          SelectableText(
+            message,
+            style: theme.textTheme.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          FilledButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+            child: Text(l10n.playerBack),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 재생 위치 표시: 1시간 미만은 m:ss, 그 이상은 h:mm:ss.
+String formatPosition(Duration d) {
+  final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return h > 0 ? '$h:${two(m)}:${two(s)}' : '${d.inMinutes}:${two(s)}';
+}

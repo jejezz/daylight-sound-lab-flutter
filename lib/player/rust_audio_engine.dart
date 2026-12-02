@@ -1,0 +1,71 @@
+import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' show AnyhowException;
+
+import '../src/rust/api/player.dart' as rust;
+import '../src/rust/frb_generated.dart';
+import 'audio_engine.dart';
+
+/// Rust 엔진(`rust/src/api/player.rs`: symphonia 디코딩 → rubato 리샘플 → cpal 출력)을 [AudioEngine]으로 감싼다.
+class RustAudioEngine implements AudioEngine {
+  RustAudioEngine._();
+
+  /// 네이티브 라이브러리를 한 번 읽는다. `runApp` 전에 부른다.
+  static Future<RustAudioEngine> init() async {
+    await RustLib.init();
+    return RustAudioEngine._();
+  }
+
+  @override
+  Future<PlaybackSession> open(String path) async {
+    try {
+      final player = await rust.AudioPlayer.open(path: path);
+      final i = player.info();
+      return _RustSession(
+        player,
+        AudioInfo(
+          codec: i.codec,
+          sampleRate: i.sampleRate,
+          channels: i.channels,
+          bitsPerSample: i.bitsPerSample,
+          duration: i.durationMs == null ? null : Duration(milliseconds: i.durationMs!),
+        ),
+      );
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
+}
+
+class _RustSession implements PlaybackSession {
+  _RustSession(this._player, this.info);
+
+  final rust.AudioPlayer _player;
+
+  @override
+  final AudioInfo info;
+
+  @override
+  void play() => _player.play();
+
+  @override
+  void pause() => _player.pause();
+
+  @override
+  void seek(Duration position) => _player.seek(positionMs: position.inMilliseconds);
+
+  @override
+  void setVolume(double volume) => _player.setVolume(volume: volume.clamp(0.0, 1.0));
+
+  @override
+  PlaybackStatus status() {
+    final s = _player.status();
+    return PlaybackStatus(
+      position: Duration(milliseconds: s.positionMs),
+      playing: s.playing,
+      finished: s.finished,
+      error: s.error,
+    );
+  }
+
+  @override
+  void dispose() => _player.dispose();
+}

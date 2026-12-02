@@ -231,7 +231,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get homeDropFormats =>
-      'WAV · MP3 · FLAC · OGG · Opus · M4A · AAC · AIFF · WMA';
+      'WAV · MP3 · FLAC · OGG · M4A · AAC · AIFF · CAF';
 
   @override
   String get fileTypeAudio => '오디오 파일';
@@ -271,4 +271,60 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get historyUndo => '되돌리기';
+
+  @override
+  String get playerTitle => '재생';
+
+  @override
+  String get playerPlay => '재생';
+
+  @override
+  String get playerPause => '일시정지';
+
+  @override
+  String get playerStop => '정지';
+
+  @override
+  String get playerRestart => '처음으로';
+
+  @override
+  String get playerVolume => '음량';
+
+  @override
+  String playerSampleRate(String khz) {
+    return '$khz kHz';
+  }
+
+  @override
+  String get playerMono => '모노';
+
+  @override
+  String get playerStereo => '스테레오';
+
+  @override
+  String playerChannels(int count) {
+    return '$count채널';
+  }
+
+  @override
+  String playerBits(int bits) {
+    return '$bits비트';
+  }
+
+  @override
+  String playerError(String message) {
+    return '재생 오류: $message';
+  }
+
+  @override
+  String playerOpenFailed(String name) {
+    return '$name 파일을 열 수 없습니다';
+  }
+
+  @override
+  String get playerBack => '돌아가기';
+
+  @override
+  String get playerShortcutsHint =>
+      'Space 재생·일시정지  ·  ←/→ 5초 이동  ·  Home 처음으로  ·  Esc 돌아가기';
 }

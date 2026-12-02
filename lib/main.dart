@@ -15,10 +15,13 @@ import 'package:window_manager/window_manager.dart';
 import 'about/about_dialog.dart';
 import 'about/app_menu_bar.dart';
 import 'about/extra_licenses.dart';
+import 'about/rust_licenses.dart';
 import 'app_identity.dart';
 import 'home/file_history.dart';
 import 'home/home_screen.dart';
 import 'l10n/app_localizations.dart';
+import 'player/audio_engine.dart';
+import 'player/rust_audio_engine.dart';
 import 'settings/app_settings.dart';
 import 'theme/app_theme.dart';
 import 'update/update_scope.dart';
@@ -30,6 +33,7 @@ final bool _isDesktop = Platform.isMacOS || Platform.isWindows || Platform.isLin
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerExtraLicenses();
+  registerRustLicenses();
 
   // 창을 실제로 보일 준비(위치·크기 계산)가 끝나면 호출할 함수. 첫 프레임이 그려지기 전에 부르면
   // 테마가 입혀지지 않은 빈 화면이 잠깐 보였다가 바뀌는 깜빡임이 생기므로, 첫 프레임 뒤로 미룬다
@@ -42,10 +46,11 @@ Future<void> main() async {
 
   final settings = await AppSettings.load();
   final history = FileHistory(await SharedPreferences.getInstance());
+  final engine = await RustAudioEngine.init();
   // 데스크톱이 아니거나 UPDATE_SERVER 가 비어 있으면 null — 업데이트 확인 없음.
   final updates = await UpdateService.create();
   // UpdateScope 는 MaterialApp 위에 둔다 — 정보 창이 이것을 읽어 "업데이트 확인" 단추를 붙인다.
-  runApp(UpdateScope(service: updates, child: App(settings: settings, history: history, updates: updates)));
+  runApp(UpdateScope(service: updates, child: App(settings: settings, history: history, engine: engine, updates: updates)));
 
   if (showWindow != null) {
     final show = showWindow;
@@ -94,10 +99,11 @@ Future<Future<void> Function()> _prepareWindow() async {
 }
 
 class App extends StatefulWidget {
-  const App({super.key, required this.settings, required this.history, this.updates});
+  const App({super.key, required this.settings, required this.history, required this.engine, this.updates});
 
   final AppSettings settings;
   final FileHistory history;
+  final AudioEngine engine;
   final UpdateService? updates;
 
   @override
@@ -176,7 +182,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
             onCheckForUpdates: widget.updates == null ? null : _checkForUpdates,
             child: child!,
           ),
-          home: HomeScreen(history: widget.history, onAbout: _showAbout),
+          home: HomeScreen(history: widget.history, engine: widget.engine, onAbout: _showAbout),
         ),
       ),
     );

@@ -9,12 +9,28 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
 
 - 표시 이름 `Daylight Sound Lab`, 패키지 `daylight_sound_lab`, 식별자 `art.zoomon.daylightsoundlab`
   (macOS Debug 빌드는 `.dev`가 붙는다).
-- 구조: 화면은 Flutter, 오디오 엔진(재생·녹음·디코딩·DSP)은 Rust로 만들어 FFI로 붙인다
-  (flutter_rust_bridge + cpal·symphonia·rubato 예정, 아직 없음). 오디오 콜백 안에서는 할당·락·Dart 호출을 하지 않는다.
+- 구조: 화면은 Flutter, 오디오 엔진은 Rust(`rust/`, 크레이트 `sound_lab_engine`)이고 flutter_rust_bridge 2.13.0으로 붙인다.
+  빌드는 `rust_builder/`(cargokit)가 `flutter build` 안에서 cargo를 부른다.
+  - Dart에 보이는 API는 `rust/src/api/` 뿐이다(`api/player.rs`의 `AudioPlayer`). 바꾸면
+    `flutter_rust_bridge_codegen generate`로 `lib/src/rust/`와 `rust/src/frb_generated.rs`를 다시 만들어 함께 커밋한다
+    (`cargo install flutter_rust_bridge_codegen --version 2.13.0`, pubspec의 `flutter_rust_bridge`와 같은 버전).
+  - 재생: `rust/src/engine/` — 디코더 스레드(symphonia 0.6 → 스테레오 → rubato 5 리샘플) → rtrb 링 버퍼(0.5초) →
+    cpal 0.18 출력 콜백. 콜백은 링 버퍼와 원자 변수만 만진다(할당·락·Dart 호출 없음). 탐색은 세대 번호로 콜백이
+    버퍼를 비운 뒤 디코더가 정확한 위치(SeekMode::Accurate + 앞 프레임 버림)에서 다시 채운다.
+  - 시간은 API에서 ms 단위 u32다(Dart `int`). 화면은 `lib/player/audio_engine.dart` 인터페이스만 보고,
+    위젯 테스트는 `test/fake_audio_engine.dart`를 쓴다.
+  - 테스트: `cd rust && cargo test`(장치 불필요), 실제 장치 재생은 `cargo test -- --ignored`.
+  - 지원 형식은 symphonia가 읽는 것만: WAV·AIFF·CAF·FLAC·MP3·AAC/M4A(ALAC 포함)·OGG Vorbis. Opus·WMA는 안 된다
+    (`kAudioExtensions`).
+  - **Rust 의존성을 바꾸면** `python tool/licenses/rust_licenses.py`(cargo-about, `rust/about.toml`)를 다시 돌려
+    `assets/licenses/rust-crates.json`을 함께 커밋한다. 정보 창의 오픈소스 라이선스 화면에 크레이트별로 나온다
+    (`lib/about/rust_licenses.dart`). 받아들이는 라이선스 목록은 `rust/about.toml`의 `accepted`이고 GPL·LGPL은 넣지 않는다
+    (Rust 크레이트는 정적 링크라 LGPL도 안 된다). symphonia는 MPL-2.0이다 — 고치지 않고 쓰며 소스 위치를 라이선스 화면에 적는다.
+  - Linux 빌드에는 `libasound2-dev`가 필요하다(cpal의 ALSA). 릴리스 워크플로에 넣어 두었다.
 - **메인 화면(`lib/home/home_screen.dart`)은 항상 Drop Zone(위) + History(아래, 지우기 버튼)로 구성한다.** History가
   비어 있어도 칸과 제목 줄은 남긴다. 창 전체가 드롭 영역이고 ⌘O/Ctrl+O로 연다. History(`lib/home/file_history.dart`,
   설정 키 `file_history`, 최신순 최대 50줄)는 사라진 파일도 "파일 없음"으로 남기며, 지우기는 확인 창 없이 스낵바
-  [되돌리기]를 준다. 분석·재생 화면이 생기면 `_HomeScreenState._open`에서 넘긴다.
+  [되돌리기]를 준다. 열면(놓기·고르기·기록 누르기) 첫 파일이 재생 화면(`lib/player/player_screen.dart`)으로 열린다.
 - 렌더링은 Impeller를 끄고 Skia를 쓴다: Windows `windows/runner/main.cpp`의
   `set_impeller_switch(Disabled)`, macOS `Info.plist`의 `FLTEnableImpeller = false`. Linux는 Flutter 기본(Skia).
   daylight-notebook에서 Impeller가 Windows 시작을 약 1.3초 늦추고 macOS 한글 글리프 아틀라스로 메모리를 더 썼기 때문이다.

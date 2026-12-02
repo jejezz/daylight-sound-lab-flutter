@@ -239,7 +239,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeDropFormats =>
-      'WAV · MP3 · FLAC · OGG · Opus · M4A · AAC · AIFF · WMA';
+      'WAV · MP3 · FLAC · OGG · M4A · AAC · AIFF · CAF';
 
   @override
   String get fileTypeAudio => 'Audio files';
@@ -281,4 +281,60 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyUndo => 'Undo';
+
+  @override
+  String get playerTitle => 'Player';
+
+  @override
+  String get playerPlay => 'Play';
+
+  @override
+  String get playerPause => 'Pause';
+
+  @override
+  String get playerStop => 'Stop';
+
+  @override
+  String get playerRestart => 'Back to start';
+
+  @override
+  String get playerVolume => 'Volume';
+
+  @override
+  String playerSampleRate(String khz) {
+    return '$khz kHz';
+  }
+
+  @override
+  String get playerMono => 'Mono';
+
+  @override
+  String get playerStereo => 'Stereo';
+
+  @override
+  String playerChannels(int count) {
+    return '$count channels';
+  }
+
+  @override
+  String playerBits(int bits) {
+    return '$bits-bit';
+  }
+
+  @override
+  String playerError(String message) {
+    return 'Playback error: $message';
+  }
+
+  @override
+  String playerOpenFailed(String name) {
+    return 'Can\'t open $name';
+  }
+
+  @override
+  String get playerBack => 'Back';
+
+  @override
+  String get playerShortcutsHint =>
+      'Space play/pause  ·  ←/→ 5 s  ·  Home start  ·  Esc back';
 }

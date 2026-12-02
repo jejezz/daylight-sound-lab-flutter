@@ -485,7 +485,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeDropFormats.
   ///
   /// In ko, this message translates to:
-  /// **'WAV · MP3 · FLAC · OGG · Opus · M4A · AAC · AIFF · WMA'**
+  /// **'WAV · MP3 · FLAC · OGG · M4A · AAC · AIFF · CAF'**
   String get homeDropFormats;
 
   /// No description provided for @fileTypeAudio.
@@ -547,6 +547,96 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'되돌리기'**
   String get historyUndo;
+
+  /// No description provided for @playerTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'재생'**
+  String get playerTitle;
+
+  /// No description provided for @playerPlay.
+  ///
+  /// In ko, this message translates to:
+  /// **'재생'**
+  String get playerPlay;
+
+  /// No description provided for @playerPause.
+  ///
+  /// In ko, this message translates to:
+  /// **'일시정지'**
+  String get playerPause;
+
+  /// No description provided for @playerStop.
+  ///
+  /// In ko, this message translates to:
+  /// **'정지'**
+  String get playerStop;
+
+  /// No description provided for @playerRestart.
+  ///
+  /// In ko, this message translates to:
+  /// **'처음으로'**
+  String get playerRestart;
+
+  /// No description provided for @playerVolume.
+  ///
+  /// In ko, this message translates to:
+  /// **'음량'**
+  String get playerVolume;
+
+  /// No description provided for @playerSampleRate.
+  ///
+  /// In ko, this message translates to:
+  /// **'{khz} kHz'**
+  String playerSampleRate(String khz);
+
+  /// No description provided for @playerMono.
+  ///
+  /// In ko, this message translates to:
+  /// **'모노'**
+  String get playerMono;
+
+  /// No description provided for @playerStereo.
+  ///
+  /// In ko, this message translates to:
+  /// **'스테레오'**
+  String get playerStereo;
+
+  /// No description provided for @playerChannels.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}채널'**
+  String playerChannels(int count);
+
+  /// No description provided for @playerBits.
+  ///
+  /// In ko, this message translates to:
+  /// **'{bits}비트'**
+  String playerBits(int bits);
+
+  /// No description provided for @playerError.
+  ///
+  /// In ko, this message translates to:
+  /// **'재생 오류: {message}'**
+  String playerError(String message);
+
+  /// No description provided for @playerOpenFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name} 파일을 열 수 없습니다'**
+  String playerOpenFailed(String name);
+
+  /// No description provided for @playerBack.
+  ///
+  /// In ko, this message translates to:
+  /// **'돌아가기'**
+  String get playerBack;
+
+  /// No description provided for @playerShortcutsHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'Space 재생·일시정지  ·  ←/→ 5초 이동  ·  Home 처음으로  ·  Esc 돌아가기'**
+  String get playerShortcutsHint;
 }
 
 class _AppLocalizationsDelegate

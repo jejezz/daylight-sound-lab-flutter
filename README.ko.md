@@ -75,3 +75,5 @@ flutter run -d macos
 ## 라이선스
 
 [MIT](LICENSE) © 2026 Jongyun Ahn
+
+오디오 엔진은 [Symphonia](https://github.com/pdeljanov/Symphonia)(MPL-2.0, 고치지 않고 사용)와 MIT·Apache-2.0 등의 Rust 크레이트를 씁니다. 원문과 소스 위치는 앱의 **정보 → 오픈소스 라이선스**에 있습니다(`tool/licenses/rust_licenses.py`로 생성). 번들 글꼴: [고운돋움](https://github.com/yangheeryu/Gowun-Dodum)(SIL OFL 1.1). UI 아이콘: [Phosphor Icons](https://phosphoricons.com)(MIT).

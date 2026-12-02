@@ -1,0 +1,85 @@
+//! Dart에 보이는 재생 API (flutter_rust_bridge). 실제 일은 `crate::engine`이 한다.
+//! 시간은 ms 단위 u32로 주고받는다 (Dart에서 BigInt가 아닌 int가 되도록; 약 49일까지).
+
+use std::path::PathBuf;
+
+use flutter_rust_bridge::frb;
+
+use crate::engine::Player;
+
+#[frb(init)]
+pub fn init_app() {
+    flutter_rust_bridge::setup_default_user_utils();
+}
+
+/// 열린 파일의 형식 정보.
+pub struct EngineAudioInfo {
+    pub codec: String,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub bits_per_sample: Option<u32>,
+    pub duration_ms: Option<u32>,
+}
+
+/// 재생 상태 한 장면.
+pub struct EngineStatus {
+    pub position_ms: u32,
+    pub playing: bool,
+    pub finished: bool,
+    pub error: Option<String>,
+}
+
+/// 파일 하나의 재생. Dart에서 dispose()하면 출력 장치와 디코더 스레드를 놓는다.
+#[frb(opaque)]
+pub struct AudioPlayer {
+    inner: Player,
+}
+
+impl AudioPlayer {
+    /// 파일을 열고 기본 출력 장치를 준비한다. 일시정지 상태로 시작한다.
+    pub fn open(path: String) -> anyhow::Result<AudioPlayer> {
+        Ok(AudioPlayer { inner: Player::open(PathBuf::from(path))? })
+    }
+
+    #[frb(sync)]
+    pub fn info(&self) -> EngineAudioInfo {
+        let i = self.inner.info();
+        EngineAudioInfo {
+            codec: i.codec.clone(),
+            sample_rate: i.sample_rate,
+            channels: i.channels,
+            bits_per_sample: i.bits_per_sample,
+            duration_ms: i.duration_ms.map(to_u32),
+        }
+    }
+
+    #[frb(sync)]
+    pub fn play(&self) {
+        self.inner.play();
+    }
+
+    #[frb(sync)]
+    pub fn pause(&self) {
+        self.inner.pause();
+    }
+
+    #[frb(sync)]
+    pub fn seek(&self, position_ms: u32) {
+        self.inner.seek(position_ms as u64);
+    }
+
+    #[frb(sync)]
+    pub fn set_volume(&self, volume: f32) {
+        self.inner.set_volume(volume);
+    }
+
+    #[frb(sync)]
+    pub fn status(&self) -> EngineStatus {
+        let s = self.inner.status();
+        EngineStatus { position_ms: to_u32(s.position_ms), playing: s.playing, finished: s.finished, error: s.error }
+    }
+}
+
+fn to_u32(ms: u64) -> u32 {
+    ms.min(u32::MAX as u64) as u32
+}
