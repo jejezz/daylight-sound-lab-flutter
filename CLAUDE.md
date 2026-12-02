@@ -29,4 +29,6 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   20° 떨어진 hue가 없어, 가장 넓은 빈 구간의 가운데(notes2hub 98°와 daylight-broom 124° 사이)를 골랐다.
 - macOS 마이크: `NSMicrophoneUsageDescription`(Info.plist)과 `com.apple.security.device.audio-input`(entitlements)을 넣어 두었다.
   샌드박스는 규약대로 끈다.
+- 릴리스는 지금 Windows·Linux만 만든다. macOS 빌드(`release.yml`의 `build-macos`)는 서명 시크릿이 없어 저장소 변수
+  `BUILD_MACOS=true`일 때만 돈다. 시크릿을 등록하면 변수를 켜고 `.github/release-notes-header.md`에 macOS 줄을 되살린다.
 - `window_manager ^0.5.2`, `screen_retriever ^0.2.2`로 고정한다. 더 새 버전은 공통 코드(`lib/window/`)의 API와 맞지 않는다.

@@ -151,6 +151,11 @@ jobs:
 
   build-macos:
     needs: check
+    # Off until the macOS signing secrets are registered: set the repository
+    # variable BUILD_MACOS=true (Settings → Secrets and variables → Actions →
+    # Variables) to build the DMG again, and restore the macOS row in
+    # .github/release-notes-header.md.
+    if: vars.BUILD_MACOS == 'true'
     # Name the runner explicitly — macos-latest changes Xcode SDKs without
     # notice (conventions/workflow.md §3).
     runs-on: macos-26
@@ -390,7 +395,9 @@ jobs:
 
   release:
     # Tag pushes only — a manual run is a build check (conventions/tagging.md §3).
-    if: github.ref_type == 'tag'
+    # !failure() && !cancelled(): still release when build-macos is skipped
+    # (BUILD_MACOS unset), but never when a build failed.
+    if: github.ref_type == 'tag' && !failure() && !cancelled()
     runs-on: ubuntu-latest
     needs: [check, build-macos, build-windows, build-linux]
     permissions:
