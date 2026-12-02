@@ -97,6 +97,42 @@ abstract final class AppIcons {
     IconData(0xe803, fontFamily: _family),
     IconData(0xe802, fontFamily: _family),
   );
+
+  /// `fileArrowUp`
+  static const drop = AppIconData(
+    IconData(0xe61f, fontFamily: _family),
+    IconData(0xe61e, fontFamily: _family),
+  );
+
+  /// `fileAudio`
+  static const audioFile = AppIconData(
+    IconData(0xea21, fontFamily: _family),
+    IconData(0xea20, fontFamily: _family),
+  );
+
+  /// `clockCounterClockwise`
+  static const history = AppIconData(
+    IconData(0xe1a1, fontFamily: _family),
+    IconData(0xe1a0, fontFamily: _family),
+  );
+
+  /// `trash`
+  static const clear = AppIconData(
+    IconData(0xe4a7, fontFamily: _family),
+    IconData(0xe4a6, fontFamily: _family),
+  );
+
+  /// `x`
+  static const remove = AppIconData(
+    IconData(0xe4f7, fontFamily: _family),
+    IconData(0xe4f6, fontFamily: _family),
+  );
+
+  /// `warningCircle`
+  static const missing = AppIconData(
+    IconData(0xe4e3, fontFamily: _family),
+    IconData(0xe4e2, fontFamily: _family),
+  );
 }
 
 /// Duotone 아이콘 하나. 크기와 색은 `Icon`처럼 주변 테마를 따른다.

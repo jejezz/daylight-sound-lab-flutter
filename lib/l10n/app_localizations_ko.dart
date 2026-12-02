@@ -90,7 +90,7 @@ class AppLocalizationsKo extends AppLocalizations {
       '오디오 파일을 재생하고 녹음하며, 파형과 스펙트럼으로 소리를 분석합니다. 포맷·샘플레이트 변환과 효과 처리도 한 곳에서 합니다.';
 
   @override
-  String get homeEmptyTitle => '시작하려면 오디오 파일을 끌어다 놓으세요';
+  String get homeEmptyTitle => '오디오 파일을 여기에 끌어다 놓으세요';
 
   @override
   String get homeEmptyAction => '파일 열기';
@@ -228,4 +228,47 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get updateBusyBody => '작업이 진행 중입니다. 끝난 뒤에 다시 시도해 주세요.';
+
+  @override
+  String get homeDropFormats =>
+      'WAV · MP3 · FLAC · OGG · Opus · M4A · AAC · AIFF · WMA';
+
+  @override
+  String get fileTypeAudio => '오디오 파일';
+
+  @override
+  String homeSkippedNonAudio(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '오디오 파일이 아닌 항목 $count개는 건너뛰었습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyTitle => '기록';
+
+  @override
+  String get historyClear => '지우기';
+
+  @override
+  String get historyEmpty => '아직 연 파일이 없습니다. 위에 끌어다 놓거나 [파일 열기]를 누르세요.';
+
+  @override
+  String get historyRemove => '기록에서 빼기';
+
+  @override
+  String get historyMissing => '파일 없음';
+
+  @override
+  String historyMissingSnack(String name) {
+    return '$name 파일을 찾을 수 없습니다';
+  }
+
+  @override
+  String get historyCleared => '기록을 지웠습니다';
+
+  @override
+  String get historyUndo => '되돌리기';
 }

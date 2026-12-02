@@ -11,6 +11,10 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   (macOS Debug 빌드는 `.dev`가 붙는다).
 - 구조: 화면은 Flutter, 오디오 엔진(재생·녹음·디코딩·DSP)은 Rust로 만들어 FFI로 붙인다
   (flutter_rust_bridge + cpal·symphonia·rubato 예정, 아직 없음). 오디오 콜백 안에서는 할당·락·Dart 호출을 하지 않는다.
+- **메인 화면(`lib/home/home_screen.dart`)은 항상 Drop Zone(위) + History(아래, 지우기 버튼)로 구성한다.** History가
+  비어 있어도 칸과 제목 줄은 남긴다. 창 전체가 드롭 영역이고 ⌘O/Ctrl+O로 연다. History(`lib/home/file_history.dart`,
+  설정 키 `file_history`, 최신순 최대 50줄)는 사라진 파일도 "파일 없음"으로 남기며, 지우기는 확인 창 없이 스낵바
+  [되돌리기]를 준다. 분석·재생 화면이 생기면 `_HomeScreenState._open`에서 넘긴다.
 - 렌더링은 Impeller를 끄고 Skia를 쓴다: Windows `windows/runner/main.cpp`의
   `set_impeller_switch(Disabled)`, macOS `Info.plist`의 `FLTEnableImpeller = false`. Linux는 Flutter 기본(Skia).
   daylight-notebook에서 Impeller가 Windows 시작을 약 1.3초 늦추고 macOS 한글 글리프 아틀라스로 메모리를 더 썼기 때문이다.

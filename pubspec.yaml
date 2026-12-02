@@ -47,6 +47,9 @@ dependencies:
     sdk: flutter
   window_manager: ^0.5.2
   screen_retriever: ^0.2.2
+  desktop_drop: ^0.8.4
+  file_selector: ^1.1.0
+  path: ^1.9.1
 
 dev_dependencies:
   flutter_test:

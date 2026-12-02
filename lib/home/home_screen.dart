@@ -1,0 +1,377 @@
+import 'dart:io';
+
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:path/path.dart' as p;
+
+import '../app_identity.dart';
+import '../l10n/app_localizations.dart';
+import '../settings/settings_dialog.dart';
+import '../theme/app_icons.dart';
+import '../theme/app_theme.dart';
+import '../window/focus_tint.dart';
+import 'file_history.dart';
+
+bool get _isMac => defaultTargetPlatform == TargetPlatform.macOS;
+
+/// 메인 화면은 항상 위 Drop Zone + 아래 History 두 칸이다 (History가 비어 있어도 칸은 남는다).
+/// 창 어디에 놓아도 받는다 (ui-ux.md §7). 연 파일은 History 맨 위에 오른다.
+// 분석 화면이 생기면 [_open]에서 그 화면으로 넘긴다.
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key, required this.history, required this.onAbout});
+
+  final FileHistory history;
+  final VoidCallback onAbout;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool _dragging = false;
+
+  Future<void> _pick() async {
+    final l10n = AppLocalizations.of(context);
+    final files = await openFiles(acceptedTypeGroups: [
+      XTypeGroup(label: l10n.fileTypeAudio, extensions: kAudioExtensions.toList()),
+    ]);
+    if (files.isNotEmpty) await _open([for (final f in files) f.path]);
+  }
+
+  /// 오디오가 아닌 것(폴더 포함)은 건너뛰고 알린다.
+  Future<void> _open(List<String> paths) async {
+    final audio = [for (final path in paths) if (isAudioPath(path) && File(path).existsSync()) path];
+    final skipped = paths.length - audio.length;
+    await widget.history.addAll(audio);
+    if (skipped > 0 && mounted) {
+      _snack(AppLocalizations.of(context).homeSkippedNonAudio(skipped));
+    }
+  }
+
+  Future<void> _openEntry(HistoryEntry entry) async {
+    if (!File(entry.path).existsSync()) {
+      _snack(AppLocalizations.of(context).historyMissingSnack(p.basename(entry.path)));
+      return;
+    }
+    await _open([entry.path]);
+  }
+
+  Future<void> _clear() async {
+    final l10n = AppLocalizations.of(context);
+    final before = await widget.history.clear();
+    // 기록 목록만 지우고 파일은 건드리지 않으므로 확인 창 대신 되돌리기를 준다 (ui-ux.md §6).
+    _snack(l10n.historyCleared, action: SnackBarAction(label: l10n.historyUndo, onPressed: () => widget.history.restore(before)));
+  }
+
+  void _snack(String message, {SnackBarAction? action}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message), action: action, duration: const Duration(seconds: 4)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return CallbackShortcuts(
+      bindings: {
+        SingleActivator(LogicalKeyboardKey.comma, control: !_isMac, meta: _isMac): () => showSettingsDialog(context),
+        SingleActivator(LogicalKeyboardKey.keyO, control: !_isMac, meta: _isMac): _pick,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          appBar: AppBar(
+            flexibleSpace: const FocusTint(),
+            title: const Text(AppIdentity.displayName),
+            actions: [
+              IconButton(
+                tooltip: l10n.settingsTooltip,
+                icon: const AppIcon(AppIcons.settings),
+                onPressed: () => showSettingsDialog(context),
+              ),
+              IconButton(
+                tooltip: l10n.aboutTooltip,
+                icon: const AppIcon(AppIcons.info),
+                onPressed: widget.onAbout,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+          ),
+          body: DropTarget(
+            onDragEntered: (_) => setState(() => _dragging = true),
+            onDragExited: (_) => setState(() => _dragging = false),
+            onDragDone: (details) {
+              setState(() => _dragging = false);
+              _open([for (final f in details.files) f.path]);
+            },
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 880),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _DropZone(highlighted: _dragging, onOpen: _pick),
+                      const SizedBox(height: AppSpacing.xl),
+                      Expanded(
+                        child: ListenableBuilder(
+                          listenable: widget.history,
+                          builder: (context, _) => _HistoryView(
+                            entries: widget.history.entries,
+                            onOpen: _openEntry,
+                            onRemove: (e) => widget.history.remove(e.path),
+                            onClear: _clear,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 점선 테두리 상자. 파일을 끌고 창에 들어오면 주색으로 강조된다.
+class _DropZone extends StatelessWidget {
+  const _DropZone({required this.highlighted, required this.onOpen});
+
+  final bool highlighted;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return CustomPaint(
+      key: const ValueKey('dropZone'),
+      painter: _DashedBorderPainter(
+        color: highlighted ? scheme.primary : scheme.onSurfaceVariant.withValues(alpha: 0.5),
+        strokeWidth: highlighted ? 2 : 1.5,
+        radius: AppRadius.card,
+      ),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        constraints: const BoxConstraints(minHeight: 180),
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        decoration: BoxDecoration(
+          color: highlighted ? scheme.primary.withValues(alpha: 0.08) : scheme.surface.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(AppRadius.card),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AppIcon(AppIcons.drop, size: 48, color: scheme.primary),
+            const SizedBox(height: AppSpacing.md),
+            Text(l10n.homeEmptyTitle, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+            const SizedBox(height: AppSpacing.xs),
+            Text(l10n.homeDropFormats, style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
+            const SizedBox(height: AppSpacing.lg),
+            Tooltip(
+              message: _isMac ? '⌘O' : 'Ctrl+O',
+              child: FilledButton.icon(
+                onPressed: onOpen,
+                icon: const AppIcon(AppIcons.openFile, size: 18),
+                label: Text(l10n.homeEmptyAction),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  _DashedBorderPainter({required this.color, required this.strokeWidth, required this.radius});
+
+  final Color color;
+  final double strokeWidth;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)).deflate(strokeWidth / 2));
+    const dash = 7.0, gap = 5.0;
+    for (final metric in path.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += dash + gap) {
+        canvas.drawPath(metric.extractPath(d, d + dash), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter old) =>
+      old.color != color || old.strokeWidth != strokeWidth || old.radius != radius;
+}
+
+/// 제목 줄(지우기 버튼) + 목록. 비어 있어도 제목 줄과 칸은 남기고 안내 문구를 둔다.
+class _HistoryView extends StatelessWidget {
+  const _HistoryView({required this.entries, required this.onOpen, required this.onRemove, required this.onClear});
+
+  final List<HistoryEntry> entries;
+  final void Function(HistoryEntry) onOpen;
+  final void Function(HistoryEntry) onRemove;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            AppIcon(AppIcons.history, size: 18, color: scheme.onSurfaceVariant),
+            const SizedBox(width: AppSpacing.sm),
+            Text(l10n.historyTitle, style: theme.textTheme.titleSmall),
+            if (entries.isNotEmpty) ...[
+              const SizedBox(width: AppSpacing.sm),
+              Text('${entries.length}', style: theme.textTheme.bodySmall),
+            ],
+            const Spacer(),
+            TextButton.icon(
+              onPressed: entries.isEmpty ? null : onClear,
+              icon: const AppIcon(AppIcons.clear, size: 18),
+              label: Text(l10n.historyClear),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Expanded(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surface.withValues(alpha: 0.6),
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: entries.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xl),
+                      child: Text(l10n.historyEmpty, style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
+                    ),
+                  )
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.tile),
+                    child: ListView.separated(
+                      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                      itemCount: entries.length,
+                      separatorBuilder: (_, _) => Divider(height: 1, indent: AppSpacing.lg, endIndent: AppSpacing.lg, color: scheme.outlineVariant),
+                      itemBuilder: (context, i) => _HistoryRow(
+                        entry: entries[i],
+                        onOpen: () => onOpen(entries[i]),
+                        onRemove: () => onRemove(entries[i]),
+                      ),
+                    ),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({required this.entry, required this.onOpen, required this.onRemove});
+
+  final HistoryEntry entry;
+  final VoidCallback onOpen;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final file = File(entry.path);
+    final exists = file.existsSync();
+    final locale = Localizations.localeOf(context).toString();
+    final when = DateFormat.yMMMd(locale).add_Hm().format(entry.openedAt);
+    final meta = exists ? '${formatFileSize(file.lengthSync())} · $when' : '${l10n.historyMissing} · $when';
+    // 파일 이름·경로는 사용자 콘텐츠라 시스템 글꼴로 보인다 (fonts.md §3).
+    final nameStyle = AppFonts.userContent.merge(theme.textTheme.bodyMedium).copyWith(
+          color: exists ? scheme.onSurface : scheme.onSurfaceVariant,
+        );
+    return Tooltip(
+      message: entry.path,
+      waitDuration: const Duration(milliseconds: 600),
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.xs, top: AppSpacing.sm, bottom: AppSpacing.sm),
+          child: Row(
+            children: [
+              AppIcon(
+                exists ? AppIcons.audioFile : AppIcons.missing,
+                size: 22,
+                color: exists ? scheme.primary : scheme.error,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.basename(entry.path), maxLines: 1, overflow: TextOverflow.ellipsis, style: nameStyle),
+                    Text(
+                      shortFolder(entry.path),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.userContent.merge(theme.textTheme.bodySmall),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Text(meta, style: theme.textTheme.bodySmall),
+              IconButton(
+                tooltip: l10n.historyRemove,
+                visualDensity: VisualDensity.compact,
+                icon: const AppIcon(AppIcons.remove, size: 16),
+                onPressed: onRemove,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 폴더 표시: 홈 폴더는 `~`로 줄이고, 세 단계보다 깊으면 마지막 두 폴더만 `…/`로 보인다.
+String shortFolder(String filePath, {String? home}) {
+  var dir = p.dirname(filePath);
+  final homeDir = home ?? Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+  if (homeDir != null && homeDir.isNotEmpty && (p.equals(dir, homeDir) || p.isWithin(homeDir, dir))) {
+    dir = '~${dir.substring(homeDir.length)}';
+  }
+  final parts = p.split(dir).where((x) => x != p.separator && x.isNotEmpty).toList();
+  if (parts.length <= 3) return dir;
+  return '…${p.separator}${parts.sublist(parts.length - 2).join(p.separator)}';
+}
+
+/// 파일 크기를 "1.2 MB"처럼 짧게.
+String formatFileSize(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(bytes < 10 * 1024 ? 1 : 0)} KB';
+  if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+}

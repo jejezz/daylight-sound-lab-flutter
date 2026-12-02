@@ -11,5 +11,11 @@
   "themeDark": "moon",
   "highContrast": "circleHalf",
   "openFile": "folderOpen",
-  "waveform": "waveform"
+  "waveform": "waveform",
+  "drop": "fileArrowUp",
+  "audioFile": "fileAudio",
+  "history": "clockCounterClockwise",
+  "clear": "trash",
+  "remove": "x",
+  "missing": "warningCircle"
 }

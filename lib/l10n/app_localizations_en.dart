@@ -91,7 +91,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Play and record audio, and analyze sound through its waveform and spectrum. Convert formats and sample rates and apply effects in one place.';
 
   @override
-  String get homeEmptyTitle => 'Drop an audio file to get started';
+  String get homeEmptyTitle => 'Drop audio files here';
 
   @override
   String get homeEmptyAction => 'Open file';
@@ -236,4 +236,49 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get updateBusyBody =>
       'A task is in progress. Please try again when it has finished.';
+
+  @override
+  String get homeDropFormats =>
+      'WAV · MP3 · FLAC · OGG · Opus · M4A · AAC · AIFF · WMA';
+
+  @override
+  String get fileTypeAudio => 'Audio files';
+
+  @override
+  String homeSkippedNonAudio(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Skipped $count items that aren\'t audio files',
+      one: 'Skipped 1 item that isn\'t an audio file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyTitle => 'History';
+
+  @override
+  String get historyClear => 'Clear';
+
+  @override
+  String get historyEmpty =>
+      'No files opened yet. Drop one above or press Open file.';
+
+  @override
+  String get historyRemove => 'Remove from history';
+
+  @override
+  String get historyMissing => 'File not found';
+
+  @override
+  String historyMissingSnack(String name) {
+    return 'Can\'t find $name';
+  }
+
+  @override
+  String get historyCleared => 'History cleared';
+
+  @override
+  String get historyUndo => 'Undo';
 }

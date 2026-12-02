@@ -251,7 +251,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeEmptyTitle.
   ///
   /// In ko, this message translates to:
-  /// **'시작하려면 오디오 파일을 끌어다 놓으세요'**
+  /// **'오디오 파일을 여기에 끌어다 놓으세요'**
   String get homeEmptyTitle;
 
   /// No description provided for @homeEmptyAction.
@@ -481,6 +481,72 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'작업이 진행 중입니다. 끝난 뒤에 다시 시도해 주세요.'**
   String get updateBusyBody;
+
+  /// No description provided for @homeDropFormats.
+  ///
+  /// In ko, this message translates to:
+  /// **'WAV · MP3 · FLAC · OGG · Opus · M4A · AAC · AIFF · WMA'**
+  String get homeDropFormats;
+
+  /// No description provided for @fileTypeAudio.
+  ///
+  /// In ko, this message translates to:
+  /// **'오디오 파일'**
+  String get fileTypeAudio;
+
+  /// No description provided for @homeSkippedNonAudio.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count, plural, other{오디오 파일이 아닌 항목 {count}개는 건너뛰었습니다}}'**
+  String homeSkippedNonAudio(int count);
+
+  /// No description provided for @historyTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'기록'**
+  String get historyTitle;
+
+  /// No description provided for @historyClear.
+  ///
+  /// In ko, this message translates to:
+  /// **'지우기'**
+  String get historyClear;
+
+  /// No description provided for @historyEmpty.
+  ///
+  /// In ko, this message translates to:
+  /// **'아직 연 파일이 없습니다. 위에 끌어다 놓거나 [파일 열기]를 누르세요.'**
+  String get historyEmpty;
+
+  /// No description provided for @historyRemove.
+  ///
+  /// In ko, this message translates to:
+  /// **'기록에서 빼기'**
+  String get historyRemove;
+
+  /// No description provided for @historyMissing.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일 없음'**
+  String get historyMissing;
+
+  /// No description provided for @historyMissingSnack.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name} 파일을 찾을 수 없습니다'**
+  String historyMissingSnack(String name);
+
+  /// No description provided for @historyCleared.
+  ///
+  /// In ko, this message translates to:
+  /// **'기록을 지웠습니다'**
+  String get historyCleared;
+
+  /// No description provided for @historyUndo.
+  ///
+  /// In ko, this message translates to:
+  /// **'되돌리기'**
+  String get historyUndo;
 }
 
 class _AppLocalizationsDelegate

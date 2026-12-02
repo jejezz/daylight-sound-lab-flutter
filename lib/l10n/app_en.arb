@@ -25,7 +25,7 @@
   "settingsPaletteHighContrast": "High contrast",
   "aboutTagline": "An audio workbench for playback, recording, analysis, conversion and effects",
   "aboutDescription": "Play and record audio, and analyze sound through its waveform and spectrum. Convert formats and sample rates and apply effects in one place.",
-  "homeEmptyTitle": "Drop an audio file to get started",
+  "homeEmptyTitle": "Drop audio files here",
   "homeEmptyAction": "Open file",
   "updateCheckMenuItem": "Check for Updates",
   "updateChecking": "Checking for updates…",
@@ -143,5 +143,16 @@
   },
   "updateQuitAndInstall": "Quit and install",
   "updateBusyTitle": "Can't update right now",
-  "updateBusyBody": "A task is in progress. Please try again when it has finished."
+  "updateBusyBody": "A task is in progress. Please try again when it has finished.",
+  "homeDropFormats": "WAV · MP3 · FLAC · OGG · Opus · M4A · AAC · AIFF · WMA",
+  "fileTypeAudio": "Audio files",
+  "homeSkippedNonAudio": "{count, plural, =1{Skipped 1 item that isn't an audio file} other{Skipped {count} items that aren't audio files}}",
+  "historyTitle": "History",
+  "historyClear": "Clear",
+  "historyEmpty": "No files opened yet. Drop one above or press Open file.",
+  "historyRemove": "Remove from history",
+  "historyMissing": "File not found",
+  "historyMissingSnack": "Can't find {name}",
+  "historyCleared": "History cleared",
+  "historyUndo": "Undo"
 }
