@@ -6,6 +6,7 @@
 mod output;
 mod resample;
 mod source;
+pub mod spectrogram;
 pub mod waveform;
 
 use std::path::PathBuf;

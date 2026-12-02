@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'spectrogram.dart';
 import 'waveform.dart';
 
 /// 열린 파일의 형식 정보. 엔진이 컨테이너·코덱 머리말에서 읽는다.
@@ -76,6 +77,9 @@ abstract interface class AudioEngine {
   /// 파일 전체의 파형 개요. 재생과 따로 파일을 끝까지 디코딩하므로 긴 파일은 수 초 걸린다.
   /// 읽을 수 없으면 [AudioOpenException].
   Future<Waveform> waveform(String path);
+
+  /// 파일 전체의 스펙트로그램. 파형처럼 따로 끝까지 디코딩한다. 읽을 수 없거나 너무 짧으면 [AudioOpenException].
+  Future<Spectrogram> spectrogram(String path);
 }
 
 class AudioOpenException implements Exception {

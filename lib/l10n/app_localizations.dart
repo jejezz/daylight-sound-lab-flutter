@@ -643,6 +643,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'파형 — 눌러서 그 위치로 이동'**
   String get playerWaveform;
+
+  /// No description provided for @playerSpectrogram.
+  ///
+  /// In ko, this message translates to:
+  /// **'스펙트로그램 — 가로는 시간, 세로는 주파수(Hz). 눌러서 그 위치로 이동'**
+  String get playerSpectrogram;
 }
 
 class _AppLocalizationsDelegate

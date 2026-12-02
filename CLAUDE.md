@@ -22,6 +22,12 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     다시 묶어 그린다(`lib/player/waveform_view.dart`). 계산하는 동안은 같은 높이의 자리표시, 실패하면 탐색 막대로 바뀐다
     — 재생은 파형을 기다리지 않는다. 확대·스크롤을 넣을 때는 이 피크를 더 고운 단계로 쓰고, 더 고운 단계가 필요하면
     `FRAMES_PER_PEAK`를 나눠 여러 단계(mipmap)로 늘린다.
+  - 스펙트로그램: `rust/src/engine/spectrogram.rs`가 파형처럼 파일을 끝까지 디코딩해(`compute_spectrogram`, 재생과 따로,
+    Dart에서는 `Future`) 모노로 섞고 Hann 창 2048(realfft)로 약 1600칸(간격 = 길이÷1600, 최소 256프레임)을 FFT한다.
+    크기는 dBFS를 -120..0 → u8로 담은 격자(`data[칸*bins+b]`)다. 대비는 화면이 정한다 — `lib/player/spectrogram.dart`가
+    상위 0.1% 값을 위쪽 끝으로 잡아 그 아래 80 dB를 색으로 입히므로 작은 소리의 파일도 보인다.
+    `lib/player/spectrogram_view.dart`가 파형 아래에 같은 재생선·눌러 이동으로 그린다(가로 시간, 세로 선형 주파수, 눌금은 Hz).
+    확대·로그 주파수·FFT 크기 선택은 아직 없다 (간격이 창보다 길면 사이는 건너뛴다).
   - 시간은 API에서 ms 단위 u32다(Dart `int`). 화면은 `lib/player/audio_engine.dart` 인터페이스만 보고,
     위젯 테스트는 `test/fake_audio_engine.dart`를 쓴다.
   - 테스트: `cd rust && cargo test`(장치 불필요), 실제 장치 재생은 `cargo test -- --ignored`.

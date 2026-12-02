@@ -1,6 +1,8 @@
 import 'package:daylight_sound_lab/l10n/app_localizations.dart';
 import 'package:daylight_sound_lab/player/audio_engine.dart';
 import 'package:daylight_sound_lab/player/player_screen.dart';
+import 'package:daylight_sound_lab/player/spectrogram.dart';
+import 'package:daylight_sound_lab/player/spectrogram_view.dart';
 import 'package:daylight_sound_lab/player/waveform.dart';
 import 'package:daylight_sound_lab/player/waveform_view.dart';
 import 'package:daylight_sound_lab/theme/app_theme.dart';
@@ -67,6 +69,62 @@ void main() {
     await tester.tap(find.byTooltip('Stop'));
     await tester.pump();
     expect(s.calls.sublist(s.calls.length - 2), ['pause', 'seek 0']);
+  });
+
+  group('spectrogram', () {
+    testWidgets('is requested for the file and shown under the waveform', (tester) async {
+      final engine = FakeAudioEngine();
+      await tester.pumpWidget(_host(engine));
+      await tester.pump();
+      await tester.pump();
+
+      expect(engine.spectrogramRequests, ['/music/take 01.flac']);
+      expect(find.byKey(const ValueKey('spectrogram')), findsOneWidget);
+      expect(find.byType(SpectrogramPlaceholder), findsNothing);
+      expect(tester.getTopLeft(find.byKey(const ValueKey('spectrogram'))).dy,
+          greaterThan(tester.getBottomLeft(find.byKey(const ValueKey('waveform'))).dy));
+    });
+
+    testWidgets('shows a placeholder while it is computed, without holding up playback', (tester) async {
+      final engine = _SlowSpectrogramEngine();
+      await tester.pumpWidget(_host(engine));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(SpectrogramPlaceholder), findsOneWidget);
+      expect(find.byKey(const ValueKey('waveform')), findsOneWidget, reason: 'the waveform does not wait for it');
+      expect(engine.last!.calls, ['play']);
+
+      engine.finish();
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(SpectrogramPlaceholder), findsNothing);
+      expect(find.byKey(const ValueKey('spectrogram')), findsOneWidget);
+    });
+
+    testWidgets('a click seeks to that fraction of the duration', (tester) async {
+      final engine = FakeAudioEngine();
+      await tester.pumpWidget(_host(engine));
+      await tester.pump();
+      await tester.pump();
+      final rect = tester.getRect(find.byKey(const ValueKey('spectrogram')));
+
+      await tester.tapAt(Offset(rect.left + rect.width * 0.5, rect.center.dy));
+      await tester.pump();
+      final seek = engine.last!.calls.lastWhere((c) => c.startsWith('seek'));
+      expect(int.parse(seek.split(' ').last), closeTo(92500, 185000 / rect.width + 1));
+    });
+
+    testWidgets('if it fails, nothing is shown and playback continues', (tester) async {
+      final engine = FakeAudioEngine()..spectrogramError = 'too short';
+      await tester.pumpWidget(_host(engine));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('spectrogram')), findsNothing);
+      expect(find.byType(SpectrogramPlaceholder), findsNothing);
+      expect(engine.last!.playing, isTrue);
+    });
   });
 
   group('waveform', () {
@@ -236,5 +294,18 @@ class _SlowWaveformEngine extends FakeAudioEngine {
   Future<Waveform> waveform(String path) async {
     await _done.future;
     return super.waveform(path);
+  }
+}
+
+/// 스펙트로그램이 늦게 오는 엔진: [finish]를 부를 때까지 기다린다.
+class _SlowSpectrogramEngine extends FakeAudioEngine {
+  final _done = Completer<void>();
+
+  void finish() => _done.complete();
+
+  @override
+  Future<Spectrogram> spectrogram(String path) async {
+    await _done.future;
+    return super.spectrogram(path);
   }
 }

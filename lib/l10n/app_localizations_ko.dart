@@ -330,4 +330,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get playerWaveform => '파형 — 눌러서 그 위치로 이동';
+
+  @override
+  String get playerSpectrogram => '스펙트로그램 — 가로는 시간, 세로는 주파수(Hz). 눌러서 그 위치로 이동';
 }

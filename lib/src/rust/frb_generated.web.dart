@@ -64,6 +64,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EnginePeaks dco_decode_engine_peaks(dynamic raw);
 
   @protected
+  EngineSpectrogram dco_decode_engine_spectrogram(dynamic raw);
+
+  @protected
   EngineStatus dco_decode_engine_status(dynamic raw);
 
   @protected
@@ -131,6 +134,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EnginePeaks sse_decode_engine_peaks(SseDeserializer deserializer);
+
+  @protected
+  EngineSpectrogram sse_decode_engine_spectrogram(SseDeserializer deserializer);
 
   @protected
   EngineStatus sse_decode_engine_status(SseDeserializer deserializer);
@@ -212,6 +218,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_engine_peaks(EnginePeaks self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_engine_spectrogram(
+    EngineSpectrogram self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_engine_status(EngineStatus self, SseSerializer serializer);

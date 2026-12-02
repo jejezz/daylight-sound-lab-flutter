@@ -1154,6 +1154,7 @@ dependencies = [
  "anyhow",
  "cpal",
  "flutter_rust_bridge",
+ "realfft",
  "rtrb",
  "rubato",
  "symphonia",

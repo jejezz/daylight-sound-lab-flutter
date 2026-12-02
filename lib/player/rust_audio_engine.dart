@@ -3,6 +3,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' show AnyhowExcepti
 import '../src/rust/api/player.dart' as rust;
 import '../src/rust/frb_generated.dart';
 import 'audio_engine.dart';
+import 'spectrogram.dart';
 import 'waveform.dart';
 
 /// Rust 엔진(`rust/src/api/player.rs`: symphonia 디코딩 → rubato 리샘플 → cpal 출력)을 [AudioEngine]으로 감싼다.
@@ -40,6 +41,23 @@ class RustAudioEngine implements AudioEngine {
     try {
       final p = await rust.computeWaveform(path: path);
       return Waveform(sampleRate: p.sampleRate, framesPerPeak: p.framesPerPeak, mins: p.mins, maxs: p.maxs);
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
+
+  @override
+  Future<Spectrogram> spectrogram(String path) async {
+    try {
+      final s = await rust.computeSpectrogram(path: path);
+      return Spectrogram(
+        sampleRate: s.sampleRate,
+        fftSize: s.fftSize,
+        hop: s.hop,
+        bins: s.bins,
+        columns: s.columns,
+        data: s.data,
+      );
     } on AnyhowException catch (e) {
       throw AudioOpenException(e.message);
     }

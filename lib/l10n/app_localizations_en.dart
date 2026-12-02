@@ -340,4 +340,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerWaveform => 'Waveform — click to jump to that position';
+
+  @override
+  String get playerSpectrogram =>
+      'Spectrogram — time across, frequency (Hz) up. Click to jump to that position';
 }

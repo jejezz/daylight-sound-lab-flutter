@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:daylight_sound_lab/player/audio_engine.dart';
+import 'package:daylight_sound_lab/player/spectrogram.dart';
 import 'package:daylight_sound_lab/player/waveform.dart';
 
 /// 네이티브 라이브러리 없이 화면을 시험하는 가짜 엔진. 호출을 기록하고 상태는 테스트가 정한다.
@@ -30,6 +31,30 @@ class FakeAudioEngine implements AudioEngine {
     waveformRequests.add(path);
     if (waveformError != null) throw AudioOpenException(waveformError!);
     return waveformResult ?? _ramp();
+  }
+
+  /// 테스트가 정한다. 기본은 낮은 주파수일수록 센 작은 격자.
+  Spectrogram? spectrogramResult;
+  String? spectrogramError;
+  final spectrogramRequests = <String>[];
+
+  @override
+  Future<Spectrogram> spectrogram(String path) async {
+    spectrogramRequests.add(path);
+    if (spectrogramError != null) throw AudioOpenException(spectrogramError!);
+    return spectrogramResult ?? _grid();
+  }
+
+  Spectrogram _grid() {
+    const columns = 40, bins = 65;
+    return Spectrogram(
+      sampleRate: 44100,
+      fftSize: 128,
+      hop: 44100 * 185 ~/ columns,
+      bins: bins,
+      columns: columns,
+      data: Uint8List.fromList([for (var c = 0; c < columns; c++) for (var b = 0; b < bins; b++) 255 - b * 3]),
+    );
   }
 
   Waveform _ramp() {

@@ -11,6 +11,11 @@ fn left_value(n: u32) -> i16 {
 
 /// 16비트 PCM WAV를 만든다. 오른쪽(스테레오일 때)은 왼쪽의 음수.
 fn write_wav(name: &str, rate: u32, channels: u16, frames: u32) -> PathBuf {
+    write_wav_with(name, rate, channels, frames, left_value)
+}
+
+/// 프레임 n의 왼쪽 샘플을 `left`로 정하는 16비트 PCM WAV.
+fn write_wav_with(name: &str, rate: u32, channels: u16, frames: u32, left: impl Fn(u32) -> i16) -> PathBuf {
     let dir = std::env::temp_dir().join("sound_lab_engine_tests");
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(name);
@@ -31,7 +36,7 @@ fn write_wav(name: &str, rate: u32, channels: u16, frames: u32) -> PathBuf {
     f.write_all(&data_len.to_le_bytes()).unwrap();
     let mut buf = Vec::with_capacity(data_len as usize);
     for n in 0..frames {
-        let l = left_value(n);
+        let l = left(n);
         buf.extend_from_slice(&l.to_le_bytes());
         if channels == 2 {
             buf.extend_from_slice(&(-l).to_le_bytes());
@@ -210,4 +215,33 @@ fn waveform_of_a_long_file_is_computed_in_reasonable_time() {
     assert_eq!(p.mins.len(), (44100usize * 60 * minutes as usize).div_ceil(256));
     assert!(took.as_secs() < 20, "took {took:?}");
     std::fs::remove_file(path).ok();
+}
+
+#[test]
+fn spectrogram_puts_a_sine_at_its_frequency_and_level() {
+    use super::spectrogram;
+    // 8 kHz에서 1 kHz, 진폭 0.5 (-6 dBFS) 사인파 2초.
+    let path = write_wav_with("sine.wav", 8000, 1, 16000, |n| {
+        ((n as f32 * 1000.0 / 8000.0 * std::f32::consts::TAU).sin() * 0.5 * 32767.0) as i16
+    });
+    let s = spectrogram::compute(&path).unwrap();
+    assert_eq!(s.sample_rate, 8000);
+    assert_eq!(s.bins as usize, spectrogram::FFT_SIZE / 2 + 1);
+    assert!(s.columns > 1);
+    assert_eq!(s.data.len(), (s.columns * s.bins) as usize);
+
+    let col = &s.data[(s.columns / 2 * s.bins) as usize..][..s.bins as usize];
+    let (peak_bin, &peak) = col.iter().enumerate().max_by_key(|(_, v)| **v).unwrap();
+    let hz = peak_bin as f32 * s.sample_rate as f32 / s.fft_size as f32;
+    assert!((hz - 1000.0).abs() < 8.0, "peak at {hz} Hz");
+    let db = peak as f32 / 255.0 * -spectrogram::FLOOR_DB + spectrogram::FLOOR_DB;
+    assert!((db + 6.0).abs() < 1.5, "peak level {db} dB");
+    // 멀리 떨어진 주파수는 바닥에 가깝다.
+    assert!(col[(3000.0 / 8000.0 * s.fft_size as f32) as usize] < 40);
+}
+
+#[test]
+fn spectrogram_rejects_audio_shorter_than_one_window() {
+    let path = write_wav("short_spec.wav", 8000, 1, 500);
+    assert!(super::spectrogram::compute(&path).is_err());
 }

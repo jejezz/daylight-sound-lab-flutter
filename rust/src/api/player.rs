@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use flutter_rust_bridge::frb;
 
+use crate::engine::spectrogram;
 use crate::engine::waveform::{self, FRAMES_PER_PEAK};
 use crate::engine::Player;
 
@@ -97,4 +98,28 @@ pub struct EnginePeaks {
 pub fn compute_waveform(path: String) -> anyhow::Result<EnginePeaks> {
     let p = waveform::compute(std::path::Path::new(&path), FRAMES_PER_PEAK)?;
     Ok(EnginePeaks { sample_rate: p.sample_rate, frames_per_peak: p.frames_per_peak, mins: p.mins, maxs: p.maxs })
+}
+
+/// 파일 전체의 스펙트로그램 격자. 칸 c의 주파수 b는 `data[c * bins + b]` (0..=255 ↔ -120..=0 dBFS).
+/// 칸 c는 프레임 [c*hop, c*hop+fft_size)의 창이고, 주파수 b는 b*sample_rate/fft_size Hz다.
+pub struct EngineSpectrogram {
+    pub sample_rate: u32,
+    pub fft_size: u32,
+    pub hop: u32,
+    pub bins: u32,
+    pub columns: u32,
+    pub data: Vec<u8>,
+}
+
+/// 파일을 끝까지 디코딩해 스펙트로그램을 만든다 (재생과 따로 돈다; 긴 파일은 수 초 걸린다).
+pub fn compute_spectrogram(path: String) -> anyhow::Result<EngineSpectrogram> {
+    let s = spectrogram::compute(std::path::Path::new(&path))?;
+    Ok(EngineSpectrogram {
+        sample_rate: s.sample_rate,
+        fft_size: s.fft_size,
+        hop: s.hop,
+        bins: s.bins,
+        columns: s.columns,
+        data: s.data,
+    })
 }

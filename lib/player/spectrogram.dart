@@ -1,0 +1,108 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+
+/// 파일 전체의 스펙트로그램 격자. 칸 c의 주파수 b는 `data[c * bins + b]` (0..255 ↔ -120..0 dBFS).
+/// 칸 c는 프레임 [c*hop, c*hop+fftSize)의 창이고, 주파수 b는 b*sampleRate/fftSize Hz다.
+@immutable
+class Spectrogram {
+  const Spectrogram({
+    required this.sampleRate,
+    required this.fftSize,
+    required this.hop,
+    required this.bins,
+    required this.columns,
+    required this.data,
+  }) : assert(data.length == bins * columns);
+
+  /// 값 255가 0 dBFS, 0이 이 값이다.
+  static const floorDb = -120.0;
+
+  /// 화면이 보이는 세기의 폭(dB). 가장 센 곳에서 이만큼 아래까지 색을 입힌다.
+  static const rangeDb = 80.0;
+
+  final int sampleRate;
+  final int fftSize;
+  final int hop;
+  final int bins;
+  final int columns;
+  final Uint8List data;
+
+  bool get isEmpty => columns == 0 || bins == 0;
+
+  /// 표현할 수 있는 가장 높은 주파수(Hz).
+  double get nyquist => sampleRate / 2;
+
+  /// 칸으로 센 길이.
+  Duration get duration => Duration(microseconds: columns * hop * 1000000 ~/ sampleRate);
+
+  /// 대비의 위쪽 끝: 거의 가장 센 값(상위 0.1%)이라 한두 점의 클릭 소리에 끌려가지 않는다.
+  /// 작은 소리의 파일도 이 값을 기준으로 색이 입혀져 보인다.
+  int get topLevel {
+    if (data.isEmpty) return 255;
+    final hist = List<int>.filled(256, 0);
+    for (final v in data) {
+      hist[v]++;
+    }
+    final skip = data.length ~/ 1000;
+    var seen = 0;
+    for (var v = 255; v > 0; v--) {
+      seen += hist[v];
+      if (seen > skip) return v;
+    }
+    return 0;
+  }
+
+  /// 색을 입힌 그림 (가로 = 시간, 세로 = 주파수, 낮은 주파수가 아래).
+  Future<ui.Image> toImage() {
+    final top = topLevel;
+    final span = rangeDb / -floorDb * 255; // 보일 폭을 값 단위로
+    final lut = colorTable(top - span, top.toDouble());
+    final rgba = Uint8List(columns * bins * 4);
+    for (var c = 0; c < columns; c++) {
+      for (var b = 0; b < bins; b++) {
+        final color = lut[data[c * bins + b]];
+        final o = ((bins - 1 - b) * columns + c) * 4;
+        rgba[o] = (color >> 16) & 0xff;
+        rgba[o + 1] = (color >> 8) & 0xff;
+        rgba[o + 2] = color & 0xff;
+        rgba[o + 3] = 0xff;
+      }
+    }
+    final done = Completer<ui.Image>();
+    ui.decodeImageFromPixels(rgba, columns, bins, ui.PixelFormat.rgba8888, done.complete);
+    return done.future;
+  }
+}
+
+// 어두운 바탕에서 밝아지는 색 (낮음 → 높음): 검정 → 남보라 → 자주 → 주황 → 연노랑.
+const _stops = <(double, int)>[
+  (0.0, 0x000004),
+  (0.25, 0x3b0f70),
+  (0.5, 0xb73779),
+  (0.75, 0xfc8961),
+  (1.0, 0xfcfdbf),
+];
+
+/// 값 0..255마다의 0xRRGGBB. [low] 이하는 가장 어두운 색, [high] 이상은 가장 밝은 색.
+@visibleForTesting
+List<int> colorTable(double low, double high) {
+  return List<int>.generate(256, (v) {
+    final t = high <= low ? 1.0 : ((v - low) / (high - low)).clamp(0.0, 1.0);
+    for (var i = 1; i < _stops.length; i++) {
+      if (t <= _stops[i].$1) {
+        final (t0, c0) = _stops[i - 1];
+        final (t1, c1) = _stops[i];
+        final f = (t - t0) / (t1 - t0);
+        int ch(int shift) {
+          final a = (c0 >> shift) & 0xff, b = (c1 >> shift) & 0xff;
+          return (a + (b - a) * f).round();
+        }
+
+        return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+      }
+    }
+    return _stops.last.$2;
+  });
+}

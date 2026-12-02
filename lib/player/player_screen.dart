@@ -9,6 +9,8 @@ import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 import '../window/focus_tint.dart';
 import 'audio_engine.dart';
+import 'spectrogram.dart';
+import 'spectrogram_view.dart';
 import 'waveform.dart';
 import 'waveform_view.dart';
 
@@ -55,6 +57,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Waveform? _waveform;
   bool _waveformPending = true;
 
+  /// 파일 전체의 스펙트로그램. 파형과 같이 따로 계산하며, 실패하면 그냥 안 보인다.
+  Spectrogram? _spectrogram;
+  bool _spectrogramPending = true;
+
   @override
   void initState() {
     super.initState();
@@ -74,6 +80,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _poll = Timer.periodic(widget.pollInterval, (_) => _refresh());
       _refresh();
       unawaited(_loadWaveform());
+      unawaited(_loadSpectrogram());
     } on AudioOpenException catch (e) {
       if (mounted) setState(() => _openError = e.message);
     }
@@ -92,6 +99,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } on AudioOpenException {
       // 파형 없이 탐색 막대로 계속한다.
       if (mounted) setState(() => _waveformPending = false);
+    }
+  }
+
+  Future<void> _loadSpectrogram() async {
+    try {
+      final s = await widget.engine.spectrogram(widget.path);
+      if (mounted) {
+        setState(() {
+          _spectrogram = s.isEmpty ? null : s;
+          _spectrogramPending = false;
+        });
+      }
+    } on AudioOpenException {
+      if (mounted) setState(() => _spectrogramPending = false);
     }
   }
 
@@ -192,6 +213,28 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final duration = _duration;
     final positionMs = _dragMs ?? _status.position.inMilliseconds.toDouble();
     final maxMs = (duration?.inMilliseconds ?? 0).toDouble();
+    // 창이 낮아 내용이 넘치면 스크롤한다. 넉넉하면 세로 가운데.
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: _column(context, l10n, session, theme, scheme, info, duration, positionMs, maxMs),
+        ),
+      ),
+    );
+  }
+
+  Widget _column(
+    BuildContext context,
+    AppLocalizations l10n,
+    PlaybackSession session,
+    ThemeData theme,
+    ColorScheme scheme,
+    AudioInfo info,
+    Duration? duration,
+    double positionMs,
+    double maxMs,
+  ) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -233,6 +276,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     setState(() => _dragMs = null);
                   },
           ),
+        if (_spectrogram != null && maxMs > 0) ...[
+          const SizedBox(height: AppSpacing.md),
+          SpectrogramView(
+            key: const ValueKey('spectrogram'),
+            spectrogram: _spectrogram!,
+            fraction: (positionMs / maxMs).clamp(0.0, 1.0),
+            semanticLabel: l10n.playerSpectrogram,
+            onScrub: (f) => setState(() => _dragMs = f * maxMs),
+            onSeek: (f) {
+              _seek(Duration(milliseconds: (f * maxMs).round()));
+              setState(() => _dragMs = null);
+            },
+          ),
+        ] else if (_spectrogramPending) ...[
+          const SizedBox(height: AppSpacing.md),
+          const SpectrogramPlaceholder(key: ValueKey('spectrogramPending')),
+        ],
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           child: Row(

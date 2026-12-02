@@ -13,6 +13,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 Future<EnginePeaks> computeWaveform({required String path}) =>
     RustLib.instance.api.crateApiPlayerComputeWaveform(path: path);
 
+/// 파일을 끝까지 디코딩해 스펙트로그램을 만든다 (재생과 따로 돈다; 긴 파일은 수 초 걸린다).
+Future<EngineSpectrogram> computeSpectrogram({required String path}) =>
+    RustLib.instance.api.crateApiPlayerComputeSpectrogram(path: path);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioPlayer>>
 abstract class AudioPlayer implements RustOpaqueInterface {
   EngineAudioInfo info();
@@ -98,6 +102,47 @@ class EnginePeaks {
           framesPerPeak == other.framesPerPeak &&
           mins == other.mins &&
           maxs == other.maxs;
+}
+
+/// 파일 전체의 스펙트로그램 격자. 칸 c의 주파수 b는 `data[c * bins + b]` (0..=255 ↔ -120..=0 dBFS).
+/// 칸 c는 프레임 [c*hop, c*hop+fft_size)의 창이고, 주파수 b는 b*sample_rate/fft_size Hz다.
+class EngineSpectrogram {
+  final int sampleRate;
+  final int fftSize;
+  final int hop;
+  final int bins;
+  final int columns;
+  final Uint8List data;
+
+  const EngineSpectrogram({
+    required this.sampleRate,
+    required this.fftSize,
+    required this.hop,
+    required this.bins,
+    required this.columns,
+    required this.data,
+  });
+
+  @override
+  int get hashCode =>
+      sampleRate.hashCode ^
+      fftSize.hashCode ^
+      hop.hashCode ^
+      bins.hashCode ^
+      columns.hashCode ^
+      data.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineSpectrogram &&
+          runtimeType == other.runtimeType &&
+          sampleRate == other.sampleRate &&
+          fftSize == other.fftSize &&
+          hop == other.hop &&
+          bins == other.bins &&
+          columns == other.columns &&
+          data == other.data;
 }
 
 /// 재생 상태 한 장면.
