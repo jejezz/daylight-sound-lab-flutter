@@ -1,0 +1,123 @@
+// 생성한 파일 — 고치지 말고 tool/icon/phosphor.json을 고친 뒤
+// `python3 tool/icon/phosphor_icons.py`를 다시 실행한다.
+//
+// From jejezz/application-release-templates common/ (conventions/icons.md).
+
+import 'package:flutter/material.dart';
+
+/// 앱 안의 UI 아이콘은 Phosphor Icons의 Duotone 세트다. 앱 아이콘과 트레이 아이콘은 따로다.
+@immutable
+class AppIconData {
+  const AppIconData(this.primary, this.secondary);
+
+  /// 진하게 그리는 선.
+  final IconData primary;
+
+  /// 뒤에 옅게 까는 면.
+  final IconData secondary;
+}
+
+abstract final class AppIcons {
+  static const _family = 'PhosphorDuotone';
+
+  /// `arrowLeft`
+  static const back = AppIconData(
+    IconData(0xe059, fontFamily: _family),
+    IconData(0xe058, fontFamily: _family),
+  );
+
+  /// `x`
+  static const close = AppIconData(
+    IconData(0xe4f7, fontFamily: _family),
+    IconData(0xe4f6, fontFamily: _family),
+  );
+
+  /// `check`
+  static const check = AppIconData(
+    IconData(0xe183, fontFamily: _family),
+    IconData(0xe182, fontFamily: _family),
+  );
+
+  /// `gear`
+  static const settings = AppIconData(
+    IconData(0xe271, fontFamily: _family),
+    IconData(0xe270, fontFamily: _family),
+  );
+
+  /// `info`
+  static const info = AppIconData(
+    IconData(0xe2cf, fontFamily: _family),
+    IconData(0xe2ce, fontFamily: _family),
+  );
+
+  /// `palette`
+  static const appearance = AppIconData(
+    IconData(0xe6c9, fontFamily: _family),
+    IconData(0xe6c8, fontFamily: _family),
+  );
+
+  /// `globe`
+  static const language = AppIconData(
+    IconData(0xe289, fontFamily: _family),
+    IconData(0xe288, fontFamily: _family),
+  );
+
+  /// `monitor`
+  static const themeSystem = AppIconData(
+    IconData(0xe32f, fontFamily: _family),
+    IconData(0xe32e, fontFamily: _family),
+  );
+
+  /// `sun`
+  static const themeLight = AppIconData(
+    IconData(0xe473, fontFamily: _family),
+    IconData(0xe472, fontFamily: _family),
+  );
+
+  /// `moon`
+  static const themeDark = AppIconData(
+    IconData(0xe331, fontFamily: _family),
+    IconData(0xe330, fontFamily: _family),
+  );
+
+  /// `circleHalf`
+  static const highContrast = AppIconData(
+    IconData(0xe18d, fontFamily: _family),
+    IconData(0xe18c, fontFamily: _family),
+  );
+
+  /// `folderOpen`
+  static const openFile = AppIconData(
+    IconData(0xe257, fontFamily: _family),
+    IconData(0xe256, fontFamily: _family),
+  );
+
+  /// `waveform`
+  static const waveform = AppIconData(
+    IconData(0xe803, fontFamily: _family),
+    IconData(0xe802, fontFamily: _family),
+  );
+}
+
+/// Duotone 아이콘 하나. 크기와 색은 `Icon`처럼 주변 테마를 따른다.
+class AppIcon extends StatelessWidget {
+  const AppIcon(this.icon, {super.key, this.size, this.color, this.semanticLabel});
+
+  static const secondaryOpacity = 0.2;
+
+  final AppIconData icon;
+  final double? size;
+  final Color? color;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(opacity: secondaryOpacity, child: Icon(icon.secondary, size: size, color: color)),
+        Icon(icon.primary, size: size, color: color, semanticLabel: semanticLabel),
+      ],
+    );
+  }
+}

@@ -1,0 +1,231 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Korean (`ko`).
+class AppLocalizationsKo extends AppLocalizations {
+  AppLocalizationsKo([String locale = 'ko']) : super(locale);
+
+  @override
+  String get aboutTooltip => '정보';
+
+  @override
+  String aboutVersion(String version, String build) {
+    return '버전 $version (빌드 $build)';
+  }
+
+  @override
+  String get aboutOpenSourceLicenses => '오픈소스 라이선스';
+
+  @override
+  String get aboutRepository => 'GitHub';
+
+  @override
+  String get commonClose => '닫기';
+
+  @override
+  String aboutMenuItem(String appName) {
+    return '$appName 정보';
+  }
+
+  @override
+  String get themeSystem => '시스템 설정 따르기';
+
+  @override
+  String get themeLight => '라이트';
+
+  @override
+  String get themeDark => '다크';
+
+  @override
+  String get languageSystemShort => '시스템';
+
+  @override
+  String get settingsTooltip => '설정';
+
+  @override
+  String get settingsTitle => '설정';
+
+  @override
+  String get settingsSectionAppearance => '외형';
+
+  @override
+  String get settingsLanguage => '언어';
+
+  @override
+  String get settingsMode => '모드';
+
+  @override
+  String get settingsModeSystem => '시스템';
+
+  @override
+  String get settingsPalette => '색 구성';
+
+  @override
+  String get settingsPaletteSaturn => '새턴';
+
+  @override
+  String get settingsPaletteTeal => '청록';
+
+  @override
+  String get settingsPaletteAmber => '호박';
+
+  @override
+  String get settingsPaletteRose => '장미';
+
+  @override
+  String get settingsPaletteSlate => '슬레이트';
+
+  @override
+  String get settingsPaletteHighContrast => '고대비';
+
+  @override
+  String get aboutTagline => '재생·녹음부터 파형 분석, 변환, 효과까지 다루는 오디오 작업대';
+
+  @override
+  String get aboutDescription =>
+      '오디오 파일을 재생하고 녹음하며, 파형과 스펙트럼으로 소리를 분석합니다. 포맷·샘플레이트 변환과 효과 처리도 한 곳에서 합니다.';
+
+  @override
+  String get homeEmptyTitle => '시작하려면 오디오 파일을 끌어다 놓으세요';
+
+  @override
+  String get homeEmptyAction => '파일 열기';
+
+  @override
+  String get updateCheckMenuItem => '업데이트 확인';
+
+  @override
+  String get updateChecking => '업데이트를 확인하는 중…';
+
+  @override
+  String get updateAvailableTitle => '새 버전이 있습니다';
+
+  @override
+  String updateAvailableBody(String appName, String current, String latest) {
+    return '$appName $latest 버전이 나왔습니다. (현재 $current)';
+  }
+
+  @override
+  String get updateReleaseNotes => '변경 내용';
+
+  @override
+  String updateMoreChanges(int count) {
+    return '외 $count건';
+  }
+
+  @override
+  String get updateViewReleaseNotes => '릴리스 노트 보기';
+
+  @override
+  String get updateNow => '지금 업데이트';
+
+  @override
+  String get updateLater => '나중에';
+
+  @override
+  String get updateSkipVersion => '이 버전 건너뛰기';
+
+  @override
+  String get updateDownloading => '내려받는 중…';
+
+  @override
+  String get updateVerifying => '파일을 확인하는 중…';
+
+  @override
+  String updateDownloadProgress(String received, String total) {
+    return '$received / $total';
+  }
+
+  @override
+  String get updateCancel => '취소';
+
+  @override
+  String get updateFailedTitle => '업데이트하지 못했습니다';
+
+  @override
+  String get updateCheckFailedTitle => '업데이트를 확인하지 못했습니다';
+
+  @override
+  String get updateErrorNetwork =>
+      '업데이트 서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
+
+  @override
+  String get updateErrorChecksum =>
+      '내려받은 파일이 올바르지 않아 설치하지 않았습니다. 잠시 뒤에 다시 시도해 주세요.';
+
+  @override
+  String get updateErrorInstall => '설치를 시작하지 못했습니다.';
+
+  @override
+  String get updateErrorGeneric =>
+      '업데이트 서버에서 예상하지 못한 응답을 받았습니다. 잠시 뒤에 다시 시도해 주세요.';
+
+  @override
+  String get updateUpToDateTitle => '최신 버전입니다';
+
+  @override
+  String updateUpToDateBody(String version) {
+    return '$version 버전을 사용 중입니다.';
+  }
+
+  @override
+  String get updateUnavailableTitle => '직접 설치해 주세요';
+
+  @override
+  String updateUnavailableBody(String latest) {
+    return '$latest 버전이 있지만 앱에서 자동으로 설치할 수 없습니다. 릴리스 페이지에서 받아 주세요.';
+  }
+
+  @override
+  String get updateOpenReleasePage => '릴리스 페이지 열기';
+
+  @override
+  String get updateBrowserDownloadTitle => '브라우저에서 내려받습니다';
+
+  @override
+  String updateBrowserDownloadBody(String appName) {
+    return '브라우저가 새 버전 내려받기를 시작합니다. 받은 DMG를 열어 $appName 을(를) Applications 폴더로 끌어다 놓아 주세요. 실행 중이면 종료한 뒤 덮어쓰세요.';
+  }
+
+  @override
+  String get updateMacosOpenedTitle => '설치 창이 열렸습니다';
+
+  @override
+  String updateMacosOpenedBody(String appName) {
+    return '열린 창에서 $appName 을(를) Applications 폴더로 끌어다 놓아 주세요. 실행 중이면 종료한 뒤 덮어쓰세요.';
+  }
+
+  @override
+  String get updateWindowsInstallTitle => '설치 프로그램을 열었습니다';
+
+  @override
+  String updateWindowsInstallBody(String appName) {
+    return '설치하려면 $appName 을(를) 종료해야 합니다. 설치 프로그램의 안내를 따라 주세요.';
+  }
+
+  @override
+  String updateQuitApp(String appName) {
+    return '$appName 종료';
+  }
+
+  @override
+  String get updateLinuxInstallTitle => '설치를 준비했습니다';
+
+  @override
+  String updateLinuxInstallBody(String appName) {
+    return '$appName 을(를) 종료하고 설치합니다. 설치가 끝나면 자동으로 다시 시작됩니다.';
+  }
+
+  @override
+  String get updateQuitAndInstall => '종료하고 설치';
+
+  @override
+  String get updateBusyTitle => '지금은 업데이트할 수 없습니다';
+
+  @override
+  String get updateBusyBody => '작업이 진행 중입니다. 끝난 뒤에 다시 시도해 주세요.';
+}

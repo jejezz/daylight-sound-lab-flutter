@@ -1,0 +1,15 @@
+{
+  "back": "arrowLeft",
+  "close": "x",
+  "check": "check",
+  "settings": "gear",
+  "info": "info",
+  "appearance": "palette",
+  "language": "globe",
+  "themeSystem": "monitor",
+  "themeLight": "sun",
+  "themeDark": "moon",
+  "highContrast": "circleHalf",
+  "openFile": "folderOpen",
+  "waveform": "waveform"
+}
