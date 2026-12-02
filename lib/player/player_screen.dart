@@ -180,7 +180,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             padding: const EdgeInsets.only(bottom: AppSpacing.lg),
             child: Text(
               l10n.playerError(_status.error!),
-              style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+              style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error),
             ),
           ),
         Slider(
@@ -202,13 +202,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
               Text(
                 formatPosition(Duration(milliseconds: positionMs.round())),
                 key: const ValueKey('position'),
-                style: _tabular.merge(theme.textTheme.bodySmall),
+                style: _tabular.merge(theme.textTheme.titleMedium),
               ),
               const Spacer(),
               Text(
                 duration == null ? '--:--' : formatPosition(duration),
                 key: const ValueKey('duration'),
-                style: _tabular.merge(theme.textTheme.bodySmall),
+                style: _tabular.merge(theme.textTheme.titleMedium),
               ),
             ],
           ),
@@ -250,7 +250,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         const SizedBox(height: AppSpacing.xl),
         Text(
           l10n.playerShortcutsHint,
-          style: theme.textTheme.labelSmall,
+          style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
           textAlign: TextAlign.center,
         ),
       ],
@@ -312,7 +312,7 @@ class _FileHeader extends StatelessWidget {
               Text(
                 facts.join(' · '),
                 key: const ValueKey('facts'),
-                style: theme.textTheme.bodySmall,
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -382,7 +382,7 @@ class _OpenError extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           SelectableText(
             message,
-            style: theme.textTheme.bodySmall,
+            style: theme.textTheme.bodyMedium,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: AppSpacing.lg),

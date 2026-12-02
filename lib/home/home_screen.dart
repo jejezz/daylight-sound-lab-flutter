@@ -183,7 +183,7 @@ class _DropZone extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             Text(l10n.homeEmptyTitle, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
             const SizedBox(height: AppSpacing.xs),
-            Text(l10n.homeDropFormats, style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
+            Text(l10n.homeDropFormats, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant), textAlign: TextAlign.center),
             const SizedBox(height: AppSpacing.lg),
             Tooltip(
               message: _isMac ? '⌘O' : 'Ctrl+O',
@@ -249,10 +249,10 @@ class _HistoryView extends StatelessWidget {
           children: [
             AppIcon(AppIcons.history, size: 18, color: scheme.onSurfaceVariant),
             const SizedBox(width: AppSpacing.sm),
-            Text(l10n.historyTitle, style: theme.textTheme.titleSmall),
+            Text(l10n.historyTitle, style: theme.textTheme.titleMedium),
             if (entries.isNotEmpty) ...[
               const SizedBox(width: AppSpacing.sm),
-              Text('${entries.length}', style: theme.textTheme.bodySmall),
+              Text('${entries.length}', style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             ],
             const Spacer(),
             TextButton.icon(
@@ -274,7 +274,7 @@ class _HistoryView extends StatelessWidget {
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(AppSpacing.xl),
-                      child: Text(l10n.historyEmpty, style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
+                      child: Text(l10n.historyEmpty, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant), textAlign: TextAlign.center),
                     ),
                   )
                 : ClipRRect(
@@ -315,7 +315,7 @@ class _HistoryRow extends StatelessWidget {
     final when = DateFormat.yMMMd(locale).add_Hm().format(entry.openedAt);
     final meta = exists ? '${formatFileSize(file.lengthSync())} · $when' : '${l10n.historyMissing} · $when';
     // 파일 이름·경로는 사용자 콘텐츠라 시스템 글꼴로 보인다 (fonts.md §3).
-    final nameStyle = AppFonts.userContent.merge(theme.textTheme.bodyMedium).copyWith(
+    final nameStyle = AppFonts.userContent.merge(theme.textTheme.bodyLarge).copyWith(
           color: exists ? scheme.onSurface : scheme.onSurfaceVariant,
         );
     return Tooltip(
@@ -342,13 +342,13 @@ class _HistoryRow extends StatelessWidget {
                       shortFolder(entry.path),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppFonts.userContent.merge(theme.textTheme.bodySmall),
+                      style: AppFonts.userContent.merge(theme.textTheme.bodyMedium).copyWith(color: scheme.onSurfaceVariant),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
-              Text(meta, style: theme.textTheme.bodySmall),
+              Text(meta, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
               IconButton(
                 tooltip: l10n.historyRemove,
                 visualDensity: VisualDensity.compact,
