@@ -9,6 +9,8 @@ import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 import '../window/focus_tint.dart';
 import 'audio_engine.dart';
+import 'waveform.dart';
+import 'waveform_view.dart';
 
 /// 표의 숫자처럼 자릿수를 맞춘다 (fonts.md §4).
 const _tabular = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
@@ -46,8 +48,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Timer? _poll;
   double _volume = 1.0;
 
-  /// 탐색 막대를 끄는 동안의 값(밀리초). 놓을 때 한 번만 seek한다.
+  /// 탐색 막대·파형을 끄는 동안의 값(밀리초). 놓을 때 한 번만 seek한다.
   double? _dragMs;
+
+  /// 파일 전체의 파형. 계산하는 동안은 같은 높이의 자리표시가 보이고, 실패하면 탐색 막대로 바뀐다.
+  Waveform? _waveform;
+  bool _waveformPending = true;
 
   @override
   void initState() {
@@ -67,8 +73,25 @@ class _PlayerScreenState extends State<PlayerScreen> {
       session.play();
       _poll = Timer.periodic(widget.pollInterval, (_) => _refresh());
       _refresh();
+      unawaited(_loadWaveform());
     } on AudioOpenException catch (e) {
       if (mounted) setState(() => _openError = e.message);
+    }
+  }
+
+  /// 재생은 이미 시작했다. 파형은 따로 계산해 오는 대로 보인다. 실패해도 재생에는 영향이 없다.
+  Future<void> _loadWaveform() async {
+    try {
+      final w = await widget.engine.waveform(widget.path);
+      if (mounted) {
+        setState(() {
+          _waveform = w.isEmpty ? null : w;
+          _waveformPending = false;
+        });
+      }
+    } on AudioOpenException {
+      // 파형 없이 탐색 막대로 계속한다.
+      if (mounted) setState(() => _waveformPending = false);
     }
   }
 
@@ -86,7 +109,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.dispose();
   }
 
-  Duration? get _duration => _session?.info.duration;
+  Duration? get _duration => _session?.info.duration ?? _waveform?.duration;
 
   void _togglePlay() {
     final s = _session;
@@ -166,7 +189,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final info = session.info;
-    final duration = info.duration;
+    final duration = _duration;
     final positionMs = _dragMs ?? _status.position.inMilliseconds.toDouble();
     final maxMs = (duration?.inMilliseconds ?? 0).toDouble();
     return Column(
@@ -183,18 +206,33 @@ class _PlayerScreenState extends State<PlayerScreen> {
               style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error),
             ),
           ),
-        Slider(
-          key: const ValueKey('seek'),
-          value: maxMs <= 0 ? 0 : positionMs.clamp(0, maxMs),
-          max: maxMs <= 0 ? 1 : maxMs,
-          onChanged: maxMs <= 0 ? null : (v) => setState(() => _dragMs = v),
-          onChangeEnd: maxMs <= 0
-              ? null
-              : (v) {
-                  _seek(Duration(milliseconds: v.round()));
-                  setState(() => _dragMs = null);
-                },
-        ),
+        if (_waveform != null && maxMs > 0)
+          WaveformView(
+            key: const ValueKey('waveform'),
+            waveform: _waveform!,
+            fraction: (positionMs / maxMs).clamp(0.0, 1.0),
+            semanticLabel: l10n.playerWaveform,
+            onScrub: (f) => setState(() => _dragMs = f * maxMs),
+            onSeek: (f) {
+              _seek(Duration(milliseconds: (f * maxMs).round()));
+              setState(() => _dragMs = null);
+            },
+          )
+        else if (_waveformPending)
+          const WaveformPlaceholder()
+        else
+          Slider(
+            key: const ValueKey('seek'),
+            value: maxMs <= 0 ? 0 : positionMs.clamp(0, maxMs),
+            max: maxMs <= 0 ? 1 : maxMs,
+            onChanged: maxMs <= 0 ? null : (v) => setState(() => _dragMs = v),
+            onChangeEnd: maxMs <= 0
+                ? null
+                : (v) {
+                    _seek(Duration(milliseconds: v.round()));
+                    setState(() => _dragMs = null);
+                  },
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           child: Row(

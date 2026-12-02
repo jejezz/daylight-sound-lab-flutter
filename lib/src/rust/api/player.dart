@@ -9,6 +9,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `to_u32`
 
+/// 파일을 끝까지 디코딩해 파형 피크를 만든다 (재생과 따로 돈다; 긴 파일은 수 초 걸린다).
+Future<EnginePeaks> computeWaveform({required String path}) =>
+    RustLib.instance.api.crateApiPlayerComputeWaveform(path: path);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioPlayer>>
 abstract class AudioPlayer implements RustOpaqueInterface {
   EngineAudioInfo info();
@@ -62,6 +66,38 @@ class EngineAudioInfo {
           channels == other.channels &&
           bitsPerSample == other.bitsPerSample &&
           durationMs == other.durationMs;
+}
+
+/// 파일 전체의 파형 개요. 피크 i는 프레임 [i*frames_per_peak, (i+1)*frames_per_peak)의 최솟값·최댓값이다.
+class EnginePeaks {
+  final int sampleRate;
+  final int framesPerPeak;
+  final Float32List mins;
+  final Float32List maxs;
+
+  const EnginePeaks({
+    required this.sampleRate,
+    required this.framesPerPeak,
+    required this.mins,
+    required this.maxs,
+  });
+
+  @override
+  int get hashCode =>
+      sampleRate.hashCode ^
+      framesPerPeak.hashCode ^
+      mins.hashCode ^
+      maxs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EnginePeaks &&
+          runtimeType == other.runtimeType &&
+          sampleRate == other.sampleRate &&
+          framesPerPeak == other.framesPerPeak &&
+          mins == other.mins &&
+          maxs == other.maxs;
 }
 
 /// 재생 상태 한 장면.

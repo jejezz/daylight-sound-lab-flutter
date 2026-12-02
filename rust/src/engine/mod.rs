@@ -6,6 +6,7 @@
 mod output;
 mod resample;
 mod source;
+pub mod waveform;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};

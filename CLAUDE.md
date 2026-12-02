@@ -17,6 +17,11 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   - 재생: `rust/src/engine/` — 디코더 스레드(symphonia 0.6 → 스테레오 → rubato 5 리샘플) → rtrb 링 버퍼(0.5초) →
     cpal 0.18 출력 콜백. 콜백은 링 버퍼와 원자 변수만 만진다(할당·락·Dart 호출 없음). 탐색은 세대 번호로 콜백이
     버퍼를 비운 뒤 디코더가 정확한 위치(SeekMode::Accurate + 앞 프레임 버림)에서 다시 채운다.
+  - 파형: `rust/src/engine/waveform.rs`가 파일을 끝까지 디코딩해 256프레임마다 최솟값·최댓값 피크를 만든다
+    (`compute_waveform`, 재생과 따로 돌고 Dart에서는 `Future`). 화면은 `Waveform.columns(폭)`으로 픽셀 폭에 맞춰
+    다시 묶어 그린다(`lib/player/waveform_view.dart`). 계산하는 동안은 같은 높이의 자리표시, 실패하면 탐색 막대로 바뀐다
+    — 재생은 파형을 기다리지 않는다. 확대·스크롤을 넣을 때는 이 피크를 더 고운 단계로 쓰고, 더 고운 단계가 필요하면
+    `FRAMES_PER_PEAK`를 나눠 여러 단계(mipmap)로 늘린다.
   - 시간은 API에서 ms 단위 u32다(Dart `int`). 화면은 `lib/player/audio_engine.dart` 인터페이스만 보고,
     위젯 테스트는 `test/fake_audio_engine.dart`를 쓴다.
   - 테스트: `cd rust && cargo test`(장치 불필요), 실제 장치 재생은 `cargo test -- --ignored`.

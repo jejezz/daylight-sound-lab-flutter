@@ -637,6 +637,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'Space 재생·일시정지  ·  ←/→ 5초 이동  ·  Home 처음으로  ·  Esc 돌아가기'**
   String get playerShortcutsHint;
+
+  /// No description provided for @playerWaveform.
+  ///
+  /// In ko, this message translates to:
+  /// **'파형 — 눌러서 그 위치로 이동'**
+  String get playerWaveform;
 }
 
 class _AppLocalizationsDelegate

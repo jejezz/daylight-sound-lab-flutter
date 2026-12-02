@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'waveform.dart';
+
 /// 열린 파일의 형식 정보. 엔진이 컨테이너·코덱 머리말에서 읽는다.
 @immutable
 class AudioInfo {
@@ -70,6 +72,10 @@ abstract interface class AudioEngine {
   /// 파일을 열고 출력 장치를 준비한다. 재생은 [PlaybackSession.play]로 시작한다.
   /// 열 수 없으면 [AudioOpenException]을 던진다.
   Future<PlaybackSession> open(String path);
+
+  /// 파일 전체의 파형 개요. 재생과 따로 파일을 끝까지 디코딩하므로 긴 파일은 수 초 걸린다.
+  /// 읽을 수 없으면 [AudioOpenException].
+  Future<Waveform> waveform(String path);
 }
 
 class AudioOpenException implements Exception {

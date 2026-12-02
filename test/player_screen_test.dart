@@ -1,7 +1,12 @@
 import 'package:daylight_sound_lab/l10n/app_localizations.dart';
 import 'package:daylight_sound_lab/player/audio_engine.dart';
 import 'package:daylight_sound_lab/player/player_screen.dart';
+import 'package:daylight_sound_lab/player/waveform.dart';
+import 'package:daylight_sound_lab/player/waveform_view.dart';
 import 'package:daylight_sound_lab/theme/app_theme.dart';
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,18 +69,129 @@ void main() {
     expect(s.calls.sublist(s.calls.length - 2), ['pause', 'seek 0']);
   });
 
-  testWidgets('seek bar seeks once, on release', (tester) async {
-    final engine = FakeAudioEngine();
-    await tester.pumpWidget(_host(engine));
-    await tester.pump();
-    final s = engine.last!;
-    final bar = find.byKey(const ValueKey('seek'));
+  group('waveform', () {
+    int seekMs(FakeSession s) => int.parse(s.calls.lastWhere((c) => c.startsWith('seek')).split(' ').last);
 
-    await tester.drag(bar, const Offset(200, 0));
-    await tester.pump();
-    final seeks = s.calls.where((c) => c.startsWith('seek')).toList();
-    expect(seeks, hasLength(1));
-    expect(int.parse(seeks.single.split(' ').last), greaterThan(0));
+    testWidgets('is requested for the file and replaces the seek slider', (tester) async {
+      final engine = FakeAudioEngine();
+      await tester.pumpWidget(_host(engine));
+      await tester.pump();
+      await tester.pump();
+
+      expect(engine.waveformRequests, ['/music/take 01.flac']);
+      expect(find.byKey(const ValueKey('waveform')), findsOneWidget);
+      expect(find.byKey(const ValueKey('seek')), findsNothing);
+    });
+
+    testWidgets('shows a placeholder of the same height while it is computed', (tester) async {
+      final engine = _SlowWaveformEngine();
+      await tester.pumpWidget(_host(engine));
+      await tester.pump();
+
+      expect(find.byType(WaveformPlaceholder), findsOneWidget);
+      expect(find.byKey(const ValueKey('waveform')), findsNothing);
+      expect(engine.last!.calls, ['play'], reason: 'playback must not wait for the waveform');
+
+      engine.finish();
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(WaveformPlaceholder), findsNothing);
+      expect(find.byKey(const ValueKey('waveform')), findsOneWidget);
+    });
+
+    testWidgets('a click seeks to that fraction of the duration', (tester) async {
+      final engine = FakeAudioEngine();
+      await tester.pumpWidget(_host(engine));
+      await tester.pump();
+      await tester.pump();
+      final s = engine.last!;
+      final box = find.byKey(const ValueKey('waveform'));
+      final rect = tester.getRect(box);
+
+      await tester.tapAt(Offset(rect.left + rect.width * 0.25, rect.center.dy));
+      await tester.pump();
+      // 3:05 = 185 000 ms의 4분의 1
+      expect(seekMs(s), closeTo(185000 * 0.25, 185000 / rect.width + 1));
+    });
+
+    testWidgets('dragging follows the pointer and seeks once, on release', (tester) async {
+      final engine = FakeAudioEngine();
+      await tester.pumpWidget(_host(engine));
+      await tester.pump();
+      await tester.pump();
+      final s = engine.last!;
+      final rect = tester.getRect(find.byKey(const ValueKey('waveform')));
+
+      final gesture = await tester.startGesture(Offset(rect.left + 10, rect.center.dy));
+      await gesture.moveTo(Offset(rect.left + rect.width * 0.5, rect.center.dy));
+      await tester.pump();
+      expect(s.calls.where((c) => c.startsWith('seek')), isEmpty, reason: 'no seek while dragging');
+      expect(_text(tester, 'position').data, '1:32', reason: 'the clock follows the drag (half of 3:05)');
+
+      await gesture.up();
+      await tester.pump();
+      expect(s.calls.where((c) => c.startsWith('seek')), hasLength(1));
+      expect(seekMs(s), closeTo(92500, 185000 / rect.width + 1));
+    });
+
+    testWidgets('if it fails, playback continues and the slider seeks instead', (tester) async {
+      final engine = FakeAudioEngine()..waveformError = 'decode failed';
+      await tester.pumpWidget(_host(engine));
+      await tester.pump();
+      await tester.pump();
+      final s = engine.last!;
+
+      expect(find.byKey(const ValueKey('waveform')), findsNothing);
+      expect(find.byType(WaveformPlaceholder), findsNothing);
+      expect(s.playing, isTrue);
+
+      await tester.drag(find.byKey(const ValueKey('seek')), const Offset(200, 0));
+      await tester.pump();
+      final seeks = s.calls.where((c) => c.startsWith('seek')).toList();
+      expect(seeks, hasLength(1));
+      expect(seekMs(s), greaterThan(0));
+    });
+  });
+
+  group('Waveform.columns', () {
+    Waveform wave(List<double> mins, List<double> maxs) => Waveform(
+          sampleRate: 1000,
+          framesPerPeak: 100,
+          mins: Float32List.fromList(mins),
+          maxs: Float32List.fromList(maxs),
+        );
+
+    test('merges peaks into fewer columns by min and max', () {
+      final w = wave([-.1, -.5, -.2, -.3], [.1, .2, .9, .3]);
+      final c = w.columns(2);
+      expect(c.mins[0], closeTo(-.5, 1e-6));
+      expect(c.maxs[0], closeTo(.2, 1e-6));
+      expect(c.mins[1], closeTo(-.3, 1e-6));
+      expect(c.maxs[1], closeTo(.9, 1e-6));
+    });
+
+    test('stretches when there are more columns than peaks, never inventing values', () {
+      final w = wave([-.5, -.25], [.5, .25]);
+      final c = w.columns(6);
+      expect(c.maxs, hasLength(6));
+      expect(c.maxs.toSet(), {.5, .25});
+      expect(c.maxs.take(3).toSet(), {.5});
+      expect(c.maxs.skip(3).toSet(), {.25});
+    });
+
+    test('one column is the overall min and max; an empty waveform gives flat columns', () {
+      final w = wave([-.1, -.9, -.2], [.3, .4, .8]);
+      final one = w.columns(1);
+      expect(one.mins.single, closeTo(-.9, 1e-6));
+      expect(one.maxs.single, closeTo(.8, 1e-6));
+      final empty = wave([], []).columns(4);
+      expect(empty.mins, everyElement(0));
+      expect(empty.maxs, everyElement(0));
+    });
+
+    test('duration follows the number of peaks', () {
+      expect(wave([0, 0, 0, 0], [0, 0, 0, 0]).duration, const Duration(milliseconds: 400));
+    });
   });
 
   testWidgets('volume slider reaches the session', (tester) async {
@@ -108,4 +224,17 @@ void main() {
     expect(formatPosition(const Duration(minutes: 12, seconds: 3)), '12:03');
     expect(formatPosition(const Duration(hours: 1, minutes: 2, seconds: 3)), '1:02:03');
   });
+}
+
+/// 파형이 늦게 오는 엔진: [finish]를 부를 때까지 기다린다.
+class _SlowWaveformEngine extends FakeAudioEngine {
+  final _done = Completer<void>();
+
+  void finish() => _done.complete();
+
+  @override
+  Future<Waveform> waveform(String path) async {
+    await _done.future;
+    return super.waveform(path);
+  }
 }

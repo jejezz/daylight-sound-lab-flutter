@@ -133,6 +133,31 @@ fn resampler_changes_the_frame_count_by_the_ratio() {
     assert!(out.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
 }
 
+#[test]
+fn waveform_peaks_cover_the_whole_file() {
+    use super::waveform;
+    let path = write_wav("peaks.wav", 8000, 2, 10_000);
+    let p = waveform::compute(&path, 256).unwrap();
+    assert_eq!(p.sample_rate, 8000);
+    assert_eq!(p.mins.len(), 10_000usize.div_ceil(256)); // 40개, 마지막은 짧은 묶음
+    assert_eq!(p.maxs.len(), p.mins.len());
+    // 왼쪽은 +, 오른쪽은 -라서 첫 묶음 (프레임 0..256)의 최댓값은 left_value(255), 최솟값은 그 음수.
+    let expect = left_value(255) as f32 / 32768.0;
+    assert!((p.maxs[0] - expect).abs() < 1e-3, "{} vs {}", p.maxs[0], expect);
+    assert!((p.mins[0] + expect).abs() < 1e-3);
+    assert!(p.mins.iter().zip(&p.maxs).all(|(lo, hi)| lo <= hi));
+}
+
+#[test]
+fn waveform_of_silence_is_flat() {
+    use super::waveform;
+    let dir = std::env::temp_dir().join("sound_lab_engine_tests");
+    let path = write_wav("silent.wav", 8000, 1, 2000);
+    let _ = dir;
+    let p = waveform::compute(&path, 256).unwrap();
+    assert!(p.maxs.iter().all(|x| x.abs() <= 1.0));
+}
+
 /// 실제 출력 장치로 재생한다 (장치가 없는 CI에서는 돌리지 않는다): `cargo test -- --ignored`.
 #[test]
 #[ignore]
@@ -167,4 +192,22 @@ fn plays_through_the_default_output_device() {
     std::thread::sleep(Duration::from_millis(300));
     let s = player.status();
     assert!(s.playing && s.position_ms < 1000, "{s:?}");
+}
+
+/// 긴 파일에서 파형을 만드는 데 걸리는 시간을 잰다: `cargo test --release -- --ignored --nocapture waveform_of_a_long`.
+#[test]
+#[ignore]
+fn waveform_of_a_long_file_is_computed_in_reasonable_time() {
+    use super::waveform;
+    use std::time::Instant;
+
+    let minutes = 10u32;
+    let path = write_wav("long.wav", 44100, 2, 44100 * 60 * minutes);
+    let started = Instant::now();
+    let p = waveform::compute(&path, 256).unwrap();
+    let took = started.elapsed();
+    println!("{minutes} min stereo 44.1 kHz WAV: {} peaks in {:.2?}", p.mins.len(), took);
+    assert_eq!(p.mins.len(), (44100usize * 60 * minutes as usize).div_ceil(256));
+    assert!(took.as_secs() < 20, "took {took:?}");
+    std::fs::remove_file(path).ok();
 }

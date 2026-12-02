@@ -337,4 +337,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get playerShortcutsHint =>
       'Space play/pause  ·  ←/→ 5 s  ·  Home start  ·  Esc back';
+
+  @override
+  String get playerWaveform => 'Waveform — click to jump to that position';
 }

@@ -169,5 +169,6 @@
   "playerError": "Playback error: {message}",
   "playerOpenFailed": "Can't open {name}",
   "playerBack": "Back",
-  "playerShortcutsHint": "Space play/pause  ·  ←/→ 5 s  ·  Home start  ·  Esc back"
+  "playerShortcutsHint": "Space play/pause  ·  ←/→ 5 s  ·  Home start  ·  Esc back",
+  "playerWaveform": "Waveform — click to jump to that position"
 }

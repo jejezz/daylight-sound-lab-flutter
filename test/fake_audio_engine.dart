@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:daylight_sound_lab/player/audio_engine.dart';
+import 'package:daylight_sound_lab/player/waveform.dart';
 
 /// 네이티브 라이브러리 없이 화면을 시험하는 가짜 엔진. 호출을 기록하고 상태는 테스트가 정한다.
 class FakeAudioEngine implements AudioEngine {
@@ -16,6 +19,28 @@ class FakeAudioEngine implements AudioEngine {
   final String? openError;
   final opened = <String>[];
   FakeSession? last;
+
+  /// 테스트가 정한다. 기본은 길이에 맞춘 톱니 모양 (왼쪽에서 오른쪽으로 커진다).
+  Waveform? waveformResult;
+  String? waveformError;
+  final waveformRequests = <String>[];
+
+  @override
+  Future<Waveform> waveform(String path) async {
+    waveformRequests.add(path);
+    if (waveformError != null) throw AudioOpenException(waveformError!);
+    return waveformResult ?? _ramp();
+  }
+
+  Waveform _ramp() {
+    const n = 400;
+    return Waveform(
+      sampleRate: 44100,
+      framesPerPeak: 44100 * 185 ~/ n, // 3:05를 n개로
+      mins: Float32List.fromList([for (var i = 0; i < n; i++) -(i + 1) / n]),
+      maxs: Float32List.fromList([for (var i = 0; i < n; i++) (i + 1) / n]),
+    );
+  }
 
   @override
   Future<PlaybackSession> open(String path) async {

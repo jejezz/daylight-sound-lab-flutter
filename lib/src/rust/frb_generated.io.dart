@@ -59,10 +59,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineAudioInfo dco_decode_engine_audio_info(dynamic raw);
 
   @protected
+  EnginePeaks dco_decode_engine_peaks(dynamic raw);
+
+  @protected
   EngineStatus dco_decode_engine_status(dynamic raw);
 
   @protected
   double dco_decode_f_32(dynamic raw);
+
+  @protected
+  Float32List dco_decode_list_prim_f_32_strict(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
@@ -122,10 +128,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineAudioInfo sse_decode_engine_audio_info(SseDeserializer deserializer);
 
   @protected
+  EnginePeaks sse_decode_engine_peaks(SseDeserializer deserializer);
+
+  @protected
   EngineStatus sse_decode_engine_status(SseDeserializer deserializer);
 
   @protected
   double sse_decode_f_32(SseDeserializer deserializer);
+
+  @protected
+  Float32List sse_decode_list_prim_f_32_strict(SseDeserializer deserializer);
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
@@ -197,10 +209,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_engine_peaks(EnginePeaks self, SseSerializer serializer);
+
+  @protected
   void sse_encode_engine_status(EngineStatus self, SseSerializer serializer);
 
   @protected
   void sse_encode_f_32(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_prim_f_32_strict(
+    Float32List self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_u_8_strict(

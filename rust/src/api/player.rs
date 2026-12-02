@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use flutter_rust_bridge::frb;
 
+use crate::engine::waveform::{self, FRAMES_PER_PEAK};
 use crate::engine::Player;
 
 #[frb(init)]
@@ -82,4 +83,18 @@ impl AudioPlayer {
 
 fn to_u32(ms: u64) -> u32 {
     ms.min(u32::MAX as u64) as u32
+}
+
+/// 파일 전체의 파형 개요. 피크 i는 프레임 [i*frames_per_peak, (i+1)*frames_per_peak)의 최솟값·최댓값이다.
+pub struct EnginePeaks {
+    pub sample_rate: u32,
+    pub frames_per_peak: u32,
+    pub mins: Vec<f32>,
+    pub maxs: Vec<f32>,
+}
+
+/// 파일을 끝까지 디코딩해 파형 피크를 만든다 (재생과 따로 돈다; 긴 파일은 수 초 걸린다).
+pub fn compute_waveform(path: String) -> anyhow::Result<EnginePeaks> {
+    let p = waveform::compute(std::path::Path::new(&path), FRAMES_PER_PEAK)?;
+    Ok(EnginePeaks { sample_rate: p.sample_rate, frames_per_peak: p.frames_per_peak, mins: p.mins, maxs: p.maxs })
 }

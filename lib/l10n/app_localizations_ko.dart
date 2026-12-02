@@ -327,4 +327,7 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get playerShortcutsHint =>
       'Space 재생·일시정지  ·  ←/→ 5초 이동  ·  Home 처음으로  ·  Esc 돌아가기';
+
+  @override
+  String get playerWaveform => '파형 — 눌러서 그 위치로 이동';
 }
