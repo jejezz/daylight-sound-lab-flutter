@@ -245,3 +245,63 @@ fn spectrogram_rejects_audio_shorter_than_one_window() {
     let path = write_wav("short_spec.wav", 8000, 1, 500);
     assert!(super::spectrogram::compute(&path).is_err());
 }
+
+/// 결정적인 흰 잡음 (-1..1).
+fn noise(n: u32) -> f32 {
+    let mut x = n.wrapping_mul(2654435761).wrapping_add(0x9e3779b9);
+    x ^= x >> 15;
+    x = x.wrapping_mul(2246822519);
+    x ^= x >> 13;
+    x = x.wrapping_mul(3266489917);
+    x ^= x >> 16;
+    x as f32 / u32::MAX as f32 * 2.0 - 1.0
+}
+
+fn rms(x: &[f32]) -> f32 {
+    (x.iter().map(|s| s * s).sum::<f32>() / x.len() as f32).sqrt()
+}
+
+#[test]
+fn denoise_cuts_steady_noise_and_keeps_the_tone_and_the_length() {
+    use super::denoise::{self, Denoiser};
+    let rate = 16000u32;
+    // 4초: 내내 잡음(진폭 0.05), 2~4초에는 1 kHz 톤(진폭 0.3)이 더해진다.
+    let path = write_wav_with("noisy_tone.wav", rate, 1, rate * 4, |n| {
+        let tone = if n >= rate * 2 { (n as f32 * 1000.0 / rate as f32 * std::f32::consts::TAU).sin() * 0.3 } else { 0.0 };
+        ((noise(n) * 0.05 + tone) * 32767.0) as i16
+    });
+    let profile = denoise::estimate(&path).unwrap();
+    assert_eq!(profile.len(), denoise::BINS);
+
+    let mut source = Source::open(&path).unwrap();
+    let input = decode_all(&mut source);
+    let mut denoiser = Denoiser::new(profile, 0.5).unwrap();
+    let mut output = Vec::new();
+    // 여러 덩어리로 나눠 넣어도 같아야 한다.
+    for chunk in input.chunks(2 * 1500) {
+        denoiser.process(chunk, &mut output);
+    }
+    denoiser.flush(&mut output);
+    assert_eq!(output.len(), input.len(), "length is preserved");
+
+    let left = |x: &[f32], from: f32, to: f32| -> Vec<f32> {
+        x[(from * rate as f32) as usize * 2..(to * rate as f32) as usize * 2].chunks_exact(2).map(|f| f[0]).collect()
+    };
+    let before = rms(&left(&input, 0.3, 1.7));
+    let after = rms(&left(&output, 0.3, 1.7));
+    let cut_db = 20.0 * (before / after).log10();
+    assert!(cut_db > 12.0, "noise reduced by only {cut_db:.1} dB");
+
+    let tone_before = rms(&left(&input, 2.3, 3.7));
+    let tone_after = rms(&left(&output, 2.3, 3.7));
+    let kept_db = 20.0 * (tone_after / tone_before).log10();
+    assert!(kept_db.abs() < 1.5, "tone changed by {kept_db:.1} dB");
+}
+
+#[test]
+fn denoise_rejects_a_profile_of_the_wrong_size_and_digital_silence() {
+    use super::denoise::{self, Denoiser};
+    assert!(Denoiser::new(vec![0.0; 10], 0.5).is_none());
+    let path = write_wav_with("digital_silence.wav", 8000, 1, 8000, |_| 0);
+    assert!(denoise::estimate(&path).is_err());
+}

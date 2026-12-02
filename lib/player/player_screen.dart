@@ -61,6 +61,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Spectrogram? _spectrogram;
   bool _spectrogramPending = true;
 
+  /// 노이즈 감소. 프로파일은 처음 켤 때 파일에서 재서 이어 쓴다.
+  bool _noiseOn = false;
+  bool _noiseMeasuring = false;
+  bool _noiseFailed = false;
+  double _noiseStrength = 0.5;
+  NoiseProfile? _noiseProfile;
+
   @override
   void initState() {
     super.initState();
@@ -115,6 +122,42 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (mounted) setState(() => _spectrogramPending = false);
     }
   }
+
+  Future<void> _setNoiseReduction(bool on) async {
+    if (!on) {
+      setState(() {
+        _noiseOn = false;
+        _noiseFailed = false;
+      });
+      _session?.setNoiseReduction(null, _noiseStrength);
+      return;
+    }
+    setState(() {
+      _noiseOn = true;
+      _noiseFailed = false;
+    });
+    if (_noiseProfile == null) {
+      setState(() => _noiseMeasuring = true);
+      try {
+        _noiseProfile = await widget.engine.noiseProfile(widget.path);
+      } on AudioOpenException {
+        if (mounted) {
+          setState(() {
+            _noiseMeasuring = false;
+            _noiseOn = false;
+            _noiseFailed = true;
+          });
+        }
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _noiseMeasuring = false);
+    }
+    // 측정하는 동안 다시 끈 경우는 걸지 않는다.
+    if (_noiseOn) _applyNoiseReduction();
+  }
+
+  void _applyNoiseReduction() => _session?.setNoiseReduction(_noiseProfile, _noiseStrength);
 
   void _refresh() {
     final status = _session?.status();
@@ -198,6 +241,59 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// 노이즈 감소 스위치와 강도. 켜면 파일의 가장 조용한 구간을 노이즈로 재고, 재생 소리에만 건다.
+  Widget _noiseControl(AppLocalizations l10n, ThemeData theme, ColorScheme scheme) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Switch(
+                key: const ValueKey('noiseSwitch'),
+                value: _noiseOn,
+                onChanged: _noiseMeasuring ? null : _setNoiseReduction,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(l10n.playerNoiseReduction, style: theme.textTheme.titleMedium),
+              const SizedBox(width: AppSpacing.md),
+              if (_noiseMeasuring) ...[
+                const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  l10n.playerNoiseAnalyzing,
+                  key: const ValueKey('noiseMeasuring'),
+                  style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
+              const Spacer(),
+              Text(l10n.playerNoiseStrength, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              SizedBox(
+                width: 160,
+                child: Slider(
+                  key: const ValueKey('noiseStrength'),
+                  value: _noiseStrength,
+                  label: '${(_noiseStrength * 100).round()}%',
+                  semanticFormatterCallback: (v) => '${l10n.playerNoiseStrength} ${(v * 100).round()}%',
+                  onChanged: _noiseOn ? (v) => setState(() => _noiseStrength = v) : null,
+                  // 끄는 동안은 소리를 다시 채우지 않고 놓을 때 한 번만 건다.
+                  onChangeEnd: _noiseOn && !_noiseMeasuring ? (_) => _applyNoiseReduction() : null,
+                ),
+              ),
+            ],
+          ),
+          if (_noiseFailed)
+            Text(
+              l10n.playerNoiseFailed,
+              key: const ValueKey('noiseFailed'),
+              style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error),
+            ),
+        ],
       ),
     );
   }
@@ -311,6 +407,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.lg),
+        _noiseControl(l10n, theme, scheme),
         const SizedBox(height: AppSpacing.lg),
         Row(
           children: [

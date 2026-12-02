@@ -171,5 +171,9 @@
   "playerBack": "Back",
   "playerShortcutsHint": "Space play/pause  ·  ←/→ 5 s  ·  Home start  ·  Esc back",
   "playerWaveform": "Waveform — click to jump to that position",
-  "playerSpectrogram": "Spectrogram — time across, frequency (Hz) up. Click to jump to that position"
+  "playerSpectrogram": "Spectrogram — time across, frequency (Hz) up. Click to jump to that position",
+  "playerNoiseReduction": "Noise reduction",
+  "playerNoiseStrength": "Strength",
+  "playerNoiseAnalyzing": "Measuring the noise…",
+  "playerNoiseFailed": "Couldn't measure the noise in this file"
 }

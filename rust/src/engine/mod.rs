@@ -3,6 +3,7 @@
 //! 콜백은 링 버퍼와 원자 변수만 만진다 (할당·락·Dart 호출 없음). 탐색은 세대 번호를 올려 콜백이
 //! 버퍼를 비우고 확인하게 한 뒤 디코더가 새 위치에서 다시 채운다.
 
+pub mod denoise;
 mod output;
 mod resample;
 mod source;
@@ -21,6 +22,7 @@ use rtrb::{Producer, RingBuffer};
 
 pub use source::SourceInfo;
 
+use denoise::Denoiser;
 use resample::Resampler;
 use source::Source;
 
@@ -62,6 +64,8 @@ impl Shared {
 
 enum Command {
     Seek(u64),
+    /// 노이즈 감소를 켜거나(`Some`) 끈다(`None`).
+    Denoise(Option<Box<Denoiser>>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -118,7 +122,7 @@ impl Player {
             .name("sound-lab-decoder".into())
             .spawn(move || {
                 let _stream = stream; // 스레드가 끝날 때 장치도 닫힌다.
-                let mut w = Worker { source, resampler, producer, capacity, shared: worker_shared, rx, backlog: Vec::new(), scratch: first };
+                let mut w = Worker { source, resampler, producer, capacity, shared: worker_shared, rx, backlog: Vec::new(), scratch: first, denoiser: None, filtered: Vec::new() };
                 w.run();
             })?;
 
@@ -154,6 +158,15 @@ impl Player {
         self.shared.finished.store(false, Ordering::Release);
         if let Some(tx) = &self.commands {
             let _ = tx.send(Command::Seek(ms));
+        }
+    }
+
+    /// 노이즈 감소를 건다. [noise_power]는 `denoise::estimate`가 준 프로파일이고, 비었거나 길이가 맞지 않으면 끈다.
+    /// 이미 버퍼에 들어간 소리는 버리고 지금 위치부터 다시 채운다.
+    pub fn set_noise_reduction(&self, noise_power: Vec<f32>, strength: f32) {
+        let denoiser = Denoiser::new(noise_power, strength).map(Box::new);
+        if let Some(tx) = &self.commands {
+            let _ = tx.send(Command::Denoise(denoiser));
         }
     }
 
@@ -196,13 +209,16 @@ struct Worker {
     backlog: Vec<f32>,
     /// 디코더 출력 (리샘플 전).
     scratch: Vec<f32>,
+    denoiser: Option<Box<Denoiser>>,
+    /// 노이즈 감소를 거친 출력 (리샘플 전).
+    filtered: Vec<f32>,
 }
 
 impl Worker {
     fn run(&mut self) {
         // open()이 미리 읽은 첫 패킷.
         let first = std::mem::take(&mut self.scratch);
-        if let Err(e) = self.resampler.process(&first, &mut self.backlog) {
+        if let Err(e) = self.resample(&first) {
             self.shared.set_error(e.to_string());
         }
         loop {
@@ -216,6 +232,12 @@ impl Worker {
             };
             match self.rx.recv_timeout(wait) {
                 Ok(Command::Seek(ms)) => self.seek(ms),
+                Ok(Command::Denoise(denoiser)) => {
+                    self.denoiser = denoiser;
+                    // 버퍼에 이미 들어간 (필터 전) 소리를 버리고 지금 위치부터 다시 채운다.
+                    let here = self.shared.position_ms();
+                    self.seek(here);
+                }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
             }
@@ -229,11 +251,24 @@ impl Worker {
         self.scratch.clear();
         match self.source.read_stereo(&mut self.scratch) {
             Ok(true) => {
-                if let Err(e) = self.resampler.process(&self.scratch, &mut self.backlog) {
+                let block = std::mem::take(&mut self.scratch);
+                let result = self.resample(&block);
+                self.scratch = block;
+                if let Err(e) = result {
                     self.fail(e.to_string());
                 }
             }
             Ok(false) => {
+                if let Some(d) = self.denoiser.as_mut() {
+                    self.filtered.clear();
+                    d.flush(&mut self.filtered);
+                    let tail = std::mem::take(&mut self.filtered);
+                    let result = self.resampler.process(&tail, &mut self.backlog);
+                    self.filtered = tail;
+                    if let Err(e) = result {
+                        self.fail(e.to_string());
+                    }
+                }
                 if let Err(e) = self.resampler.flush(&mut self.backlog) {
                     self.fail(e.to_string());
                 }
@@ -241,6 +276,18 @@ impl Worker {
                 self.shared.eof.store(true, Ordering::Release);
             }
             Err(e) => self.fail(e.to_string()),
+        }
+    }
+
+    /// 디코더 출력 [block]에 (켜져 있으면) 노이즈 감소를 걸어 리샘플하고 [backlog]에 붙인다.
+    fn resample(&mut self, block: &[f32]) -> Result<()> {
+        match self.denoiser.as_mut() {
+            Some(d) => {
+                self.filtered.clear();
+                d.process(block, &mut self.filtered);
+                self.resampler.process(&self.filtered, &mut self.backlog)
+            }
+            None => self.resampler.process(block, &mut self.backlog),
         }
     }
 
@@ -268,6 +315,9 @@ impl Worker {
         // 2. 새 위치에서 다시 시작한다.
         self.backlog.clear();
         self.resampler.reset();
+        if let Some(d) = self.denoiser.as_mut() {
+            d.reset();
+        }
         self.shared.base_ms.store(ms, Ordering::Release);
         self.shared.played_frames.store(0, Ordering::Release);
         match self.source.seek(ms) {

@@ -344,4 +344,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get playerSpectrogram =>
       'Spectrogram — time across, frequency (Hz) up. Click to jump to that position';
+
+  @override
+  String get playerNoiseReduction => 'Noise reduction';
+
+  @override
+  String get playerNoiseStrength => 'Strength';
+
+  @override
+  String get playerNoiseAnalyzing => 'Measuring the noise…';
+
+  @override
+  String get playerNoiseFailed => 'Couldn\'t measure the noise in this file';
 }

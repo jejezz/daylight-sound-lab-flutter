@@ -28,6 +28,12 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     상위 0.1% 값을 위쪽 끝으로 잡아 그 아래 80 dB를 색으로 입히므로 작은 소리의 파일도 보인다.
     `lib/player/spectrogram_view.dart`가 파형 아래에 같은 재생선·눌러 이동으로 그린다(가로 시간, 세로 선형 주파수, 눌금은 Hz).
     확대·로그 주파수·FFT 크기 선택은 아직 없다 (간격이 창보다 길면 사이는 건너뛴다).
+  - 노이즈 감소: `rust/src/engine/denoise.rs`. `estimate`(`compute_noise_profile`, 재생과 따로 `Future`)가 에너지 하위 10%의 가장
+    조용한 창(1024, 디지털 무음 제외)을 노이즈로 보고 칸별 평균 전력(513개)을 구한다. `Denoiser`는 디코더 스레드에서 리샘플 앞에
+    스트리밍 STFT(제곱근 Hann, 50% 겹침)로 스펙트럼 감산을 건다(과감산 α=1+2s, 바닥 -(6+24s) dB, 이득은 주파수·시간으로 평활).
+    `AudioPlayer.set_noise_reduction(전력, 강도)`(빈 배열이면 끔)는 `Command::Denoise`를 보내고 디코더가 지금 위치로 다시 탐색해
+    버퍼를 새로 채운다(잠깐 끊긴다). 프로파일은 Dart가 들고 있다가 켤 때마다 넘긴다. 스펙트로그램·파형은 원본 그대로다.
+    프로파일을 잘 뽑으려면 파일에 노이즈만 있는 구간이 있어야 하며, 없으면 덜 줄인다(구간을 직접 고르는 기능은 아직 없다).
   - 시간은 API에서 ms 단위 u32다(Dart `int`). 화면은 `lib/player/audio_engine.dart` 인터페이스만 보고,
     위젯 테스트는 `test/fake_audio_engine.dart`를 쓴다.
   - 테스트: `cd rust && cargo test`(장치 불필요), 실제 장치 재생은 `cargo test -- --ignored`.

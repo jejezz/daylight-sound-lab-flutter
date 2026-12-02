@@ -45,6 +45,17 @@ class FakeAudioEngine implements AudioEngine {
     return spectrogramResult ?? _grid();
   }
 
+  NoiseProfile? noiseProfileResult;
+  String? noiseProfileError;
+  final noiseProfileRequests = <String>[];
+
+  @override
+  Future<NoiseProfile> noiseProfile(String path) async {
+    noiseProfileRequests.add(path);
+    if (noiseProfileError != null) throw AudioOpenException(noiseProfileError!);
+    return noiseProfileResult ?? NoiseProfile(Float32List(513));
+  }
+
   Spectrogram _grid() {
     const columns = 40, bins = 65;
     return Spectrogram(
@@ -108,6 +119,12 @@ class FakeSession implements PlaybackSession {
 
   @override
   void setVolume(double v) => volume = v;
+
+  /// 마지막으로 건 노이즈 감소: (켜짐 여부, 강도).
+  final noiseCalls = <(bool, double)>[];
+
+  @override
+  void setNoiseReduction(NoiseProfile? profile, double strength) => noiseCalls.add((profile != null, strength));
 
   @override
   PlaybackStatus status() => PlaybackStatus(position: position, playing: playing, finished: finished);

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' show AnyhowException;
 
 import '../src/rust/api/player.dart' as rust;
@@ -62,6 +64,16 @@ class RustAudioEngine implements AudioEngine {
       throw AudioOpenException(e.message);
     }
   }
+
+  @override
+  Future<NoiseProfile> noiseProfile(String path) async {
+    try {
+      final p = await rust.computeNoiseProfile(path: path);
+      return NoiseProfile(p.power);
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
 }
 
 class _RustSession implements PlaybackSession {
@@ -83,6 +95,10 @@ class _RustSession implements PlaybackSession {
 
   @override
   void setVolume(double volume) => _player.setVolume(volume: volume.clamp(0.0, 1.0));
+
+  @override
+  void setNoiseReduction(NoiseProfile? profile, double strength) =>
+      _player.setNoiseReduction(noisePower: profile?.power ?? Float32List(0), strength: strength.clamp(0.0, 1.0));
 
   @override
   PlaybackStatus status() {

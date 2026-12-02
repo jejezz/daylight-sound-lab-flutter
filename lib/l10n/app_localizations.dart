@@ -649,6 +649,30 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'스펙트로그램 — 가로는 시간, 세로는 주파수(Hz). 눌러서 그 위치로 이동'**
   String get playerSpectrogram;
+
+  /// No description provided for @playerNoiseReduction.
+  ///
+  /// In ko, this message translates to:
+  /// **'노이즈 감소'**
+  String get playerNoiseReduction;
+
+  /// No description provided for @playerNoiseStrength.
+  ///
+  /// In ko, this message translates to:
+  /// **'강도'**
+  String get playerNoiseStrength;
+
+  /// No description provided for @playerNoiseAnalyzing.
+  ///
+  /// In ko, this message translates to:
+  /// **'노이즈를 측정하는 중…'**
+  String get playerNoiseAnalyzing;
+
+  /// No description provided for @playerNoiseFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 파일에서 노이즈를 측정하지 못했습니다'**
+  String get playerNoiseFailed;
 }
 
 class _AppLocalizationsDelegate

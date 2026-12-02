@@ -61,6 +61,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineAudioInfo dco_decode_engine_audio_info(dynamic raw);
 
   @protected
+  EngineNoiseProfile dco_decode_engine_noise_profile(dynamic raw);
+
+  @protected
   EnginePeaks dco_decode_engine_peaks(dynamic raw);
 
   @protected
@@ -71,6 +74,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double dco_decode_f_32(dynamic raw);
+
+  @protected
+  List<double> dco_decode_list_prim_f_32_loose(dynamic raw);
 
   @protected
   Float32List dco_decode_list_prim_f_32_strict(dynamic raw);
@@ -133,6 +139,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineAudioInfo sse_decode_engine_audio_info(SseDeserializer deserializer);
 
   @protected
+  EngineNoiseProfile sse_decode_engine_noise_profile(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   EnginePeaks sse_decode_engine_peaks(SseDeserializer deserializer);
 
   @protected
@@ -143,6 +154,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double sse_decode_f_32(SseDeserializer deserializer);
+
+  @protected
+  List<double> sse_decode_list_prim_f_32_loose(SseDeserializer deserializer);
 
   @protected
   Float32List sse_decode_list_prim_f_32_strict(SseDeserializer deserializer);
@@ -217,6 +231,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_engine_noise_profile(
+    EngineNoiseProfile self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_engine_peaks(EnginePeaks self, SseSerializer serializer);
 
   @protected
@@ -230,6 +250,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_f_32(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_prim_f_32_loose(
+    List<double> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_f_32_strict(

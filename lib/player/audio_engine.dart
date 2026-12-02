@@ -55,6 +55,14 @@ class PlaybackStatus {
   int get hashCode => Object.hash(position, playing, finished, error);
 }
 
+/// 파일에서 잰 노이즈: 주파수 칸마다 평균 전력. 노이즈 감소를 걸 때 엔진에 넘긴다.
+@immutable
+class NoiseProfile {
+  const NoiseProfile(this.power);
+
+  final Float32List power;
+}
+
 /// 파일 하나의 재생. [dispose]하면 장치와 디코더 스레드를 놓는다.
 abstract interface class PlaybackSession {
   AudioInfo get info;
@@ -64,6 +72,10 @@ abstract interface class PlaybackSession {
 
   /// 0.0–1.0.
   void setVolume(double volume);
+
+  /// 노이즈 감소를 건다 ([strength] 0.0–1.0). [profile]이 null이면 끈다.
+  /// 이미 버퍼에 들어간 소리는 버리고 지금 위치부터 다시 채우므로 잠깐 끊길 수 있다.
+  void setNoiseReduction(NoiseProfile? profile, double strength);
   PlaybackStatus status();
   void dispose();
 }
@@ -80,6 +92,10 @@ abstract interface class AudioEngine {
 
   /// 파일 전체의 스펙트로그램. 파형처럼 따로 끝까지 디코딩한다. 읽을 수 없거나 너무 짧으면 [AudioOpenException].
   Future<Spectrogram> spectrogram(String path);
+
+  /// 파일에서 가장 조용한 구간을 노이즈로 보고 프로파일을 잰다 (파일을 끝까지 읽는다).
+  /// 소리가 없거나 읽을 수 없으면 [AudioOpenException].
+  Future<NoiseProfile> noiseProfile(String path);
 }
 
 class AudioOpenException implements Exception {

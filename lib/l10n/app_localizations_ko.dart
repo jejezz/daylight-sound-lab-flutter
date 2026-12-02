@@ -333,4 +333,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get playerSpectrogram => '스펙트로그램 — 가로는 시간, 세로는 주파수(Hz). 눌러서 그 위치로 이동';
+
+  @override
+  String get playerNoiseReduction => '노이즈 감소';
+
+  @override
+  String get playerNoiseStrength => '강도';
+
+  @override
+  String get playerNoiseAnalyzing => '노이즈를 측정하는 중…';
+
+  @override
+  String get playerNoiseFailed => '이 파일에서 노이즈를 측정하지 못했습니다';
 }

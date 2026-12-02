@@ -23,6 +23,13 @@ Widget _host(AudioEngine engine, {Locale locale = const Locale('en')}) => Materi
       home: PlayerScreen(path: '/music/take 01.flac', engine: engine, pollInterval: const Duration(milliseconds: 10)),
     );
 
+/// 화면이 낮으면 아래쪽 단추가 스크롤 밖에 있다: 한 화면에 다 보이게 키운다.
+void _tallWindow(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1000, 1200);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
 Text _text(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(ValueKey(key)));
 
 void main() {
@@ -41,6 +48,7 @@ void main() {
 
   testWidgets('play/pause button, Space, arrows and stop', (tester) async {
     final engine = FakeAudioEngine();
+    _tallWindow(tester);
     await tester.pumpWidget(_host(engine));
     await tester.pump();
     final s = engine.last!;
@@ -69,6 +77,72 @@ void main() {
     await tester.tap(find.byTooltip('Stop'));
     await tester.pump();
     expect(s.calls.sublist(s.calls.length - 2), ['pause', 'seek 0']);
+  });
+
+  group('noise reduction', () {
+    testWidgets('is off by default and measures the file the first time it is switched on', (tester) async {
+      final engine = FakeAudioEngine();
+      await tester.pumpWidget(_host(engine));
+      await tester.pump();
+      await tester.pump();
+      final s = engine.last!;
+      expect(s.noiseCalls, isEmpty);
+      expect(engine.noiseProfileRequests, isEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('noiseSwitch')));
+      await tester.pump();
+      await tester.pump();
+      expect(engine.noiseProfileRequests, ['/music/take 01.flac']);
+      expect(s.noiseCalls, [(true, 0.5)]);
+
+      // 껐다 켜도 다시 재지 않는다.
+      await tester.tap(find.byKey(const ValueKey('noiseSwitch')));
+      await tester.pump();
+      expect(s.noiseCalls.last, (false, 0.5));
+      await tester.tap(find.byKey(const ValueKey('noiseSwitch')));
+      await tester.pump();
+      await tester.pump();
+      expect(engine.noiseProfileRequests, hasLength(1));
+      expect(s.noiseCalls.last, (true, 0.5));
+    });
+
+    testWidgets('the strength is applied once, when the slider is released', (tester) async {
+      final engine = FakeAudioEngine();
+      await tester.pumpWidget(_host(engine));
+      await tester.pump();
+      await tester.pump();
+      final s = engine.last!;
+      await tester.tap(find.byKey(const ValueKey('noiseSwitch')));
+      await tester.pump();
+      await tester.pump();
+      s.noiseCalls.clear();
+
+      final slider = find.byKey(const ValueKey('noiseStrength'));
+      final gesture = await tester.startGesture(tester.getCenter(slider));
+      await gesture.moveBy(const Offset(60, 0));
+      await tester.pump();
+      expect(s.noiseCalls, isEmpty, reason: 'nothing while dragging');
+      await gesture.up();
+      await tester.pump();
+      expect(s.noiseCalls, hasLength(1));
+      expect(s.noiseCalls.single.$1, isTrue);
+      expect(s.noiseCalls.single.$2, greaterThan(0.5));
+    });
+
+    testWidgets('if the noise cannot be measured it stays off and says so', (tester) async {
+      final engine = FakeAudioEngine()..noiseProfileError = 'no sound';
+      await tester.pumpWidget(_host(engine));
+      await tester.pump();
+      await tester.pump();
+
+      await tester.tap(find.byKey(const ValueKey('noiseSwitch')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('noiseFailed')), findsOneWidget);
+      expect(tester.widget<Switch>(find.byKey(const ValueKey('noiseSwitch'))).value, isFalse);
+      expect(engine.last!.noiseCalls, isEmpty);
+      expect(engine.last!.playing, isTrue);
+    });
   });
 
   group('spectrogram', () {
@@ -254,6 +328,7 @@ void main() {
 
   testWidgets('volume slider reaches the session', (tester) async {
     final engine = FakeAudioEngine();
+    _tallWindow(tester);
     await tester.pumpWidget(_host(engine));
     await tester.pump();
     await tester.tapAt(tester.getTopLeft(find.byKey(const ValueKey('volume'))) + const Offset(30, 24));

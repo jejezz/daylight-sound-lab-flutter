@@ -237,5 +237,9 @@
   "playerBack": "돌아가기",
   "playerShortcutsHint": "Space 재생·일시정지  ·  ←/→ 5초 이동  ·  Home 처음으로  ·  Esc 돌아가기",
   "playerWaveform": "파형 — 눌러서 그 위치로 이동",
-  "playerSpectrogram": "스펙트로그램 — 가로는 시간, 세로는 주파수(Hz). 눌러서 그 위치로 이동"
+  "playerSpectrogram": "스펙트로그램 — 가로는 시간, 세로는 주파수(Hz). 눌러서 그 위치로 이동",
+  "playerNoiseReduction": "노이즈 감소",
+  "playerNoiseStrength": "강도",
+  "playerNoiseAnalyzing": "노이즈를 측정하는 중…",
+  "playerNoiseFailed": "이 파일에서 노이즈를 측정하지 못했습니다"
 }

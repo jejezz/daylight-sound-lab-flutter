@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use flutter_rust_bridge::frb;
 
-use crate::engine::spectrogram;
+use crate::engine::{denoise, spectrogram};
 use crate::engine::waveform::{self, FRAMES_PER_PEAK};
 use crate::engine::Player;
 
@@ -75,6 +75,13 @@ impl AudioPlayer {
         self.inner.set_volume(volume);
     }
 
+    /// 노이즈 감소를 건다. [noise_power]는 `compute_noise_profile`의 `power`, [strength]는 0..=1.
+    /// `noise_power`가 비어 있으면 끈다. 이미 버퍼에 들어간 소리는 버리고 지금 위치부터 다시 채운다.
+    #[frb(sync)]
+    pub fn set_noise_reduction(&self, noise_power: Vec<f32>, strength: f32) {
+        self.inner.set_noise_reduction(noise_power, strength);
+    }
+
     #[frb(sync)]
     pub fn status(&self) -> EngineStatus {
         let s = self.inner.status();
@@ -122,4 +129,14 @@ pub fn compute_spectrogram(path: String) -> anyhow::Result<EngineSpectrogram> {
         columns: s.columns,
         data: s.data,
     })
+}
+
+/// 파일에서 구한 노이즈 프로파일: 주파수 칸마다 평균 전력 (칸 수는 `denoise::BINS`).
+pub struct EngineNoiseProfile {
+    pub power: Vec<f32>,
+}
+
+/// 파일의 가장 조용한 구간을 노이즈로 보고 프로파일을 구한다 (재생과 따로 파일을 끝까지 읽는다).
+pub fn compute_noise_profile(path: String) -> anyhow::Result<EngineNoiseProfile> {
+    Ok(EngineNoiseProfile { power: denoise::estimate(std::path::Path::new(&path))? })
 }

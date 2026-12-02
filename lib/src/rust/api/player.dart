@@ -17,6 +17,10 @@ Future<EnginePeaks> computeWaveform({required String path}) =>
 Future<EngineSpectrogram> computeSpectrogram({required String path}) =>
     RustLib.instance.api.crateApiPlayerComputeSpectrogram(path: path);
 
+/// 파일의 가장 조용한 구간을 노이즈로 보고 프로파일을 구한다 (재생과 따로 파일을 끝까지 읽는다).
+Future<EngineNoiseProfile> computeNoiseProfile({required String path}) =>
+    RustLib.instance.api.crateApiPlayerComputeNoiseProfile(path: path);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioPlayer>>
 abstract class AudioPlayer implements RustOpaqueInterface {
   EngineAudioInfo info();
@@ -30,6 +34,13 @@ abstract class AudioPlayer implements RustOpaqueInterface {
   void play();
 
   void seek({required int positionMs});
+
+  /// 노이즈 감소를 건다. [noise_power]는 `compute_noise_profile`의 `power`, [strength]는 0..=1.
+  /// `noise_power`가 비어 있으면 끈다. 이미 버퍼에 들어간 소리는 버리고 지금 위치부터 다시 채운다.
+  void setNoiseReduction({
+    required List<double> noisePower,
+    required double strength,
+  });
 
   void setVolume({required double volume});
 
@@ -70,6 +81,23 @@ class EngineAudioInfo {
           channels == other.channels &&
           bitsPerSample == other.bitsPerSample &&
           durationMs == other.durationMs;
+}
+
+/// 파일에서 구한 노이즈 프로파일: 주파수 칸마다 평균 전력 (칸 수는 `denoise::BINS`).
+class EngineNoiseProfile {
+  final Float32List power;
+
+  const EngineNoiseProfile({required this.power});
+
+  @override
+  int get hashCode => power.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineNoiseProfile &&
+          runtimeType == other.runtimeType &&
+          power == other.power;
 }
 
 /// 파일 전체의 파형 개요. 피크 i는 프레임 [i*frames_per_peak, (i+1)*frames_per_peak)의 최솟값·최댓값이다.
