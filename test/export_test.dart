@@ -22,11 +22,11 @@ class _Picker {
 }
 
 Widget _host(FakeAudioEngine engine, _Picker picker, {String path = _source}) => MaterialApp(
-      locale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: PlayerScreen(path: path, engine: engine, pickSavePath: picker.call, pollInterval: const Duration(milliseconds: 10)),
-    );
+  locale: const Locale('en'),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: PlayerScreen(path: path, engine: engine, pickSavePath: picker.call, pollInterval: const Duration(milliseconds: 10)),
+);
 
 Future<void> _open(WidgetTester tester, FakeAudioEngine engine, _Picker picker, {String path = _source}) async {
   tester.view.physicalSize = const Size(1000, 1300);
@@ -71,8 +71,10 @@ void main() {
 
     expect(picker.names, ['take 01.wav']);
     final r = engine.exportRequests.single;
-    expect((r.path, r.dest, r.format, r.start, r.span, r.bits, r.rate, r.denoise),
-        (_source, '/out/take 01.wav', ExportFormat.wav, 0.0, 0.0, 24, 0, false));
+    expect(
+      (r.path, r.dest, r.format, r.start, r.span, r.bits, r.rate, r.denoise),
+      (_source, '/out/take 01.wav', ExportFormat.wav, 0.0, 0.0, 24, 0, false),
+    );
     expect(find.text('Exported take 01.wav'), findsOneWidget);
     expect(engine.last!.playing, isTrue, reason: 'playback is not interrupted');
   });
@@ -149,6 +151,55 @@ void main() {
     expect(picker.names.last, 'take 01.wav');
   });
 
+  testWidgets('effects switched on in the dock are offered, on by default, and the gain is reported', (tester) async {
+    final engine = FakeAudioEngine()..exportGainDb = -3.04;
+    final picker = _Picker('/out/x.wav');
+    await _open(tester, engine, picker);
+    await _openDialog(tester);
+    expect(find.byKey(const ValueKey('exportEffects')), findsNothing, reason: 'no effects switched on');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    Future<void> tap(String key) async {
+      await tester.ensureVisible(find.byKey(ValueKey(key)));
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('dockToggleRight');
+    await tap('accordion_effects');
+    await tap('stage_normalizePeak_switch');
+    await tap('stage_fade_switch');
+    await tap('dockToggleRight');
+    await _openDialog(tester);
+    expect(tester.widget<CheckboxListTile>(find.byKey(const ValueKey('exportEffects'))).value, isTrue);
+    expect(find.textContaining('Peak normalize −1 dB'), findsOneWidget);
+    await _confirm(tester);
+    expect(engine.exportRequests.single.effects.map((e) => e.kind.name), ['normalizePeak', 'fade']);
+    expect(engine.exportRequests.single.filters, isEmpty);
+    expect(find.text('Exported x.wav (normalized −3.0 dB)'), findsOneWidget);
+
+    // 끄고 내보내면 이펙트 없이. (앞 알림이 사라진 뒤에 다음 알림이 뜬다.)
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    await _openDialog(tester);
+    await tester.tap(find.byKey(const ValueKey('exportEffects')));
+    await tester.pump();
+    await _confirm(tester);
+    expect(engine.exportRequests.last.effects, isEmpty);
+    expect(find.text('Exported x.wav'), findsOneWidget);
+
+    // [지금 반영]으로 구워 넣은 칸을 내보낼 때는 처음부터 꺼 두고 그렇다고 알린다 (페이드가 겹치지 않게).
+    await tap('dockToggleRight');
+    await tap('filterApply');
+    await tap('dockToggleLeft'); // 반영하면 기록 독이 떠서 열린다: 접는다.
+    await _openDialog(tester);
+    expect(tester.widget<CheckboxListTile>(find.byKey(const ValueKey('exportEffects'))).value, isFalse);
+    expect(find.textContaining('already in this version'), findsOneWidget);
+    await _confirm(tester);
+    expect(engine.exportRequests.last.effects, isEmpty);
+  });
+
   testWidgets('cancelling either dialog exports nothing', (tester) async {
     final engine = FakeAudioEngine();
     final picker = _Picker(null);
@@ -192,8 +243,9 @@ void main() {
     await tester.tap(find.text('FLAC'));
     await tester.pump();
     expect(find.text('32-bit float'), findsNothing);
-    expect(tester.widget<SegmentedButton<int>>(find.byKey(const ValueKey('exportBits'))).selected, {24},
-        reason: '32-bit falls back to 24 for FLAC');
+    expect(tester.widget<SegmentedButton<int>>(find.byKey(const ValueKey('exportBits'))).selected, {
+      24,
+    }, reason: '32-bit falls back to 24 for FLAC');
     expect(find.byKey(const ValueKey('exportRateHint')), findsOneWidget, reason: 'hints are always visible');
     expect(find.byKey(const ValueKey('exportFlacHint')), findsOneWidget);
     await tester.tap(find.text('48 kHz'));

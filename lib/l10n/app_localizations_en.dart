@@ -461,6 +461,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportDenoise => 'Apply noise reduction';
 
   @override
+  String get exportEffects => 'Apply effects';
+
+  @override
+  String exportEffectsBaked(String effects) {
+    return '$effects — already in this version, so left off';
+  }
+
+  @override
+  String playerExportedGain(String name, String gain) {
+    return 'Exported $name (normalized $gain)';
+  }
+
+  @override
   String get exportAction => 'Export';
 
   @override

@@ -610,6 +610,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final isCurrent = identical(entry, _history.current);
     final secs = d.inMicroseconds / 1e6;
     final selection = _selection.isEmpty ? null : (from: _selection.start * secs, span: _selection.length * secs);
+    final effects = _filters.effects();
+    final l10nNow = AppLocalizations.of(context);
     final choice = await showExportDialog(
       context,
       selectionLabel: selection == null
@@ -617,6 +619,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
           : '${formatTick(selection.from, 0.001)} – ${formatTick(selection.from + selection.span, 0.001)}',
       noiseActive: isCurrent && _noiseOn && _noiseProfile != null,
       sourceRate: _session?.info.sampleRate,
+      effectsLabel: effects.isEmpty ? null : [for (final e in effects) '${filterShortName(l10nNow, e.kind)} ${e.summary}'].join(', '),
+      // 이 칸을 만들 때 같은 종류의 이펙트를 이미 구워 넣었다: 다시 걸면 페이드가 겹친다.
+      effectsBaked: effects.any((e) => entry.settings?.stages.containsKey(e.kind) ?? false),
     );
     if (choice == null || !mounted) return;
     final l10n = AppLocalizations.of(context);
@@ -642,12 +647,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
       sampleRate: choice.sampleRate,
       noise: isCurrent && choice.denoise ? _noiseProfile : null,
       strength: _noiseStrength,
+      effects: choice.effects ? effects : const [],
     );
     setState(() => _exportTask = task);
     String? message;
     try {
-      await task.result;
-      message = l10n.playerExported(p.basename(dest));
+      final result = await task.result;
+      message = choice.effects && effects.any((e) => e.kind.isNormalize)
+          ? l10n.playerExportedGain(p.basename(dest), _gainText(l10n, result))
+          : l10n.playerExported(p.basename(dest));
     } on ExportCancelled {
       message = l10n.playerExportCancelled;
     } on AudioOpenException catch (e) {

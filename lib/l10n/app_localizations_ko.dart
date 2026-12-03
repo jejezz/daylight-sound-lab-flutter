@@ -448,6 +448,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get exportDenoise => '노이즈 감소 적용';
 
   @override
+  String get exportEffects => '이펙트 적용';
+
+  @override
+  String exportEffectsBaked(String effects) {
+    return '$effects — 이 칸에 이미 들어 있어서 꺼 두었어요';
+  }
+
+  @override
+  String playerExportedGain(String name, String gain) {
+    return '$name을(를) 내보냈어요 (정규화 $gain)';
+  }
+
+  @override
   String get exportAction => '내보내기';
 
   @override

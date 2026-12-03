@@ -866,6 +866,24 @@ abstract class AppLocalizations {
   /// **'노이즈 감소 적용'**
   String get exportDenoise;
 
+  /// No description provided for @exportEffects.
+  ///
+  /// In ko, this message translates to:
+  /// **'이펙트 적용'**
+  String get exportEffects;
+
+  /// No description provided for @exportEffectsBaked.
+  ///
+  /// In ko, this message translates to:
+  /// **'{effects} — 이 칸에 이미 들어 있어서 꺼 두었어요'**
+  String exportEffectsBaked(String effects);
+
+  /// No description provided for @playerExportedGain.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name}을(를) 내보냈어요 (정규화 {gain})'**
+  String playerExportedGain(String name, String gain);
+
   /// No description provided for @exportAction.
   ///
   /// In ko, this message translates to:

@@ -76,8 +76,9 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     내보내기 파이프라인(`export.rs`의 `Pre`: `Denoiser` → `Chain`, 리샘플 앞, 지연은 앞을 버리고 끝을 흘려 맞춘다)에 연결했고
     Dart에는 `EngineFilterStage`(평평한 구조체 + `EngineFilterKind`)로 `ExportJob.run(filters)`에 넘긴다. 파일을 바꾸는 것은
     [지금 반영]뿐이다.
-  - 이펙트(정규화·페이드): `rust/src/engine/loudness.rs`. 파일 전체를 재야 하므로 미리듣기에는 없고 [지금 반영]으로만 건다
-    (내보내기 창은 아직 이펙트를 넘기지 않는다). `Meter`는 ITU-R BS.1770-4 음량계(K 가중은 libebur128식 쌍일차 변환 — RBJ
+  - 이펙트(정규화·페이드): `rust/src/engine/loudness.rs`. 파일 전체를 재야 하므로 미리듣기에는 없고 [지금 반영]과 내보내기에서 건다.
+    내보내기 창은 켜진 이펙트가 있으면 "이펙트 적용"(기본 켬)을 보이되, 내보낼 칸의 설정(`EditEntry.settings`)에 같은 종류가
+    이미 있으면(구워 넣음) 꺼 둔다 — 페이드가 두 번 걸리지 않게. 정규화했으면 완료 알림에 건 이득을 적는다. `Meter`는 ITU-R BS.1770-4 음량계(K 가중은 libebur128식 쌍일차 변환 — RBJ
     셸프로는 0.26 dB 어긋난다; 400 ms 블록·100 ms 간격, 절대 −70·상대 −10 LU 게이트, 모노는 한 채널)와 샘플 피크.
     `Normalize::Peak`(목표 dBFS)·`Loudness`(목표 LUFS, 피크는 −1 dBFS를 넘지 않게 줄이고 `limited`로 알린다, 이득 상한
     60 dB, 무음은 0). `Fade`는 sin² 곡선이고 겹치면 비율대로 줄인다. API는 `ExportJob.run(..., effects: EngineEffects)`,

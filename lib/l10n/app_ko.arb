@@ -281,6 +281,26 @@
   "exportHint24": "작업용 고음질. 16비트 원본은 값이 그대로 보존돼요.",
   "exportHint32": "float 그대로. 작업 중간 파일에 알맞아요.",
   "exportDenoise": "노이즈 감소 적용",
+  "exportEffects": "이펙트 적용",
+  "exportEffectsBaked": "{effects} — 이 칸에 이미 들어 있어서 꺼 두었어요",
+  "@exportEffectsBaked": {
+    "placeholders": {
+      "effects": {
+        "type": "String"
+      }
+    }
+  },
+  "playerExportedGain": "{name}을(를) 내보냈어요 (정규화 {gain})",
+  "@playerExportedGain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "gain": {
+        "type": "String"
+      }
+    }
+  },
   "exportAction": "내보내기",
   "exportCancel": "취소",
   "playerExported": "{name}을(를) 내보냈어요",
