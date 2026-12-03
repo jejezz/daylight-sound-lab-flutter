@@ -135,6 +135,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineWaveRange dco_decode_engine_wave_range(dynamic raw);
 
   @protected
+  EngineWindow dco_decode_engine_window(dynamic raw);
+
+  @protected
   double dco_decode_f_32(dynamic raw);
 
   @protected
@@ -304,6 +307,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EngineWaveRange sse_decode_engine_wave_range(SseDeserializer deserializer);
+
+  @protected
+  EngineWindow sse_decode_engine_window(SseDeserializer deserializer);
 
   @protected
   double sse_decode_f_32(SseDeserializer deserializer);
@@ -512,6 +518,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     EngineWaveRange self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_engine_window(EngineWindow self, SseSerializer serializer);
 
   @protected
   void sse_encode_f_32(double self, SseSerializer serializer);

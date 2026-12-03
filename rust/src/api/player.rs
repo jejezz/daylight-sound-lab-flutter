@@ -176,14 +176,24 @@ pub struct EngineSpectrogramRange {
     pub data: Vec<u8>,
 }
 
-/// [start_sec]부터 [span_sec]초를 [columns]칸, [fft_size] 창(2의 거듭제곱)으로 잰다. 그 구간만 디코딩한다.
+/// 스펙트로그램 FFT 창 함수.
+pub enum EngineWindow {
+    Hann,
+    Hamming,
+    BlackmanHarris,
+    Rectangular,
+}
+
+/// [start_sec]부터 [span_sec]초를 [columns]칸, [fft_size] 창(2의 거듭제곱, [window] 함수)으로 잰다. 그 구간만 디코딩한다.
 /// [lo_hz]..[hi_hz] 밖의 주파수는 버린다.
+#[allow(clippy::too_many_arguments)]
 pub fn compute_spectrogram_range(
     path: String,
     start_sec: f64,
     span_sec: f64,
     columns: u32,
     fft_size: u32,
+    window: EngineWindow,
     lo_hz: f32,
     hi_hz: f32,
 ) -> anyhow::Result<EngineSpectrogramRange> {
@@ -195,6 +205,12 @@ pub fn compute_spectrogram_range(
         frames,
         columns as usize,
         fft_size as usize,
+        match window {
+            EngineWindow::Hann => spectrogram::Window::Hann,
+            EngineWindow::Hamming => spectrogram::Window::Hamming,
+            EngineWindow::BlackmanHarris => spectrogram::Window::BlackmanHarris,
+            EngineWindow::Rectangular => spectrogram::Window::Rectangular,
+        },
         lo_hz,
         hi_hz,
     )?;

@@ -722,10 +722,64 @@ abstract class AppLocalizations {
   /// **'스펙트로그램'**
   String get playerSpectrogramTitle;
 
+  /// No description provided for @playerAmpAxis.
+  ///
+  /// In ko, this message translates to:
+  /// **'진폭'**
+  String get playerAmpAxis;
+
+  /// No description provided for @spectrogramScaleTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'주파수 축: 선형 ↔ 로그 (로그는 낮은 소리를 넓게 보여요)'**
+  String get spectrogramScaleTip;
+
+  /// No description provided for @spectrogramScaleLinear.
+  ///
+  /// In ko, this message translates to:
+  /// **'선형'**
+  String get spectrogramScaleLinear;
+
+  /// No description provided for @spectrogramScaleLog.
+  ///
+  /// In ko, this message translates to:
+  /// **'로그'**
+  String get spectrogramScaleLog;
+
+  /// No description provided for @spectrogramSettings.
+  ///
+  /// In ko, this message translates to:
+  /// **'FFT 크기·창 함수'**
+  String get spectrogramSettings;
+
+  /// No description provided for @spectrogramFftSize.
+  ///
+  /// In ko, this message translates to:
+  /// **'FFT 크기 (길수록 주파수는 곱고 시간은 뭉개져요)'**
+  String get spectrogramFftSize;
+
+  /// No description provided for @spectrogramFftAuto.
+  ///
+  /// In ko, this message translates to:
+  /// **'자동 (확대에 맞춰)'**
+  String get spectrogramFftAuto;
+
+  /// No description provided for @spectrogramWindow.
+  ///
+  /// In ko, this message translates to:
+  /// **'창 함수'**
+  String get spectrogramWindow;
+
+  /// No description provided for @spectrogramWindowRect.
+  ///
+  /// In ko, this message translates to:
+  /// **'사각 (창 없음)'**
+  String get spectrogramWindowRect;
+
   /// No description provided for @playerHintTime.
   ///
   /// In ko, this message translates to:
-  /// **'휠 확대 · Shift+휠 이동 · Shift+끌기 구간 선택 · 구간 끝 끌어 조절'**
+  /// **'휠 확대 · Alt+휠 세로 확대 · Shift+휠 이동 · Shift+끌기 구간 선택 · 구간 끝 끌어 조절'**
   String get playerHintTime;
 
   /// No description provided for @playerHintFreq.

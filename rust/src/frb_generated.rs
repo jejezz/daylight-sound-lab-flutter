@@ -877,6 +877,7 @@ fn wire__crate__api__player__compute_spectrogram_range_impl(
             let api_span_sec = <f64>::sse_decode(&mut deserializer);
             let api_columns = <u32>::sse_decode(&mut deserializer);
             let api_fft_size = <u32>::sse_decode(&mut deserializer);
+            let api_window = <crate::api::player::EngineWindow>::sse_decode(&mut deserializer);
             let api_lo_hz = <f32>::sse_decode(&mut deserializer);
             let api_hi_hz = <f32>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -889,6 +890,7 @@ fn wire__crate__api__player__compute_spectrogram_range_impl(
                             api_span_sec,
                             api_columns,
                             api_fft_size,
+                            api_window,
                             api_lo_hz,
                             api_hi_hz,
                         )?;
@@ -1387,6 +1389,20 @@ impl SseDecode for crate::api::player::EngineWaveRange {
             span_sec: var_spanSec,
             mins: var_mins,
             maxs: var_maxs,
+        };
+    }
+}
+
+impl SseDecode for crate::api::player::EngineWindow {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::player::EngineWindow::Hann,
+            1 => crate::api::player::EngineWindow::Hamming,
+            2 => crate::api::player::EngineWindow::BlackmanHarris,
+            3 => crate::api::player::EngineWindow::Rectangular,
+            _ => unreachable!("Invalid variant for EngineWindow: {}", inner),
         };
     }
 }
@@ -1980,6 +1996,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineWaveRange>
         self
     }
 }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::EngineWindow {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Hann => 0.into_dart(),
+            Self::Hamming => 1.into_dart(),
+            Self::BlackmanHarris => 2.into_dart(),
+            Self::Rectangular => 3.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::player::EngineWindow
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineWindow>
+    for crate::api::player::EngineWindow
+{
+    fn into_into_dart(self) -> crate::api::player::EngineWindow {
+        self
+    }
+}
 
 impl SseEncode for flutter_rust_bridge::for_generated::anyhow::Error {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -2245,6 +2284,24 @@ impl SseEncode for crate::api::player::EngineWaveRange {
         <f64>::sse_encode(self.span_sec, serializer);
         <Vec<f32>>::sse_encode(self.mins, serializer);
         <Vec<f32>>::sse_encode(self.maxs, serializer);
+    }
+}
+
+impl SseEncode for crate::api::player::EngineWindow {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::player::EngineWindow::Hann => 0,
+                crate::api::player::EngineWindow::Hamming => 1,
+                crate::api::player::EngineWindow::BlackmanHarris => 2,
+                crate::api::player::EngineWindow::Rectangular => 3,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 

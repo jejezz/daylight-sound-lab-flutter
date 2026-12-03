@@ -175,7 +175,7 @@ abstract interface class AudioEngine {
   /// 칸 수는 구간이 칸보다 짧거나 파일 끝에서 잘리면 요청보다 적다. 읽을 수 없으면 [AudioOpenException].
   Future<WaveformDetail> waveformRange(String path, {required double startSec, required double spanSec, required int columns});
 
-  /// 파일의 [startSec]부터 [spanSec]초를 [columns]칸, [fftSize] 창으로 다시 잰 스펙트로그램.
+  /// 파일의 [startSec]부터 [spanSec]초를 [columns]칸, [fftSize] 창([window] 함수)으로 다시 잰 스펙트로그램.
   /// [loHz]..[hiHz] 밖의 주파수는 버린다. 읽을 수 없으면 [AudioOpenException].
   Future<SpectrogramDetail> spectrogramRange(
     String path, {
@@ -185,6 +185,7 @@ abstract interface class AudioEngine {
     required int fftSize,
     required double loHz,
     required double hiHz,
+    SpectrogramWindow window = SpectrogramWindow.hann,
   });
 
   /// 파일에서 가장 조용한 구간을 노이즈로 보고 프로파일을 잰다 (파일을 끝까지 읽는다).

@@ -3,6 +3,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 
+/// FFT 창 함수 (엔진의 `Window`와 같다).
+enum SpectrogramWindow { hann, hamming, blackmanHarris, rectangular }
+
 /// 파일 전체의 스펙트로그램 격자. 칸 c의 주파수 b는 `data[c * bins + b]` (0..255 ↔ -120..0 dBFS).
 /// 칸 c는 프레임 [c*hop, c*hop+fftSize)의 창이고, 주파수 b는 b*sampleRate/fftSize Hz다.
 @immutable
@@ -121,6 +124,37 @@ Future<ui.Image> gridToImage(Uint8List data, int columns, int bins, int top) {
   }
   final done = Completer<ui.Image>();
   ui.decodeImageFromPixels(rgba, columns, bins, ui.PixelFormat.rgba8888, done.complete);
+  return done.future;
+}
+
+/// [data]를 [rows]줄의 색 그림으로 — 줄 r(0이 맨 위)은 주파수 칸 [binAt](r) (소수면 이웃 두 칸을 잇는다)을 그린다.
+/// 로그 주파수 축처럼 칸이 고르지 않게 놓이는 그림에 쓴다.
+Future<ui.Image> gridToImageRows(Uint8List data, int columns, int bins, int top, int rows, double Function(int row) binAt) {
+  final span = Spectrogram.rangeDb / -Spectrogram.floorDb * 255;
+  final lut = colorTable(top - span, top.toDouble());
+  final i0 = Int32List(rows), i1 = Int32List(rows);
+  final frac = Float32List(rows);
+  for (var r = 0; r < rows; r++) {
+    final b = binAt(r).clamp(0.0, (bins - 1).toDouble());
+    i0[r] = b.floor();
+    i1[r] = (i0[r] + 1).clamp(0, bins - 1);
+    frac[r] = b - i0[r];
+  }
+  final rgba = Uint8List(columns * rows * 4);
+  for (var c = 0; c < columns; c++) {
+    final base = c * bins;
+    for (var r = 0; r < rows; r++) {
+      final a = data[base + i0[r]], b = data[base + i1[r]];
+      final color = lut[(a + (b - a) * frac[r]).round()];
+      final o = (r * columns + c) * 4;
+      rgba[o] = (color >> 16) & 0xff;
+      rgba[o + 1] = (color >> 8) & 0xff;
+      rgba[o + 2] = color & 0xff;
+      rgba[o + 3] = 0xff;
+    }
+  }
+  final done = Completer<ui.Image>();
+  ui.decodeImageFromPixels(rgba, columns, rows, ui.PixelFormat.rgba8888, done.complete);
   return done.future;
 }
 

@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -5,6 +8,8 @@ import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 import 'axis_ticks.dart';
 import 'selection.dart';
+import 'spectrogram.dart';
+import 'spectrogram_options.dart';
 import 'view_range.dart';
 
 /// 배율 글자: 1.0×, 12.5×, 340×.
@@ -64,8 +69,18 @@ class PaneHeader extends StatelessWidget {
           AppIcon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
           const SizedBox(width: AppSpacing.sm),
           Text(title, style: theme.textTheme.titleSmall),
-          const Spacer(),
-          ...actions,
+          const SizedBox(width: AppSpacing.sm),
+          // 좁은 창에서는 단추 묶음이 넘치지 않고 옆으로 밀린다 (오른쪽 끝이 먼저 보인다).
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                reverse: true,
+                child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -83,6 +98,7 @@ class ZoomGroup extends StatelessWidget {
     required this.onZoomOut,
     required this.onZoomIn,
     required this.onFit,
+    this.tooltipPrefix,
   });
 
   final String prefix;
@@ -90,12 +106,20 @@ class ZoomGroup extends StatelessWidget {
   final double zoom, max;
   final VoidCallback onZoomOut, onZoomIn, onFit;
 
+  /// 같은 줄에 여러 묶음이 있을 때 단추 설명 앞에 붙여 구별한다 ("진폭: 확대").
+  final String? tooltipPrefix;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final value = Theme.of(context).textTheme.titleSmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
-    Widget btn(String key, String tip, AppIconData icon, VoidCallback? onPressed) =>
-        IconButton(key: ValueKey(key), tooltip: tip, visualDensity: VisualDensity.compact, icon: AppIcon(icon), onPressed: onPressed);
+    Widget btn(String key, String tip, AppIconData icon, VoidCallback? onPressed) => IconButton(
+      key: ValueKey(key),
+      tooltip: tooltipPrefix == null ? tip : '$tooltipPrefix: $tip',
+      visualDensity: VisualDensity.compact,
+      icon: AppIcon(icon),
+      onPressed: onPressed,
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -153,6 +177,120 @@ class FreqZoomGroup extends StatelessWidget {
   );
 }
 
+/// 파형 세로(진폭) 확대 단추 (배율 글자 키 `ampZoomLabel`).
+class AmpZoomGroup extends StatelessWidget {
+  const AmpZoomGroup({super.key, required this.view});
+
+  final ViewRange view;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: view,
+    builder: (context, _) => ZoomGroup(
+      prefix: 'amp',
+      labelKey: 'ampZoomLabel',
+      zoom: view.ampZoom,
+      max: ViewRange.maxAmpZoom,
+      onZoomOut: () => view.zoomAmp(0.5),
+      onZoomIn: () => view.zoomAmp(2),
+      onFit: view.resetAmp,
+      tooltipPrefix: AppLocalizations.of(context).playerAmpAxis,
+    ),
+  );
+}
+
+/// 스펙트로그램 보기 설정: 선형·로그 축 전환 단추와, FFT 길이·창 함수를 고르는 메뉴.
+class SpectrogramSettingsButtons extends StatelessWidget {
+  const SpectrogramSettingsButtons({super.key, required this.options});
+
+  final SpectrogramOptions options;
+
+  static String windowName(AppLocalizations l10n, SpectrogramWindow w) => switch (w) {
+    SpectrogramWindow.hann => 'Hann',
+    SpectrogramWindow.hamming => 'Hamming',
+    SpectrogramWindow.blackmanHarris => 'Blackman-Harris',
+    SpectrogramWindow.rectangular => l10n.spectrogramWindowRect,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return AnimatedBuilder(
+      animation: options,
+      builder: (context, _) {
+        final log = options.scale == FreqScale.log;
+        Widget check(bool on) => on ? const AppIcon(AppIcons.check, size: 16) : const SizedBox(width: 16);
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Tooltip(
+              message: l10n.spectrogramScaleTip,
+              child: TextButton(
+                key: const ValueKey('freqScaleToggle'),
+                style: TextButton.styleFrom(visualDensity: VisualDensity.compact, minimumSize: const Size(52, 32)),
+                onPressed: () => options.scale = log ? FreqScale.linear : FreqScale.log,
+                child: Text(log ? l10n.spectrogramScaleLog : l10n.spectrogramScaleLinear),
+              ),
+            ),
+            MenuAnchor(
+              menuChildren: [
+                _MenuLabel(l10n.spectrogramFftSize),
+                MenuItemButton(
+                  key: const ValueKey('fft_auto'),
+                  leadingIcon: check(options.fftSize == null),
+                  onPressed: () => options.fftSize = null,
+                  child: Text(l10n.spectrogramFftAuto),
+                ),
+                for (final n in SpectrogramOptions.fftSizes)
+                  MenuItemButton(
+                    key: ValueKey('fft_$n'),
+                    leadingIcon: check(options.fftSize == n),
+                    onPressed: () => options.fftSize = n,
+                    child: Text('$n'),
+                  ),
+                const Divider(height: 8),
+                _MenuLabel(l10n.spectrogramWindow),
+                for (final w in SpectrogramWindow.values)
+                  MenuItemButton(
+                    key: ValueKey('window_${w.name}'),
+                    leadingIcon: check(options.window == w),
+                    onPressed: () => options.window = w,
+                    child: Text(windowName(l10n, w)),
+                  ),
+              ],
+              builder: (context, menu, _) => IconButton(
+                key: const ValueKey('spectrogramSettings'),
+                tooltip: l10n.spectrogramSettings,
+                visualDensity: VisualDensity.compact,
+                isSelected: options.customAnalysis,
+                icon: const AppIcon(AppIcons.settings),
+                selectedIcon: AppIcon(AppIcons.settings, color: scheme.primary),
+                onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _MenuLabel extends StatelessWidget {
+  const _MenuLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Text(text, style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+    );
+  }
+}
+
 /// 재생 위치 따라가기 켜고 끄기.
 class FollowToggle extends StatelessWidget {
   const FollowToggle({super.key, required this.follow, required this.onChanged});
@@ -175,14 +313,44 @@ class FollowToggle extends StatelessWidget {
   }
 }
 
-/// 파형 왼쪽의 진폭 눈금 (+1 · 0 · −1).
+/// 진폭 눈금 글자: 1 → "1", 0.25 → "0.25", 0.0156 → "0.016".
+String formatAmplitude(double a) {
+  if (a >= 1) return a.toStringAsFixed(0);
+  final digits = math.max(1, (-math.log(a) / math.ln10).floor() + 2).clamp(1, 4);
+  var s = a.toStringAsFixed(digits);
+  while (s.contains('.') && (s.endsWith('0') || s.endsWith('.'))) {
+    s = s.substring(0, s.length - 1);
+  }
+  return s;
+}
+
+/// 파형 왼쪽의 진폭 눈금 (+a · 0 · −a). 세로로 확대하면 화면 끝의 값 a = 1/배율이 된다.
 class AmplitudeGutter extends StatelessWidget {
-  const AmplitudeGutter({super.key});
+  const AmplitudeGutter({super.key, this.view});
+
+  /// null이면 배율 1 (±1).
+  final ViewRange? view;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final style = (Theme.of(context).textTheme.bodySmall ?? const TextStyle()).copyWith(color: scheme.onSurfaceVariant, fontSize: 12);
+    Widget labels(double zoom) {
+      final a = formatAmplitude(1 / zoom);
+      // "−0.016"처럼 긴 값은 칸(44 px)에 맞게 줄여 그린다 — 자르면 "+0.2"처럼 틀린 값으로 읽힌다.
+      Widget fit(Text t) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: t);
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          fit(Text('+$a', key: const ValueKey('ampTop'), style: style, maxLines: 1)),
+          Text('0', style: style, textAlign: TextAlign.right),
+          fit(Text('−$a', style: style, maxLines: 1)),
+        ],
+      );
+    }
+
+    final v = view;
     return ExcludeSemantics(
       child: Container(
         width: kGutterWidth,
@@ -191,26 +359,17 @@ class AmplitudeGutter extends StatelessWidget {
           border: Border(right: BorderSide(color: scheme.outlineVariant)),
         ),
         padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text('+1', style: style),
-            Text('0', style: style),
-            Text('−1', style: style),
-          ],
-        ),
+        child: v == null ? labels(1) : AnimatedBuilder(animation: v, builder: (context, _) => labels(v.ampZoom)),
       ),
     );
   }
 }
 
-/// 스펙트로그램 왼쪽의 주파수 눈금(Hz). 보이는 주파수 범위를 따라간다.
+/// 스펙트로그램 왼쪽의 주파수 눈금(Hz). 보이는 주파수 범위와 축(선형·로그)을 따라간다.
 class FreqGutter extends StatelessWidget {
-  const FreqGutter({super.key, required this.view, required this.nyquist});
+  const FreqGutter({super.key, required this.view});
 
   final ViewRange view;
-  final double nyquist;
 
   @override
   Widget build(BuildContext context) {
@@ -226,7 +385,13 @@ class FreqGutter extends StatelessWidget {
         child: AnimatedBuilder(
           animation: view,
           builder: (context, _) => CustomPaint(
-            painter: _FreqGutterPainter(lo: view.freqLo * nyquist, hi: view.freqHi * nyquist, style: style),
+            painter: _FreqGutterPainter(
+              ticks: [
+                for (final hz in freqTickValues(view.loHz, view.hiHz, log: view.freqScale == FreqScale.log))
+                  (hz: hz, at: (view.uAt(hz) - view.freqLo) / view.freqSpan),
+              ],
+              style: style,
+            ),
           ),
         ),
       ),
@@ -235,29 +400,32 @@ class FreqGutter extends StatelessWidget {
 }
 
 class _FreqGutterPainter extends CustomPainter {
-  _FreqGutterPainter({required this.lo, required this.hi, required this.style});
+  _FreqGutterPainter({required this.ticks, required this.style});
 
-  final double lo, hi;
+  /// 눈금 값과 아래에서부터의 높이 비율.
+  final List<({double hz, double at})> ticks;
   final TextStyle style;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (hi <= lo || size.height <= 0) return;
-    final step = niceStep(hi - lo, 6);
-    for (var hz = (lo / step).ceil() * step; hz < hi; hz += step) {
-      if (hz <= 0) continue;
+    if (size.height <= 0) return;
+    var lastTop = double.infinity;
+    // 아래(낮은 주파수)부터 올라가며, 앞 글자와 겹치는 글자는 건너뛴다 (로그 축의 촘촘한 위쪽).
+    for (final t in ticks) {
       final tp = TextPainter(
-        text: TextSpan(text: formatHz(hz), style: style),
+        text: TextSpan(text: formatHz(t.hz), style: style),
         textDirection: TextDirection.ltr,
       )..layout();
-      final y = size.height * (1 - (hz - lo) / (hi - lo));
+      final y = size.height * (1 - t.at);
       final top = (y - tp.height / 2).clamp(0.0, size.height - tp.height);
+      if (top + tp.height > lastTop) continue;
       tp.paint(canvas, Offset(size.width - tp.width - 6, top));
+      lastTop = top;
     }
   }
 
   @override
-  bool shouldRepaint(_FreqGutterPainter old) => old.lo != lo || old.hi != hi || old.style != style;
+  bool shouldRepaint(_FreqGutterPainter old) => old.style != style || !listEquals(old.ticks, ticks);
 }
 
 /// 지금 보는 구간의 시간 눈금 (파일 전체 기준 초).

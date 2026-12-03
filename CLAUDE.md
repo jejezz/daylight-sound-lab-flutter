@@ -26,8 +26,20 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     Dart에서는 `Future`) 모노로 섞고 Hann 창 2048(realfft)로 약 1600칸(간격 = 길이÷1600, 최소 256프레임)을 FFT한다.
     크기는 dBFS를 -120..0 → u8로 담은 격자(`data[칸*bins+b]`)다. 대비는 화면이 정한다 — `lib/player/spectrogram.dart`가
     상위 0.1% 값을 위쪽 끝으로 잡아 그 아래 80 dB를 색으로 입히므로 작은 소리의 파일도 보인다.
-    `lib/player/spectrogram_view.dart`가 파형 아래에 같은 재생선·눌러 이동으로 그린다(가로 시간, 세로 선형 주파수, 눌금은 Hz).
-    확대·로그 주파수·FFT 크기 선택은 아직 없다 (간격이 창보다 길면 사이는 건너뛴다).
+    `lib/player/spectrogram_view.dart`가 파형 아래에 같은 재생선·눌러 이동으로 그린다(가로 시간, 세로 주파수, 눈금은 Hz).
+    전체 격자는 늘 Hann 2048이다 (간격이 창보다 길면 사이는 건너뛴다).
+  - 스펙트로그램 설정(`lib/player/spectrogram_options.dart`의 `SpectrogramOptions`, 설정 키 `spectrogram_options`, 앱이 main에서
+    만들어 홈 → 재생 화면으로 넘긴다): 주파수 축 선형/로그(머리줄의 [선형|로그] 단추), FFT 크기 자동/512–16384와 창 함수
+    Hann·Hamming·Blackman-Harris·사각(톱니 메뉴, 엔진 `spectrogram::Window`, API `compute_spectrogram_range(window:)`).
+    자동이 아니거나 Hann이 아니면 전체 보기에서도 보이는 범위를 다시 잰다(`customAnalysis`).
+    로그 축은 `ViewRange`가 맡는다: 주파수 축은 **축 좌표 u(0..1)** 이고 `hzAt(u)`·`uAt(hz)`로 바꾼다(로그는 20 Hz..나이퀴스트).
+    확대·이동은 u에서 하므로 로그에서는 옥타브 단위로 움직이고, 축을 바꾸면 보던 Hz 범위를 지킨다(`setFreqScale`).
+    로그 그림은 격자를 줄마다 다시 놓아 만든다(`gridToImageRows`, 이웃 칸 보간; 전체는 512줄). FFT 자동 길이는 `freqResolutionZoom`
+    (보이는 범위 가운데의 Hz/높이를 나이퀴스트에 견준 값 — 선형이면 `freqZoom`과 같고 로그 전체 보기는 약 4.7 → 8192)로 고른다.
+    눈금은 `freqTickValues`(로그는 1-2-5 × 10^k, 좁으면 고른 간격)이고 왼쪽 칸 글자는 겹치면 건너뛴다.
+  - 파형 세로(진폭) 확대: `ViewRange.ampZoom`(1–64배, `reset`에 포함), 파형 머리줄의 진폭 단추 묶음(`AmpZoomGroup`)과
+    파형 위 Alt+휠. 왼쪽 눈금은 ±1/배율, 넘치는 값은 가장자리에서 자른다.
+  - `PaneHeader`의 단추 묶음은 좁으면 옆으로 밀린다(가로 스크롤) — 넘치지 않는다.
   - 확대(Zoom): 파형·스펙트로그램은 `lib/player/view_range.dart`의 `ViewRange` 하나를 같이 본다 — 시간 축 `[start, start+span]`
     (파일 전체 0..1, 배율 = 1/span, **1.0이 가장 멀리 본 것**, 가장 가까이는 약 48프레임)과 주파수 축 `[freqLo, freqHi]`
     (0 Hz..나이퀴스트 0..1, 최대 128배). 조작은 `zoom_surface.dart`: 휠 = 시간 확대(가리킨 지점 고정), Shift+휠 = 이동,
@@ -50,7 +62,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     동안 150 ms 디바운스로 한 번만 보낸다)·"노이즈로 사용"(`compute_noise_profile_range` → 그 구간의 창 전체 평균 전력, 한 창(1024프레임)보다 짧거나 무음이면
     오류)·해제. 노이즈 기준이 선택 구간이면 필터 독의 노이즈 억제 줄 아래에 "선택한 구간 기준 [자동으로]"가 뜬다(이때 독을 펼친다).
     구간 끝은 Shift 없이 끌어 조절한다(`zoom_surface.dart`의 `edgeGrab` 8 px 안이면 잡히고 커서가 바뀌며, 반대쪽 끝을 고정하고 끌기라 넘기면 순서가 바뀐다; 양 끝 위쪽에 손잡이를 그린다).
-    아직 없는 것: 세로(진폭) 확대, 로그 주파수 축, FFT 크기·창 함수 직접 선택, 0점 교차 맞춤.
+    아직 없는 것: 0점 교차 맞춤.
   - 내보내기: 컨트롤 줄 왼쪽 [내보내기] → 창(`lib/player/export_dialog.dart`: 범위 전체/선택 구간 · 형식 WAV/FLAC · 비트 수
     WAV 16/24/32-float·FLAC 16/24 · 샘플레이트 원본/44.1/48/96 kHz · 노이즈 감소 적용) → 운영체제 저장 창(`file_selector`,
     `PlayerScreen.pickSavePath`로 테스트에서 바꾼다) → `ExportJob.run`(`rust/src/api/player.rs`, 이벤트 스트림 `EngineExportEvent`:

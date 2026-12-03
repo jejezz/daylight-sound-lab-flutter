@@ -42,6 +42,33 @@ String formatTick(double sec, double step) {
   return decimals == 0 ? head : '$head.${frac.toString().padLeft(decimals, '0')}';
 }
 
+/// 주파수 눈금(Hz) — [lo]..[hi] 안쪽, 0 Hz는 빼고. 선형 축은 고른 간격([niceStep]), 로그 축은 1-2-5 × 10^k
+/// (20, 50, 100, 200, 500, 1k …). 로그 축을 좁게 확대해 그 값이 셋도 안 되면 선형 간격으로 채운다.
+List<double> freqTickValues(double lo, double hi, {required bool log, int maxCount = 6}) {
+  if (hi <= lo) return const [];
+  List<double> linear() {
+    final step = niceStep(hi - lo, maxCount);
+    return [
+      for (final v in tickValues(lo, hi - lo, step))
+        if (v > 0 && v < hi) v,
+    ];
+  }
+
+  if (!log) return linear();
+  final out = <double>[];
+  var decade = math.pow(10, (math.log(math.max(lo, 1e-3)) / math.ln10).floor()).toDouble();
+  while (decade <= hi) {
+    for (final m in const [1.0, 2.0, 5.0]) {
+      final v = decade * m;
+      if (v >= lo && v < hi && v > 0) out.add(v);
+    }
+    decade *= 10;
+  }
+  if (out.length >= 3) return out;
+  final lin = linear();
+  return lin.length > out.length ? lin : out;
+}
+
 /// "2k", "1.5k", "500", "62.5" — 단위는 Hz.
 String formatHz(double hz) {
   if (hz >= 1000) {
