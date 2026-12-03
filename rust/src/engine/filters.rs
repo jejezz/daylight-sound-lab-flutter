@@ -6,7 +6,8 @@
 //! 필터는 지연이 없고, 리미터만 미리 보기(lookahead) 때문에 [`Effect::latency`]만큼 소리가 늦게 나온다 — 앞의 그만큼을
 //! 버리고 끝에 그만큼의 무음을 더 먹이면 길이가 맞는다 (`Chain::process_offline`이 그렇게 한다).
 //!
-//! 내보내기 파이프라인(`export.rs`)이 노이즈 감소 뒤에 이 체인을 건다 (재생에는 아직 연결하지 않았다).
+//! 내보내기 파이프라인(`export.rs`)이 노이즈 감소 뒤에 이 체인을 건다. 재생 미리듣기는 `live.rs`가 출력 콜백에서 건다
+//! — 그래서 `process`·`reset`은 할당하지 않아야 한다.
 
 use std::collections::VecDeque;
 use std::f64::consts::PI;
@@ -19,7 +20,6 @@ const CHANNELS: usize = 2;
 pub trait Effect: Send {
     fn process(&mut self, buf: &mut [f32]);
     /// 내부 상태를 지운다 (탐색 뒤).
-    #[allow(dead_code)] // 재생에 연결할 때 쓴다
     fn reset(&mut self);
     /// 출력이 입력보다 늦는 프레임 수.
     fn latency(&self) -> usize {
@@ -345,9 +345,10 @@ impl Limiter {
             ceiling: db_to_lin(ceiling_db as f64),
             n,
             release: time_coeff(release_ms, rate),
-            delay: VecDeque::new(),
-            min_q: VecDeque::new(),
-            mins: VecDeque::new(),
+            // 처리 중에는 길이가 n+1을 넘지 않는다: 미리 자리를 잡아 재생 콜백에서 할당하지 않게 한다.
+            delay: VecDeque::with_capacity(n + 1),
+            min_q: VecDeque::with_capacity(n + 1),
+            mins: VecDeque::with_capacity(n + 1),
             sum: 0.0,
             t: 0,
             last: 1.0,
@@ -363,9 +364,12 @@ impl Effect for Limiter {
     }
 
     fn reset(&mut self) {
-        self.delay = std::iter::repeat_n([0.0; CHANNELS], self.n - 1).collect();
+        // 자리를 다시 잡지 않는다 (재생 출력 콜백에서도 부른다 — 할당 없음).
+        self.delay.clear();
+        self.delay.extend(std::iter::repeat_n([0.0; CHANNELS], self.n - 1));
         self.min_q.clear();
-        self.mins = std::iter::repeat_n(1.0, self.n).collect();
+        self.mins.clear();
+        self.mins.extend(std::iter::repeat_n(1.0, self.n));
         self.sum = self.n as f64;
         self.t = 0;
         self.last = 1.0;
@@ -439,7 +443,6 @@ impl Chain {
         Ok(Self { effects })
     }
 
-    #[allow(dead_code)] // 테스트와 (연결 예정인) 재생에서 쓴다
     pub fn is_empty(&self) -> bool {
         self.effects.is_empty()
     }
@@ -455,7 +458,6 @@ impl Chain {
         }
     }
 
-    #[allow(dead_code)] // 테스트와 (연결 예정인) 재생에서 쓴다
     pub fn reset(&mut self) {
         for e in &mut self.effects {
             e.reset();

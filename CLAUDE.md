@@ -72,13 +72,23 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     보장**하고 릴리스로 돌아온다; 그만큼 `latency()`가 생기고 `Chain::process_offline`이 앞을 버리고 끝에 무음을 먹여 길이를
     맞춘다). 권장 순서: 노이즈 억제(`denoise`) → 게인 → EQ → 컴프레서 → 리미터. 파라미터 범위는 만들 때 검사한다(오류 반환).
     내보내기 파이프라인(`export.rs`의 `Pre`: `Denoiser` → `Chain`, 리샘플 앞, 지연은 앞을 버리고 끝을 흘려 맞춘다)에 연결했고
-    Dart에는 `EngineFilterStage`(평평한 구조체 + `EngineFilterKind`)로 `ExportJob.run(filters)`에 넘긴다. **실시간 재생에는 걸지 않는다**
-    — 필터는 [지금 반영]으로 파일에 구워 넣는 방식이다.
+    Dart에는 `EngineFilterStage`(평평한 구조체 + `EngineFilterKind`)로 `ExportJob.run(filters)`에 넘긴다. 파일을 바꾸는 것은
+    [지금 반영]뿐이다.
+  - 필터 미리듣기: `rust/src/engine/live.rs`. 같은 `Chain`을 **출력 콜백에서**(리샘플 뒤, 출력 샘플레이트로) 건다 — 디코더 스레드에
+    걸면 링 버퍼 0.5초만큼 늦게 들리기 때문이다. `AudioPlayer.set_filters(stages)`(빈 목록이면 끔)가 Dart 스레드에서 체인을 만들어
+    잠금 없는 큐(rtrb)로 보내고, 콜백은 옛 체인을 되돌림 큐로 돌려보내 해제는 제어 쪽이 한다(콜백 안 할당·해제 없음 — 그래서
+    `Effect::process`·`reset`은 할당하면 안 된다; 리미터는 큐 자리를 미리 잡는다). 바꿀 때 옛·새 체인을 20 ms 섞고, 섞는 동안 온
+    값은 기다렸다가 마지막 것만 건다. 멈춰 있으면 바로 바꾼다. 탐색하면 콜백이 체인 상태를 지운다. 화면은 필터 독 아래
+    [미리듣기] 스위치(`filterPreview`)이고 켜져 있으면 `FilterSettings`가 바뀔 때마다 `PlaybackSession.setFilters`로 보낸다.
+    [지금 반영]으로 구워 넣거나 기록 칸을 고르면(그 칸을 만든 설정이 채워지므로) 두 번 걸리지 않게 끈다. 노이즈 억제는 원래
+    재생에 바로 걸리므로 스위치와 상관없다.
   - 필터 화면(UX): 재생 화면 양옆에 접히는 독(`lib/player/dock.dart`의 `CollapsibleDock`, 접으면 44 px 띠). 독이 내용 폭을 720 px
     아래로 줄이면 독은 내용 위에 떠서 열린다. 오른쪽 독은 `Accordion`(칸을 더하면 기능이 늘어난다 — `AccordionItem`)으로
     "프리셋"(기본 6개 `filterPresets` + 내 프리셋 `UserPresets`, 설정 키 `filter_presets`, 최대 50개)과 "필터"(노이즈 억제 + 단계별
     켬/끔·값, `lib/player/filter_model.dart`의 `FilterSettings`·`filterParams`, 화면은 `filter_panel.dart`)를 두고 아래에 [지금 반영].
-    창 폭 1280 이상이면 처음부터 펼친다. 프리셋은 값만 채우고 소리는 [지금 반영]을 눌러야 바뀐다.
+    창 폭 1280 이상이면 처음부터 펼친다. 프리셋은 값만 채운다(미리듣기가 켜져 있으면 바로 들리고, 파일은 [지금 반영]으로 바뀐다).
+    독 제목은 "소리 다듬기"(`dockTitle`; 아코디언 칸 "필터"와 겹치지 않게). 독이 떠야 할 만큼 좁으면 마지막에 펼친 독 하나만
+    펼치고 바깥(`dockScrim`)을 누르면 접는다. 재생 화면의 알림(SnackBar)은 가운데 440 px로 띄운다(독의 [지금 반영]을 가리지 않게).
   - [지금 반영]·변경 기록: 지금 칸의 파일에 켜진 필터(+노이즈 억제)를 걸어 임시 폴더(`daylight-sound-lab-*`, 화면을 떠나면 지운다)에
     32비트 float WAV 작업 사본을 만들고(`exportAudio`, 진행률·중지) 그 파일로 세션을 바꾼다 — 위치·재생·음량·반복은 이어 가고
     파형·스펙트로그램은 새로 잰다. 노이즈 억제는 구워 넣었으면 끄고, 아니면(기록 칸 이동 포함) 켠 채로 새 파일에서 프로파일을

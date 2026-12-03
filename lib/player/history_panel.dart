@@ -66,7 +66,14 @@ class HistoryPanel extends StatelessWidget {
                       e.isOriginal ? l10n.historyOriginal : l10n.historyEditName(e.number),
                       style: ahead ? TextStyle(color: scheme.onSurfaceVariant) : null,
                     ),
-                    subtitle: e.label == null ? null : Text(e.label!, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    // 독이 좁아 설명이 잘리므로 올리면 전부 보인다.
+                    subtitle: e.label == null
+                        ? null
+                        : Tooltip(
+                            message: e.label!,
+                            waitDuration: const Duration(milliseconds: 400),
+                            child: Text(e.label!, maxLines: 2, overflow: TextOverflow.ellipsis),
+                          ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

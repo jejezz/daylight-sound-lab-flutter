@@ -699,6 +699,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'Changes the sound right away, without playing it. You can go back from the history on the left.';
 
   @override
+  String get filterPreview => 'Preview';
+
+  @override
+  String get filterPreviewHint =>
+      'Turn on to hear filter changes in playback as you make them.';
+
+  @override
+  String get filterPreviewOn =>
+      'Playing through the filters. The file changes only with Apply now.';
+
+  @override
+  String filterPreviewFailed(String message) {
+    return 'Couldn\'t preview the filters: $message';
+  }
+
+  @override
+  String get dockTitle => 'Sound shaping';
+
+  @override
   String filterApplying(int percent) {
     return 'Applying… $percent%';
   }

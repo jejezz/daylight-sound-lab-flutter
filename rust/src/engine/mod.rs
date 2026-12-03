@@ -6,6 +6,7 @@
 pub mod denoise;
 pub mod export;
 pub mod filters;
+mod live;
 mod output;
 mod resample;
 mod source;
@@ -30,6 +31,8 @@ pub fn probe(path: &std::path::Path) -> Result<SourceInfo> {
 }
 
 use denoise::Denoiser;
+use filters::{Chain, Stage};
+use live::LiveControl;
 use resample::Resampler;
 use source::Source;
 
@@ -103,6 +106,8 @@ pub struct Player {
     commands: Option<Sender<Command>>,
     worker: Option<JoinHandle<()>>,
     info: SourceInfo,
+    /// 출력 콜백에 거는 필터 미리듣기 (`live.rs`).
+    live: Mutex<LiveControl>,
 }
 
 impl Player {
@@ -132,7 +137,8 @@ impl Player {
         let capacity = ((out_rate as f32 * BUFFER_SECONDS) as usize).max(4096) * 2;
         let (producer, consumer) = RingBuffer::<f32>::new(capacity);
         let resampler = Resampler::new(info.sample_rate, out_rate)?;
-        let stream = output::start(&device, config, consumer, shared.clone())?;
+        let (live_control, live_filters) = live::live(out_rate);
+        let stream = output::start(&device, config, consumer, shared.clone(), live_filters)?;
 
         // 첫 패킷을 미리 읽어 깨진 파일은 여기서 실패하게 한다.
         let mut first = Vec::new();
@@ -167,7 +173,7 @@ impl Player {
                 w.run();
             })?;
 
-        Ok(Player { shared, commands: Some(tx), worker: Some(worker), info })
+        Ok(Player { shared, commands: Some(tx), worker: Some(worker), info, live: Mutex::new(live_control) })
     }
 
     pub fn info(&self) -> &SourceInfo {
@@ -209,6 +215,17 @@ impl Player {
         if let Some(tx) = &self.commands {
             let _ = tx.send(Command::Denoise(denoiser));
         }
+    }
+
+    /// 재생에 필터를 미리듣기로 건다 (출력 콜백에서, 버퍼를 다시 채우지 않고 20 ms 동안 섞어 바꾼다).
+    /// [stages]가 비면 끈다. 값이 범위를 벗어나면 오류이고 지금 필터는 그대로다.
+    pub fn set_filters(&self, stages: &[Stage]) -> Result<()> {
+        let chain = if stages.is_empty() { None } else { Some(Chain::new(self.shared.out_rate, stages)?) };
+        let mut live = self.live.lock().map_err(|_| anyhow!("filter control is poisoned"))?;
+        if !live.send(chain) {
+            return Err(anyhow!("the audio output is not taking filter changes"));
+        }
+        Ok(())
     }
 
     /// [start_ms]..[end_ms] 구간을 끊김 없이 되풀이한다. 디코더가 구간 끝에서 바로 시작으로 탐색하므로 링 버퍼가 비지
