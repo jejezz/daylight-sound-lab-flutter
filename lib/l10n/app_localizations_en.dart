@@ -97,6 +97,75 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeEmptyAction => 'Open file';
 
   @override
+  String get homeRecordAction => 'Record';
+
+  @override
+  String get recordTitle => 'Record';
+
+  @override
+  String get recordStart => 'Start recording';
+
+  @override
+  String get recordStop => 'Stop and open';
+
+  @override
+  String get recordIdleHint =>
+      'Records a 24-bit WAV from the default input device';
+
+  @override
+  String recordFormat(String rate, String channels) {
+    return '$rate kHz · $channels · 24-bit WAV';
+  }
+
+  @override
+  String get recordMono => 'mono';
+
+  @override
+  String get recordStereo => 'stereo';
+
+  @override
+  String get recordSaveTo => 'Saved to';
+
+  @override
+  String recordDropped(String seconds) {
+    return '$seconds s were lost because the disk could not keep up';
+  }
+
+  @override
+  String recordStartFailed(String message) {
+    return 'Could not start recording: $message';
+  }
+
+  @override
+  String recordStopFailed(String message) {
+    return 'Could not save the recording: $message';
+  }
+
+  @override
+  String recordDeviceStopped(String message) {
+    return 'The input stopped; saved up to that point: $message';
+  }
+
+  @override
+  String get recordDiscardTitle => 'Discard the recording?';
+
+  @override
+  String get recordDiscardBody =>
+      'What you have recorded so far will not be saved.';
+
+  @override
+  String get recordDiscard => 'Discard';
+
+  @override
+  String get recordKeep => 'Keep recording';
+
+  @override
+  String get recordClip => 'Clip';
+
+  @override
+  String get recordFilePrefix => 'Recording';
+
+  @override
   String get updateCheckMenuItem => 'Check for Updates';
 
   @override

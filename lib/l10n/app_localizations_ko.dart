@@ -96,6 +96,73 @@ class AppLocalizationsKo extends AppLocalizations {
   String get homeEmptyAction => '파일 열기';
 
   @override
+  String get homeRecordAction => '녹음';
+
+  @override
+  String get recordTitle => '녹음';
+
+  @override
+  String get recordStart => '녹음 시작';
+
+  @override
+  String get recordStop => '멈추고 열기';
+
+  @override
+  String get recordIdleHint => '기본 입력 장치로 24비트 WAV를 녹음합니다';
+
+  @override
+  String recordFormat(String rate, String channels) {
+    return '$rate kHz · $channels · 24비트 WAV';
+  }
+
+  @override
+  String get recordMono => '모노';
+
+  @override
+  String get recordStereo => '스테레오';
+
+  @override
+  String get recordSaveTo => '저장 위치';
+
+  @override
+  String recordDropped(String seconds) {
+    return '디스크가 따라오지 못해 $seconds초를 놓쳤어요';
+  }
+
+  @override
+  String recordStartFailed(String message) {
+    return '녹음을 시작하지 못했어요: $message';
+  }
+
+  @override
+  String recordStopFailed(String message) {
+    return '녹음을 저장하지 못했어요: $message';
+  }
+
+  @override
+  String recordDeviceStopped(String message) {
+    return '입력이 멈춰 거기까지 저장했어요: $message';
+  }
+
+  @override
+  String get recordDiscardTitle => '녹음을 버릴까요?';
+
+  @override
+  String get recordDiscardBody => '지금까지 녹음한 내용은 저장되지 않아요.';
+
+  @override
+  String get recordDiscard => '버리기';
+
+  @override
+  String get recordKeep => '계속 녹음';
+
+  @override
+  String get recordClip => '클립';
+
+  @override
+  String get recordFilePrefix => '녹음';
+
+  @override
   String get updateCheckMenuItem => '업데이트 확인';
 
   @override

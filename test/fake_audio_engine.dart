@@ -158,6 +158,18 @@ class FakeAudioEngine implements AudioEngine {
   @override
   int freeDiskBytes(String path) => freeDisk;
 
+  /// 녹음 요청 기록(경로)과 마지막 녹음. 장치 오류는 [recordError]로 낸다.
+  final recordRequests = <String>[];
+  String? recordError;
+  FakeRecording? lastRecording;
+
+  @override
+  Future<RecordingSession> startRecording(String path) async {
+    recordRequests.add(path);
+    if (recordError != null) throw AudioOpenException(recordError!);
+    return lastRecording = FakeRecording(path);
+  }
+
   /// 마지막 내보내기. 테스트가 진행률을 올리거나 [ExportTask.cancel] 호출을 확인한다.
   ExportTask? lastExport;
 
@@ -340,4 +352,37 @@ class FakeSession implements PlaybackSession {
 
   @override
   void dispose() => disposed = true;
+}
+
+/// 가짜 녹음. 테스트가 [elapsed]·[peak]·[error]를 정하고, [stop]하면 빈 파일을 만들어 남긴다.
+class FakeRecording implements RecordingSession {
+  FakeRecording(this.path);
+
+  final String path;
+  Duration elapsed = Duration.zero;
+  Duration dropped = Duration.zero;
+  double peak = 0;
+  String? error;
+
+  /// 'stop' / 'cancel' 호출 기록.
+  final calls = <String>[];
+
+  @override
+  int get sampleRate => 48000;
+
+  @override
+  int get channels => 2;
+
+  @override
+  RecordingStatus status() => RecordingStatus(elapsed: elapsed, dropped: dropped, peak: peak, error: error);
+
+  @override
+  Future<RecordingResult> stop() async {
+    calls.add('stop');
+    File(path).writeAsBytesSync(const []);
+    return RecordingResult(duration: elapsed, sampleRate: sampleRate, channels: channels, bytes: 44);
+  }
+
+  @override
+  void cancel() => calls.add('cancel');
 }

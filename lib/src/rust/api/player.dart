@@ -120,6 +120,26 @@ abstract class AudioPlayer implements RustOpaqueInterface {
   EngineStatus status();
 }
 
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioRecorder>>
+abstract class AudioRecorder implements RustOpaqueInterface {
+  /// 녹음을 버린다 (파일을 남기지 않는다).
+  Future<void> cancel();
+
+  int channels();
+
+  int sampleRate();
+
+  /// 기본 입력 장치로 [path]에 녹음을 시작한다 (`<path>.partial`에 쓰고 마치면 이름을 바꾼다).
+  /// 입력 장치가 없거나 파일을 만들 수 없으면 오류.
+  static Future<AudioRecorder> start({required String path}) =>
+      RustLib.instance.api.crateApiPlayerAudioRecorderStart(path: path);
+
+  EngineRecordStatus status();
+
+  /// 녹음을 마치고 파일을 남긴다.
+  Future<EngineRecordResult> stop();
+}
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ExportJob>>
 abstract class ExportJob implements RustOpaqueInterface {
   /// 진행 중인 [run]을 멈춘다 (부분 파일은 지워지고 [EngineExportEvent::Cancelled]가 온다).
@@ -435,6 +455,71 @@ class EnginePeaks {
           framesPerPeak == other.framesPerPeak &&
           mins == other.mins &&
           maxs == other.maxs;
+}
+
+/// 마친 녹음.
+class EngineRecordResult {
+  final int durationMs;
+  final int sampleRate;
+  final int channels;
+  final BigInt bytes;
+
+  const EngineRecordResult({
+    required this.durationMs,
+    required this.sampleRate,
+    required this.channels,
+    required this.bytes,
+  });
+
+  @override
+  int get hashCode =>
+      durationMs.hashCode ^
+      sampleRate.hashCode ^
+      channels.hashCode ^
+      bytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineRecordResult &&
+          runtimeType == other.runtimeType &&
+          durationMs == other.durationMs &&
+          sampleRate == other.sampleRate &&
+          channels == other.channels &&
+          bytes == other.bytes;
+}
+
+/// 녹음 중 상태. [peak]는 마지막으로 읽은 뒤 가장 큰 |샘플|(0..1, 읽으면 0으로 돌아간다).
+class EngineRecordStatus {
+  final int elapsedMs;
+
+  /// 디스크가 따라오지 못해 버린 길이 (보통 0).
+  final int droppedMs;
+  final double peak;
+
+  /// 장치가 사라졌거나 쓰지 못했다. 녹음은 거기서 멈췄고 [stop]하면 거기까지 남는다.
+  final String? error;
+
+  const EngineRecordStatus({
+    required this.elapsedMs,
+    required this.droppedMs,
+    required this.peak,
+    this.error,
+  });
+
+  @override
+  int get hashCode =>
+      elapsedMs.hashCode ^ droppedMs.hashCode ^ peak.hashCode ^ error.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineRecordStatus &&
+          runtimeType == other.runtimeType &&
+          elapsedMs == other.elapsedMs &&
+          droppedMs == other.droppedMs &&
+          peak == other.peak &&
+          error == other.error;
 }
 
 /// 파일 전체의 스펙트로그램 격자. 칸 c의 주파수 b는 `data[c * bins + b]` (0..=255 ↔ -120..=0 dBFS).

@@ -9,6 +9,7 @@ pub mod filters;
 mod live;
 pub mod loudness;
 mod output;
+pub mod record;
 mod resample;
 mod source;
 pub mod spectrogram;

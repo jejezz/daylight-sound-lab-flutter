@@ -15,6 +15,7 @@ import '../player/audio_engine.dart';
 import '../player/player_screen.dart';
 import '../player/spectrogram_options.dart';
 import '../player/user_presets.dart';
+import '../record/record_screen.dart';
 import '../settings/settings_dialog.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
@@ -34,7 +35,11 @@ class HomeScreen extends StatefulWidget {
     this.presets,
     this.archive,
     this.spectrogramOptions,
+    this.recordingsDir = defaultRecordingsDir,
   });
+
+  /// 녹음 파일을 두는 폴더 (테스트에서 바꾼다).
+  final Future<Directory> Function() recordingsDir;
 
   /// 스펙트로그램 보기 설정 (재생 화면에 넘긴다).
   final SpectrogramOptions? spectrogramOptions;
@@ -85,6 +90,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// 녹음 화면을 열고, 녹음을 마치면 그 파일을 기록에 넣고 재생 화면으로 연다.
+  Future<void> _record() async {
+    final path = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => RecordScreen(engine: widget.engine, recordingsDir: widget.recordingsDir)),
+    );
+    if (path != null && mounted) await _open([path]);
+  }
+
   Future<void> _openEntry(HistoryEntry entry) async {
     if (!File(entry.path).existsSync()) {
       _snack(AppLocalizations.of(context).historyMissingSnack(p.basename(entry.path)));
@@ -114,6 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
       bindings: {
         SingleActivator(LogicalKeyboardKey.comma, control: !_isMac, meta: _isMac): () => showSettingsDialog(context),
         SingleActivator(LogicalKeyboardKey.keyO, control: !_isMac, meta: _isMac): _pick,
+        SingleActivator(LogicalKeyboardKey.keyR, control: !_isMac, meta: _isMac): _record,
       },
       child: Focus(
         autofocus: true,
@@ -150,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _DropZone(highlighted: _dragging, onOpen: _pick),
+                      _DropZone(highlighted: _dragging, onOpen: _pick, onRecord: _record),
                       const SizedBox(height: AppSpacing.xl),
                       Expanded(
                         child: ListenableBuilder(
@@ -179,10 +193,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
 /// 점선 테두리 상자. 파일을 끌고 창에 들어오면 주색으로 강조된다.
 class _DropZone extends StatelessWidget {
-  const _DropZone({required this.highlighted, required this.onOpen});
+  const _DropZone({required this.highlighted, required this.onOpen, required this.onRecord});
 
   final bool highlighted;
   final VoidCallback onOpen;
+  final VoidCallback onRecord;
 
   @override
   Widget build(BuildContext context) {
@@ -213,13 +228,29 @@ class _DropZone extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             Text(l10n.homeDropFormats, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant), textAlign: TextAlign.center),
             const SizedBox(height: AppSpacing.lg),
-            Tooltip(
-              message: _isMac ? '⌘O' : 'Ctrl+O',
-              child: FilledButton.icon(
-                onPressed: onOpen,
-                icon: const AppIcon(AppIcons.openFile, size: 18),
-                label: Text(l10n.homeEmptyAction),
-              ),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                Tooltip(
+                  message: _isMac ? '⌘O' : 'Ctrl+O',
+                  child: FilledButton.icon(
+                    onPressed: onOpen,
+                    icon: const AppIcon(AppIcons.openFile, size: 18),
+                    label: Text(l10n.homeEmptyAction),
+                  ),
+                ),
+                Tooltip(
+                  message: _isMac ? '⌘R' : 'Ctrl+R',
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('homeRecord'),
+                    onPressed: onRecord,
+                    icon: const AppIcon(AppIcons.record, size: 18),
+                    label: Text(l10n.homeRecordAction),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

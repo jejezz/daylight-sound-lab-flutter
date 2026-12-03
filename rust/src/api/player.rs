@@ -499,3 +499,68 @@ impl ExportJob {
         let _ = events.add(last);
     }
 }
+
+/// 진행 중인 녹음 하나 (기본 입력 장치 → 24비트 WAV). [stop]으로 마치거나 [cancel]로 버린다. Dart에서 dispose()하면 버린다.
+#[frb(opaque)]
+pub struct AudioRecorder {
+    inner: crate::engine::record::Recorder,
+}
+
+/// 녹음 중 상태. [peak]는 마지막으로 읽은 뒤 가장 큰 |샘플|(0..1, 읽으면 0으로 돌아간다).
+pub struct EngineRecordStatus {
+    pub elapsed_ms: u32,
+    /// 디스크가 따라오지 못해 버린 길이 (보통 0).
+    pub dropped_ms: u32,
+    pub peak: f32,
+    /// 장치가 사라졌거나 쓰지 못했다. 녹음은 거기서 멈췄고 [stop]하면 거기까지 남는다.
+    pub error: Option<String>,
+}
+
+/// 마친 녹음.
+pub struct EngineRecordResult {
+    pub duration_ms: u32,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub bytes: u64,
+}
+
+impl AudioRecorder {
+    /// 기본 입력 장치로 [path]에 녹음을 시작한다 (`<path>.partial`에 쓰고 마치면 이름을 바꾼다).
+    /// 입력 장치가 없거나 파일을 만들 수 없으면 오류.
+    pub fn start(path: String) -> anyhow::Result<AudioRecorder> {
+        Ok(AudioRecorder { inner: crate::engine::record::Recorder::start(PathBuf::from(path))? })
+    }
+
+    #[frb(sync)]
+    pub fn sample_rate(&self) -> u32 {
+        self.inner.sample_rate
+    }
+
+    #[frb(sync)]
+    pub fn channels(&self) -> u16 {
+        self.inner.channels
+    }
+
+    #[frb(sync)]
+    pub fn status(&self) -> EngineRecordStatus {
+        let (captured, dropped, peak, error) = self.inner.status();
+        let ms = |frames: u64| to_u32(frames * 1000 / self.inner.sample_rate.max(1) as u64);
+        EngineRecordStatus { elapsed_ms: ms(captured), dropped_ms: ms(dropped), peak, error }
+    }
+
+    /// 녹음을 마치고 파일을 남긴다.
+    pub fn stop(&self) -> anyhow::Result<EngineRecordResult> {
+        let r = self.inner.stop()?;
+        Ok(EngineRecordResult {
+            duration_ms: to_u32(r.frames * 1000 / r.sample_rate.max(1) as u64),
+            sample_rate: r.sample_rate,
+            channels: r.channels,
+            bytes: r.bytes,
+        })
+    }
+
+    /// 녹음을 버린다 (파일을 남기지 않는다).
+    pub fn cancel(&self) {
+        self.inner.cancel();
+    }
+}
