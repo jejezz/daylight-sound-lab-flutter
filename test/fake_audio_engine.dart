@@ -109,6 +109,25 @@ class FakeAudioEngine implements AudioEngine {
     return NoiseProfile(Float32List(513));
   }
 
+  /// 내보내기 요청 기록과 결과. 오류는 [exportError]로 낸다.
+  final exportRequests = <({String path, String dest, double start, double span, int bits, bool denoise, double strength})>[];
+  String? exportError;
+
+  @override
+  Future<ExportResult> exportWav(
+    String path,
+    String dest, {
+    required double startSec,
+    required double spanSec,
+    required int bits,
+    NoiseProfile? noise,
+    double strength = 0.5,
+  }) async {
+    exportRequests.add((path: path, dest: dest, start: startSec, span: spanSec, bits: bits, denoise: noise != null, strength: strength));
+    if (exportError != null) throw AudioOpenException(exportError!);
+    return const ExportResult(duration: Duration(seconds: 1), sampleRate: 44100, channels: 2, bytes: 100);
+  }
+
   Spectrogram _grid() {
     const columns = 40, bins = 65;
     return Spectrogram(

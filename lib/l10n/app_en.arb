@@ -200,5 +200,38 @@
   "playerSelectionClear": "Clear selection",
   "playerNoiseFromSelection": "Based on your selection",
   "playerNoiseAuto": "Back to automatic",
-  "playerNoiseRangeFailed": "The selection is too short or silent. Pick a longer stretch that has only noise."
+  "playerNoiseRangeFailed": "The selection is too short or silent. Pick a longer stretch that has only noise.",
+  "playerExport": "Export",
+  "playerExporting": "Exporting…",
+  "exportTitle": "Export as WAV",
+  "exportScope": "Range",
+  "exportScopeAll": "Whole file",
+  "exportScopeSelection": "Selection",
+  "exportFormat": "Format",
+  "exportBits16": "16-bit",
+  "exportBits24": "24-bit",
+  "exportBits32": "32-bit float",
+  "exportHint16": "CD quality. Dither spreads out the quantization noise.",
+  "exportHint24": "High-quality working format. A 16-bit source is kept sample for sample.",
+  "exportHint32": "Float as is. Good for intermediate files.",
+  "exportDenoise": "Apply noise reduction",
+  "exportAction": "Export",
+  "exportCancel": "Cancel",
+  "playerExported": "Exported {name}",
+  "@playerExported": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "playerExportFailed": "Couldn't export: {message}",
+  "@playerExportFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "playerExportSameFile": "You can't overwrite the original. Choose another name."
 }

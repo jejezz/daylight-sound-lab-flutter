@@ -415,4 +415,68 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get playerNoiseRangeFailed =>
       'The selection is too short or silent. Pick a longer stretch that has only noise.';
+
+  @override
+  String get playerExport => 'Export';
+
+  @override
+  String get playerExporting => 'Exporting…';
+
+  @override
+  String get exportTitle => 'Export as WAV';
+
+  @override
+  String get exportScope => 'Range';
+
+  @override
+  String get exportScopeAll => 'Whole file';
+
+  @override
+  String get exportScopeSelection => 'Selection';
+
+  @override
+  String get exportFormat => 'Format';
+
+  @override
+  String get exportBits16 => '16-bit';
+
+  @override
+  String get exportBits24 => '24-bit';
+
+  @override
+  String get exportBits32 => '32-bit float';
+
+  @override
+  String get exportHint16 =>
+      'CD quality. Dither spreads out the quantization noise.';
+
+  @override
+  String get exportHint24 =>
+      'High-quality working format. A 16-bit source is kept sample for sample.';
+
+  @override
+  String get exportHint32 => 'Float as is. Good for intermediate files.';
+
+  @override
+  String get exportDenoise => 'Apply noise reduction';
+
+  @override
+  String get exportAction => 'Export';
+
+  @override
+  String get exportCancel => 'Cancel';
+
+  @override
+  String playerExported(String name) {
+    return 'Exported $name';
+  }
+
+  @override
+  String playerExportFailed(String message) {
+    return 'Couldn\'t export: $message';
+  }
+
+  @override
+  String get playerExportSameFile =>
+      'You can\'t overwrite the original. Choose another name.';
 }

@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -682461645;
+  int get rustContentHash => 2011153959;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -138,6 +138,16 @@ abstract class RustLibApi extends BaseApi {
     required double startSec,
     required double spanSec,
     required int columns,
+  });
+
+  Future<EngineExportResult> crateApiPlayerExportWav({
+    required String path,
+    required String dest,
+    required double startSec,
+    required double spanSec,
+    required int bits,
+    required List<double> noisePower,
+    required double strength,
   });
 
   Future<void> crateApiPlayerInitApp();
@@ -614,6 +624,58 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<EngineExportResult> crateApiPlayerExportWav({
+    required String path,
+    required String dest,
+    required double startSec,
+    required double spanSec,
+    required int bits,
+    required List<double> noisePower,
+    required double strength,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          sse_encode_String(dest, serializer);
+          sse_encode_f_64(startSec, serializer);
+          sse_encode_f_64(spanSec, serializer);
+          sse_encode_u_16(bits, serializer);
+          sse_encode_list_prim_f_32_loose(noisePower, serializer);
+          sse_encode_f_32(strength, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 15,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_engine_export_result,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiPlayerExportWavConstMeta,
+        argValues: [path, dest, startSec, spanSec, bits, noisePower, strength],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerExportWavConstMeta => const TaskConstMeta(
+    debugName: "export_wav",
+    argNames: [
+      "path",
+      "dest",
+      "startSec",
+      "spanSec",
+      "bits",
+      "noisePower",
+      "strength",
+    ],
+  );
+
+  @override
   Future<void> crateApiPlayerInitApp() {
     return handler.executeNormal(
       NormalTask(
@@ -622,7 +684,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 16,
             port: port_,
           );
         },
@@ -711,6 +773,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       channels: dco_decode_u_16(arr[2]),
       bitsPerSample: dco_decode_opt_box_autoadd_u_32(arr[3]),
       durationMs: dco_decode_opt_box_autoadd_u_32(arr[4]),
+    );
+  }
+
+  @protected
+  EngineExportResult dco_decode_engine_export_result(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return EngineExportResult(
+      durationMs: dco_decode_u_32(arr[0]),
+      sampleRate: dco_decode_u_32(arr[1]),
+      channels: dco_decode_u_16(arr[2]),
+      bytes: dco_decode_u_64(arr[3]),
     );
   }
 
@@ -855,6 +931,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BigInt dco_decode_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeU64(raw);
+  }
+
+  @protected
   int dco_decode_u_8(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
@@ -948,6 +1030,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       channels: var_channels,
       bitsPerSample: var_bitsPerSample,
       durationMs: var_durationMs,
+    );
+  }
+
+  @protected
+  EngineExportResult sse_decode_engine_export_result(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_durationMs = sse_decode_u_32(deserializer);
+    var var_sampleRate = sse_decode_u_32(deserializer);
+    var var_channels = sse_decode_u_16(deserializer);
+    var var_bytes = sse_decode_u_64(deserializer);
+    return EngineExportResult(
+      durationMs: var_durationMs,
+      sampleRate: var_sampleRate,
+      channels: var_channels,
+      bytes: var_bytes,
     );
   }
 
@@ -1121,6 +1220,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getBigUint64();
+  }
+
+  @protected
   int sse_decode_u_8(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8();
@@ -1220,6 +1325,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_16(self.channels, serializer);
     sse_encode_opt_box_autoadd_u_32(self.bitsPerSample, serializer);
     sse_encode_opt_box_autoadd_u_32(self.durationMs, serializer);
+  }
+
+  @protected
+  void sse_encode_engine_export_result(
+    EngineExportResult self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.durationMs, serializer);
+    sse_encode_u_32(self.sampleRate, serializer);
+    sse_encode_u_16(self.channels, serializer);
+    sse_encode_u_64(self.bytes, serializer);
   }
 
   @protected
@@ -1366,6 +1483,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint32(self);
+  }
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putBigUint64(self);
   }
 
   @protected

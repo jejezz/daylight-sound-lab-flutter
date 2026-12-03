@@ -781,6 +781,120 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'선택한 구간이 너무 짧거나 소리가 없어요. 노이즈만 있는 구간을 더 길게 골라 보세요.'**
   String get playerNoiseRangeFailed;
+
+  /// No description provided for @playerExport.
+  ///
+  /// In ko, this message translates to:
+  /// **'내보내기'**
+  String get playerExport;
+
+  /// No description provided for @playerExporting.
+  ///
+  /// In ko, this message translates to:
+  /// **'내보내는 중…'**
+  String get playerExporting;
+
+  /// No description provided for @exportTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'WAV로 내보내기'**
+  String get exportTitle;
+
+  /// No description provided for @exportScope.
+  ///
+  /// In ko, this message translates to:
+  /// **'범위'**
+  String get exportScope;
+
+  /// No description provided for @exportScopeAll.
+  ///
+  /// In ko, this message translates to:
+  /// **'전체'**
+  String get exportScopeAll;
+
+  /// No description provided for @exportScopeSelection.
+  ///
+  /// In ko, this message translates to:
+  /// **'선택 구간'**
+  String get exportScopeSelection;
+
+  /// No description provided for @exportFormat.
+  ///
+  /// In ko, this message translates to:
+  /// **'형식'**
+  String get exportFormat;
+
+  /// No description provided for @exportBits16.
+  ///
+  /// In ko, this message translates to:
+  /// **'16비트'**
+  String get exportBits16;
+
+  /// No description provided for @exportBits24.
+  ///
+  /// In ko, this message translates to:
+  /// **'24비트'**
+  String get exportBits24;
+
+  /// No description provided for @exportBits32.
+  ///
+  /// In ko, this message translates to:
+  /// **'32비트 float'**
+  String get exportBits32;
+
+  /// No description provided for @exportHint16.
+  ///
+  /// In ko, this message translates to:
+  /// **'CD 음질. 디더를 걸어 양자화 잡음을 흩뜨려요.'**
+  String get exportHint16;
+
+  /// No description provided for @exportHint24.
+  ///
+  /// In ko, this message translates to:
+  /// **'작업용 고음질. 16비트 원본은 값이 그대로 보존돼요.'**
+  String get exportHint24;
+
+  /// No description provided for @exportHint32.
+  ///
+  /// In ko, this message translates to:
+  /// **'float 그대로. 작업 중간 파일에 알맞아요.'**
+  String get exportHint32;
+
+  /// No description provided for @exportDenoise.
+  ///
+  /// In ko, this message translates to:
+  /// **'노이즈 감소 적용'**
+  String get exportDenoise;
+
+  /// No description provided for @exportAction.
+  ///
+  /// In ko, this message translates to:
+  /// **'내보내기'**
+  String get exportAction;
+
+  /// No description provided for @exportCancel.
+  ///
+  /// In ko, this message translates to:
+  /// **'취소'**
+  String get exportCancel;
+
+  /// No description provided for @playerExported.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name}을(를) 내보냈어요'**
+  String playerExported(String name);
+
+  /// No description provided for @playerExportFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'내보내지 못했어요: {message}'**
+  String playerExportFailed(String message);
+
+  /// No description provided for @playerExportSameFile.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본 파일 위에는 덮어쓸 수 없어요. 다른 이름을 고르세요.'**
+  String get playerExportSameFile;
 }
 
 class _AppLocalizationsDelegate

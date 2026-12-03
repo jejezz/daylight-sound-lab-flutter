@@ -31,5 +31,6 @@
   "follow": "crosshairSimple",
   "spectrogram": "equalizer",
   "loop": "repeat",
-  "selectNoise": "ear"
+  "selectNoise": "ear",
+  "export": "export"
 }

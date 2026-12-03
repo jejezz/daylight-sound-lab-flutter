@@ -129,6 +129,37 @@ class RustAudioEngine implements AudioEngine {
       throw AudioOpenException(e.message);
     }
   }
+
+  @override
+  Future<ExportResult> exportWav(
+    String path,
+    String dest, {
+    required double startSec,
+    required double spanSec,
+    required int bits,
+    NoiseProfile? noise,
+    double strength = 0.5,
+  }) async {
+    try {
+      final r = await rust.exportWav(
+        path: path,
+        dest: dest,
+        startSec: startSec,
+        spanSec: spanSec,
+        bits: bits,
+        noisePower: noise?.power ?? Float32List(0),
+        strength: strength,
+      );
+      return ExportResult(
+        duration: Duration(milliseconds: r.durationMs),
+        sampleRate: r.sampleRate,
+        channels: r.channels,
+        bytes: r.bytes.toInt(),
+      );
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
 }
 
 class _RustSession implements PlaybackSession {

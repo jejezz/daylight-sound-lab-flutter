@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use flutter_rust_bridge::frb;
 
-use crate::engine::{denoise, spectrogram};
+use crate::engine::{denoise, export, spectrogram};
 use crate::engine::waveform::{self, FRAMES_PER_PEAK};
 use crate::engine::Player;
 
@@ -228,4 +228,41 @@ pub fn compute_noise_profile_range(path: String, start_sec: f64, span_sec: f64) 
     let rate = waveform_rate(&path)?;
     let (start, frames) = frame_range(rate, start_sec, span_sec);
     Ok(EngineNoiseProfile { power: denoise::estimate_range(std::path::Path::new(&path), start, frames)? })
+}
+
+/// 내보내기 결과.
+pub struct EngineExportResult {
+    pub duration_ms: u32,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub bytes: u64,
+}
+
+/// 파일(또는 [start_sec]부터 [span_sec]초; [span_sec] <= 0이면 끝까지)을 [dest] WAV로 쓴다.
+/// [bits]는 16·24(정수 PCM) 또는 32(float). [noise_power]가 비어 있지 않으면 재생과 같은 노이즈 감소를 [strength]로 건다.
+/// 재생과 따로 돌고 길이에 비례해 걸린다. 끝나기 전에는 [dest]에 아무것도 쓰지 않는다 (`.partial`에 쓰고 이름을 바꾼다).
+pub fn export_wav(
+    path: String,
+    dest: String,
+    start_sec: f64,
+    span_sec: f64,
+    bits: u16,
+    noise_power: Vec<f32>,
+    strength: f32,
+) -> anyhow::Result<EngineExportResult> {
+    let rate = waveform_rate(&path)?;
+    let start_frame = (start_sec.max(0.0) * rate as f64).round() as u64;
+    let frames = (span_sec > 0.0).then(|| ((span_sec * rate as f64).round() as u64).max(1));
+    let noise = (!noise_power.is_empty()).then_some((noise_power, strength.clamp(0.0, 1.0)));
+    let done = export::export_wav(
+        std::path::Path::new(&path),
+        std::path::Path::new(&dest),
+        export::ExportSpec { start_frame, frames, bits, noise },
+    )?;
+    Ok(EngineExportResult {
+        duration_ms: (done.frames * 1000 / done.sample_rate as u64).min(u32::MAX as u64) as u32,
+        sample_rate: done.sample_rate,
+        channels: done.channels,
+        bytes: done.bytes,
+    })
 }
