@@ -6,6 +6,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
 
 재생·녹음부터 파형·스펙트럼 분석, 포맷·샘플레이트 변환, 효과 처리까지 다루는 데스크톱 오디오 작업대.
 대상 플랫폼: macOS, Windows, Linux.
+다음 기능 후보와 더 넣을 수 있는 소리 다듬기 기술은 `docs/TODO.md`에 있다 (고르면 그 항목을 지우고 여기에 실제 구조를 적는다).
 
 - 표시 이름 `Daylight Sound Lab`, 패키지 `daylight_sound_lab`, 식별자 `art.zoomon.daylightsoundlab`
   (macOS Debug 빌드는 `.dev`가 붙는다).
