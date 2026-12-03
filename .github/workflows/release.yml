@@ -369,15 +369,20 @@ jobs:
 
           # The .desktop file's name must equal APPLICATION_ID so GNOME ties
           # the running window to it (StartupWMClass).
+          # File associations: %F + MimeType offer the app under "Open with" for
+          # the audio it reads (lib/home/file_history.dart kAudioExtensions —
+          # keep in step). Files go to the running window as tabs (single
+          # instance). install.sh runs update-desktop-database.
           cat > "$STAGE_DIR/share/applications/$APP_ID.desktop" <<EOF
           [Desktop Entry]
           Type=Application
           Name=$DISPLAY_NAME
-          Exec="@INSTALL_DIR@/$BINARY_NAME"
+          Exec="@INSTALL_DIR@/$BINARY_NAME" %F
           Icon=$APP_ID
           StartupWMClass=$APP_ID
           Terminal=false
-          Categories=Utility;
+          Categories=AudioVideo;Audio;Utility;
+          MimeType=audio/wav;audio/x-wav;audio/vnd.wave;audio/mpeg;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/mp4;audio/x-m4a;audio/aac;audio/x-aac;audio/aiff;audio/x-aiff;audio/x-caf;
           EOF
           sed -i 's/^[[:space:]]*//' "$STAGE_DIR/share/applications/$APP_ID.desktop"
 

@@ -230,7 +230,13 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   Debug는 `.dev`가 붙어 설치된 릴리스와 따로 돈다; 첫 창은 같은 이름의 창 속성으로 찾아 `WM_COPYDATA`로 보낸다; 창을 못 찾아도
   두 번째는 끝난다) + `flutter_window.cpp`. Linux: `my_application.cc`가 `G_APPLICATION_HANDLES_COMMAND_LINE`(유일한
   GApplication, 뒤 실행의 인자가 첫 프로세스의 `command_line`으로 온다). macOS: 원래 하나만 뜨고, `AppDelegate`의
-  `application(_:open:)`이 파일 URL을 `InstanceChannel`로 넘긴다. 파일 연결(더블클릭·연결 프로그램)은 아직 없다.
+  `application(_:open:)`이 파일 URL을 `InstanceChannel`로 넘긴다.
+- **파일 연결**: 앱이 읽는 형식(`kAudioExtensions`)을 "연결 프로그램"에만 올리고 기본 앱은 빼앗지 않는다 — 더블클릭은
+  사용자가 고른 앱 그대로다. 연 파일은 싱글 인스턴스 경로로 탭이 된다. Windows: `installer/windows/app.iss`의 `[Registry]`
+  (HKA, ProgID `<파일 이름>.AudioFile`, `Applications\<exe>\SupportedTypes`, `.<확장자>\OpenWithProgids`, `ChangesAssociations=yes`;
+  지울 때 함께 지운다). macOS: `Info.plist`의 `CFBundleDocumentTypes`(UTI, `LSHandlerRank` Alternate, Viewer) + OGG용
+  `UTImportedTypeDeclarations`. Linux: `release.yml`이 만드는 `.desktop`의 `Exec … %F`와 `MimeType`.
+  형식을 더하거나 빼면 세 곳을 함께 고친다(`test/file_association_test.dart`가 Windows 목록·macOS UTI를 확인한다).
 - 렌더링은 Impeller를 끄고 Skia를 쓴다: Windows `windows/runner/main.cpp`의
   `set_impeller_switch(Disabled)`, macOS `Info.plist`의 `FLTEnableImpeller = false`. Linux는 Flutter 기본(Skia).
   daylight-notebook에서 Impeller가 Windows 시작을 약 1.3초 늦추고 macOS 한글 글리프 아틀라스로 메모리를 더 썼기 때문이다.
