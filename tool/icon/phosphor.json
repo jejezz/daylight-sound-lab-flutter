@@ -32,6 +32,7 @@
   "spectrogram": "equalizer",
   "loop": "repeat",
   "selectNoise": "ear",
+  "snapZero": "magnet",
   "export": "export",
   "chevronLeft": "caretLeft",
   "chevronRight": "caretRight",

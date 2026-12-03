@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 707008287;
+  int get rustContentHash => -664876605;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -103,8 +103,8 @@ abstract class RustLibApi extends BaseApi {
 
   void crateApiPlayerAudioPlayerSetLoop({
     required AudioPlayer that,
-    required int startMs,
-    required int endMs,
+    required double startSec,
+    required double endSec,
   });
 
   void crateApiPlayerAudioPlayerSetNoiseReduction({
@@ -176,6 +176,11 @@ abstract class RustLibApi extends BaseApi {
   BigInt crateApiPlayerFreeDiskBytes({required String path});
 
   Future<void> crateApiPlayerInitApp();
+
+  Future<double> crateApiPlayerNearestZeroCrossing({
+    required String path,
+    required double sec,
+  });
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_AudioPlayer;
@@ -407,8 +412,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @override
   void crateApiPlayerAudioPlayerSetLoop({
     required AudioPlayer that,
-    required int startMs,
-    required int endMs,
+    required double startSec,
+    required double endSec,
   }) {
     return handler.executeSync(
       SyncTask(
@@ -418,8 +423,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          sse_encode_u_32(startMs, serializer);
-          sse_encode_u_32(endMs, serializer);
+          sse_encode_f_64(startSec, serializer);
+          sse_encode_f_64(endSec, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
         },
         codec: SseCodec(
@@ -427,7 +432,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: null,
         ),
         constMeta: kCrateApiPlayerAudioPlayerSetLoopConstMeta,
-        argValues: [that, startMs, endMs],
+        argValues: [that, startSec, endSec],
         apiImpl: this,
       ),
     );
@@ -436,7 +441,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiPlayerAudioPlayerSetLoopConstMeta =>
       const TaskConstMeta(
         debugName: "AudioPlayer_set_loop",
-        argNames: ["that", "startMs", "endMs"],
+        argNames: ["that", "startSec", "endSec"],
       );
 
   @override
@@ -953,6 +958,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiPlayerInitAppConstMeta =>
       const TaskConstMeta(debugName: "init_app", argNames: []);
+
+  @override
+  Future<double> crateApiPlayerNearestZeroCrossing({
+    required String path,
+    required double sec,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          sse_encode_f_64(sec, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 23,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_f_64,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiPlayerNearestZeroCrossingConstMeta,
+        argValues: [path, sec],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerNearestZeroCrossingConstMeta =>
+      const TaskConstMeta(
+        debugName: "nearest_zero_crossing",
+        argNames: ["path", "sec"],
+      );
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_AudioPlayer => wire
@@ -2345,13 +2385,14 @@ class AudioPlayerImpl extends RustOpaque implements AudioPlayer {
       .api
       .crateApiPlayerAudioPlayerSetFilters(that: this, filters: filters);
 
-  /// [start_ms]..[end_ms]를 끊김 없이 되풀이한다 (디코더가 구간 끝에서 바로 시작으로 탐색한다).
+  /// [start_sec]..[end_sec]를 끊김 없이 되풀이한다 (디코더가 구간 끝에서 바로 시작으로 탐색한다).
+  /// 시간은 초이고 가장 가까운 프레임으로 반올림한다 (0점 교차에 맞춘 끝을 프레임 그대로 지키려고 ms가 아니다).
   /// 켜거나 구간을 바꿀 때 버퍼를 지금 위치부터 다시 채우므로 그때 잠깐 끊길 수 있다.
-  void setLoop({required int startMs, required int endMs}) =>
+  void setLoop({required double startSec, required double endSec}) =>
       RustLib.instance.api.crateApiPlayerAudioPlayerSetLoop(
         that: this,
-        startMs: startMs,
-        endMs: endMs,
+        startSec: startSec,
+        endSec: endSec,
       );
 
   /// 노이즈 감소를 건다. [noise_power]는 `compute_noise_profile`의 `power`, [strength]는 0..=1.

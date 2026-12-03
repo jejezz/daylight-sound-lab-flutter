@@ -69,6 +69,16 @@ Future<EngineNoiseProfile> computeNoiseProfileRange({
   spanSec: spanSec,
 );
 
+/// [sec] 앞뒤 20 ms 안에서 가장 가까운 0점 교차의 시간(초, 프레임 경계에 놓인다). 올라가는 교차를 먼저 고른다.
+/// 교차가 없으면(무음, 아주 낮은 소리) [sec]를 그대로 돌려준다.
+Future<double> nearestZeroCrossing({
+  required String path,
+  required double sec,
+}) => RustLib.instance.api.crateApiPlayerNearestZeroCrossing(
+  path: path,
+  sec: sec,
+);
+
 /// [path]가 있는 디스크의 남은 공간(바이트). 알 수 없으면 0.
 BigInt freeDiskBytes({required String path}) =>
     RustLib.instance.api.crateApiPlayerFreeDiskBytes(path: path);
@@ -93,9 +103,10 @@ abstract class AudioPlayer implements RustOpaqueInterface {
   /// [filters]가 비면 끈다. 값이 범위를 벗어나면 오류이고 지금 필터는 그대로다.
   void setFilters({required List<EngineFilterStage> filters});
 
-  /// [start_ms]..[end_ms]를 끊김 없이 되풀이한다 (디코더가 구간 끝에서 바로 시작으로 탐색한다).
+  /// [start_sec]..[end_sec]를 끊김 없이 되풀이한다 (디코더가 구간 끝에서 바로 시작으로 탐색한다).
+  /// 시간은 초이고 가장 가까운 프레임으로 반올림한다 (0점 교차에 맞춘 끝을 프레임 그대로 지키려고 ms가 아니다).
   /// 켜거나 구간을 바꿀 때 버퍼를 지금 위치부터 다시 채우므로 그때 잠깐 끊길 수 있다.
-  void setLoop({required int startMs, required int endMs});
+  void setLoop({required double startSec, required double endSec});
 
   /// 노이즈 감소를 건다. [noise_power]는 `compute_noise_profile`의 `power`, [strength]는 0..=1.
   /// `noise_power`가 비어 있으면 끈다. 이미 버퍼에 들어간 소리는 버리고 지금 위치부터 다시 채운다.

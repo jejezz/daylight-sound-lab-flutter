@@ -62,7 +62,11 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     동안 150 ms 디바운스로 한 번만 보낸다)·"노이즈로 사용"(`compute_noise_profile_range` → 그 구간의 창 전체 평균 전력, 한 창(1024프레임)보다 짧거나 무음이면
     오류)·해제. 노이즈 기준이 선택 구간이면 필터 독의 노이즈 억제 줄 아래에 "선택한 구간 기준 [자동으로]"가 뜬다(이때 독을 펼친다).
     구간 끝은 Shift 없이 끌어 조절한다(`zoom_surface.dart`의 `edgeGrab` 8 px 안이면 잡히고 커서가 바뀌며, 반대쪽 끝을 고정하고 끌기라 넘기면 순서가 바뀐다; 양 끝 위쪽에 손잡이를 그린다).
-    아직 없는 것: 0점 교차 맞춤.
+    0점 교차 맞춤: 끌기를 마치면(`ZoomSurface.onSelectionDone`) 양 끝을 가까운 0점 교차로 옮긴다(`SelectionRange.snap`, 기본 켬,
+    `SelectionBar`의 자석 단추, 저장하지 않는다). 엔진 `rust/src/engine/zero_cross.rs`(API `nearest_zero_crossing(path, sec)`)가
+    앞뒤 20 ms를 디코딩해 채널 평균에서 올라가는 교차를 먼저, 없으면 내려가는 교차를 찾고 두 프레임 중 |값|이 작은 쪽을 준다
+    (다시 맞춰도 그대로; 교차가 없으면 그대로). 답이 오기 전에 다시 끌면 옛 답은 버린다(`_snapSerial`).
+    반복 구간은 이 프레임을 지키려고 초(f64)로 넘긴다(`set_loop(start_sec, end_sec)`, 화면은 마이크로초 `Duration`).
   - 내보내기: 컨트롤 줄 왼쪽 [내보내기] → 창(`lib/player/export_dialog.dart`: 범위 전체/선택 구간 · 형식 WAV/FLAC · 비트 수
     WAV 16/24/32-float·FLAC 16/24 · 샘플레이트 원본/44.1/48/96 kHz · 노이즈 감소 적용) → 운영체제 저장 창(`file_selector`,
     `PlayerScreen.pickSavePath`로 테스트에서 바꾼다) → `ExportJob.run`(`rust/src/api/player.rs`, 이벤트 스트림 `EngineExportEvent`:
@@ -143,7 +147,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     `AudioPlayer.set_noise_reduction(전력, 강도)`(빈 배열이면 끔)는 `Command::Denoise`를 보내고 디코더가 지금 위치로 다시 탐색해
     버퍼를 새로 채운다(잠깐 끊긴다). 프로파일은 Dart가 들고 있다가 켤 때마다 넘긴다. 스펙트로그램·파형은 원본 그대로다.
     프로파일을 잘 뽑으려면 파일에 노이즈만 있는 구간이 있어야 하며, 없으면 덜 줄인다(구간을 직접 고르려면 Shift+끌기로 선택 → "노이즈로 사용").
-  - 시간은 API에서 ms 단위 u32다(Dart `int`). 화면은 `lib/player/audio_engine.dart` 인터페이스만 보고,
+  - 시간은 API에서 ms 단위 u32다(Dart `int`). 프레임 정밀도가 필요한 곳(구간·반복·0점 교차)은 초 f64다. 화면은 `lib/player/audio_engine.dart` 인터페이스만 보고,
     위젯 테스트는 `test/fake_audio_engine.dart`를 쓴다.
   - 테스트: `cd rust && cargo test`(장치 불필요), 실제 장치 재생은 `cargo test -- --ignored`.
   - 지원 형식은 symphonia가 읽는 것만: WAV·AIFF·CAF·FLAC·MP3·AAC/M4A(ALAC 포함)·OGG Vorbis. Opus·WMA는 안 된다

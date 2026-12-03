@@ -691,7 +691,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
-  /// 엔진에 걸어 둔 반복 구간 (밀리초). 같은 구간을 다시 보내지 않으려고 기억한다.
+  /// 엔진에 걸어 둔 반복 구간 (마이크로초 — 0점 교차에 맞춘 끝이 ms로 깎이지 않게). 같은 구간을 다시 보내지 않으려고 기억한다.
   (int, int)? _loopApplied;
   Timer? _loopDebounce;
 
@@ -701,7 +701,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final d = _duration;
     if (d == null || d.inMicroseconds <= 0) return;
     final want = _selection.loop && !_selection.isEmpty
-        ? ((_selection.start * d.inMilliseconds).round(), (_selection.end * d.inMilliseconds).round())
+        ? ((_selection.start * d.inMicroseconds).round(), (_selection.end * d.inMicroseconds).round())
         : null;
     if (want == _loopApplied) return;
     _loopDebounce?.cancel();
@@ -719,7 +719,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (range == null) {
       s.clearLoop();
     } else {
-      s.setLoop(Duration(milliseconds: range.$1), Duration(milliseconds: range.$2));
+      s.setLoop(Duration(microseconds: range.$1), Duration(microseconds: range.$2));
     }
   }
 
@@ -727,6 +727,37 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final d = _duration;
     if (d == null) return;
     _seek(Duration(microseconds: (f * d.inMicroseconds).round()));
+  }
+
+  /// 0점 교차 맞춤 요청 번호. 답이 오기 전에 다시 끌면 옛 답은 버린다.
+  int _snapSerial = 0;
+
+  /// 끌기를 마친 구간의 양 끝을 가까운 0점 교차(앞뒤 20 ms 안)로 옮긴다. 교차가 없거나 읽지 못하면 그대로 둔다.
+  /// 맞춘 끝을 다시 맞춰도 그대로라 고정된 끝은 움직이지 않는다.
+  Future<void> _snapSelection() async {
+    final d = _duration;
+    if (!_selection.snap || _selection.isEmpty || d == null || d.inMicroseconds <= 0) return;
+    final secs = d.inMicroseconds / 1e6;
+    final a = _selection.start, b = _selection.end;
+    final serial = ++_snapSerial;
+    final List<double> at;
+    try {
+      at = await Future.wait([
+        widget.engine.nearestZeroCrossing(_workPath, a * secs),
+        widget.engine.nearestZeroCrossing(_workPath, b * secs),
+      ]);
+    } on AudioOpenException {
+      return;
+    }
+    // 그사이 다시 끌었거나 지웠거나 끄면 맞추지 않는다.
+    if (!mounted || serial != _snapSerial || !_selection.snap || _selection.start != a || _selection.end != b) return;
+    final s = (at[0] / secs).clamp(0.0, 1.0), e = (at[1] / secs).clamp(0.0, 1.0);
+    if (e - s >= SelectionRange.minFraction) _selection.set(s, e);
+  }
+
+  void _toggleSnap() {
+    _selection.snap = !_selection.snap;
+    if (_selection.snap) _snapSelection();
   }
 
   /// 구간 재생: 구간 시작으로 가서 재생한다.
@@ -1237,6 +1268,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                   semanticLabel: l10n.playerWaveform,
                                   hint: l10n.playerHintTime,
                                   selection: _selection,
+                                  onSelectionDone: _snapSelection,
                                   onScrub: (f) => setState(() => _dragMs = f * maxMs),
                                   onSeek: seekFraction,
                                   loadDetail: (start, span, cols) =>
@@ -1278,6 +1310,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                   semanticLabel: l10n.playerSpectrogram,
                                   hint: l10n.playerHintFreq,
                                   selection: _selection,
+                                  onSelectionDone: _snapSelection,
                                   onScrub: (f) => setState(() => _dragMs = f * maxMs),
                                   onSeek: seekFraction,
                                   options: _specOptions,
@@ -1309,6 +1342,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       noiseBusy: _noiseMeasuring,
                       onPlay: _playSelection,
                       onUseAsNoise: _useSelectionAsNoise,
+                      onToggleSnap: _toggleSnap,
                     ),
                   ],
                 ),

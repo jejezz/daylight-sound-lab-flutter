@@ -42,6 +42,7 @@ class SpectrogramView extends StatefulWidget {
     this.semanticLabel,
     this.hint,
     this.selection,
+    this.onSelectionDone,
   });
 
   /// 마우스를 올렸을 때 구석에 뜨는 조작 안내.
@@ -49,6 +50,9 @@ class SpectrogramView extends StatefulWidget {
 
   /// Shift+끌기로 고르는 구간 (null이면 선택 없음).
   final SelectionRange? selection;
+
+  /// 구간을 고르거나 끝을 끌다가 손을 뗐다 ([ZoomSurface.onSelectionDone]).
+  final VoidCallback? onSelectionDone;
   final Spectrogram spectrogram;
   final ViewRange view;
   final double fraction;
@@ -354,6 +358,7 @@ class _SpectrogramViewState extends State<SpectrogramView> {
         readout: _readout,
         hint: widget.hint,
         selection: widget.selection,
+        onSelectionDone: widget.onSelectionDone,
         builder: (context, size, play) {
           if ((size.width - _size.width).abs() > 0.5 || (size.height - _size.height).abs() > 0.5) {
             _size = size;

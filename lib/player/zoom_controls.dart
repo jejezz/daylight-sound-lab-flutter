@@ -572,12 +572,16 @@ class SelectionBar extends StatelessWidget {
     required this.onPlay,
     required this.onUseAsNoise,
     required this.noiseBusy,
+    this.onToggleSnap,
   });
 
   final SelectionRange selection;
   final double durationSec;
   final VoidCallback onPlay;
   final VoidCallback onUseAsNoise;
+
+  /// 0점 교차 맞춤 단추. 없으면 단추를 보이지 않는다.
+  final VoidCallback? onToggleSnap;
 
   /// 노이즈를 재는 중이면 [onUseAsNoise]를 막는다.
   final bool noiseBusy;
@@ -610,6 +614,16 @@ class SelectionBar extends StatelessWidget {
                 style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const Spacer(),
+              if (onToggleSnap != null)
+                IconButton(
+                  key: const ValueKey('selectionSnap'),
+                  tooltip: selection.snap ? l10n.playerSelectionSnapOn : l10n.playerSelectionSnapOff,
+                  isSelected: selection.snap,
+                  visualDensity: VisualDensity.compact,
+                  icon: const AppIcon(AppIcons.snapZero),
+                  selectedIcon: AppIcon(AppIcons.snapZero, color: scheme.primary),
+                  onPressed: onToggleSnap,
+                ),
               IconButton(
                 key: const ValueKey('selectionPlay'),
                 tooltip: l10n.playerSelectionPlay,
