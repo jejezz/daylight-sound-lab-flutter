@@ -131,6 +131,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('noiseSwitch')));
     await tester.pump();
     await tester.pump();
+    // 이 창 폭에서는 독이 내용 위에 떠 있으므로 접고 내보낸다.
+    await tester.tap(find.byKey(const ValueKey('dockToggleRight')));
+    await tester.pumpAndSettle();
     await _openDialog(tester);
     expect(tester.widget<CheckboxListTile>(find.byKey(const ValueKey('exportDenoise'))).value, isTrue);
     await _confirm(tester);

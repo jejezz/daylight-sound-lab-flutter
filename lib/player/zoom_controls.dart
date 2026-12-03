@@ -94,18 +94,16 @@ class ZoomGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final value = Theme.of(context).textTheme.titleSmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
-    Widget btn(String key, String tip, AppIconData icon, VoidCallback? onPressed) => IconButton(
-          key: ValueKey(key),
-          tooltip: tip,
-          visualDensity: VisualDensity.compact,
-          icon: AppIcon(icon),
-          onPressed: onPressed,
-        );
+    Widget btn(String key, String tip, AppIconData icon, VoidCallback? onPressed) =>
+        IconButton(key: ValueKey(key), tooltip: tip, visualDensity: VisualDensity.compact, icon: AppIcon(icon), onPressed: onPressed);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         btn('${prefix}ZoomOut', l10n.playerZoomOut, AppIcons.zoomOut, zoom > 1 ? onZoomOut : null),
-        SizedBox(width: 52, child: Text(formatZoom(zoom), key: ValueKey(labelKey), textAlign: TextAlign.center, style: value)),
+        SizedBox(
+          width: 52,
+          child: Text(formatZoom(zoom), key: ValueKey(labelKey), textAlign: TextAlign.center, style: value),
+        ),
         btn('${prefix}ZoomIn', l10n.playerZoomIn, AppIcons.zoomIn, zoom < max ? onZoomIn : null),
         btn('${prefix}ZoomFit', l10n.playerZoomFit, AppIcons.zoomFit, zoom > 1 ? onFit : null),
       ],
@@ -121,17 +119,17 @@ class TimeZoomGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-        animation: view,
-        builder: (context, _) => ZoomGroup(
-          prefix: 'time',
-          labelKey: 'zoomLabel',
-          zoom: view.zoom,
-          max: view.maxZoom,
-          onZoomOut: () => view.zoomTime(0.5),
-          onZoomIn: () => view.zoomTime(2),
-          onFit: view.resetTime,
-        ),
-      );
+    animation: view,
+    builder: (context, _) => ZoomGroup(
+      prefix: 'time',
+      labelKey: 'zoomLabel',
+      zoom: view.zoom,
+      max: view.maxZoom,
+      onZoomOut: () => view.zoomTime(0.5),
+      onZoomIn: () => view.zoomTime(2),
+      onFit: view.resetTime,
+    ),
+  );
 }
 
 /// 주파수 축 확대 단추 (배율 글자 키 `freqZoomLabel`).
@@ -142,17 +140,17 @@ class FreqZoomGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-        animation: view,
-        builder: (context, _) => ZoomGroup(
-          prefix: 'freq',
-          labelKey: 'freqZoomLabel',
-          zoom: view.freqZoom,
-          max: ViewRange.maxFreqZoom,
-          onZoomOut: () => view.zoomFreq(0.5),
-          onZoomIn: () => view.zoomFreq(2),
-          onFit: view.resetFreq,
-        ),
-      );
+    animation: view,
+    builder: (context, _) => ZoomGroup(
+      prefix: 'freq',
+      labelKey: 'freqZoomLabel',
+      zoom: view.freqZoom,
+      max: ViewRange.maxFreqZoom,
+      onZoomOut: () => view.zoomFreq(0.5),
+      onZoomIn: () => view.zoomFreq(2),
+      onFit: view.resetFreq,
+    ),
+  );
 }
 
 /// 재생 위치 따라가기 켜고 끄기.
@@ -188,12 +186,19 @@ class AmplitudeGutter extends StatelessWidget {
     return ExcludeSemantics(
       child: Container(
         width: kGutterWidth,
-        decoration: BoxDecoration(color: scheme.surfaceContainerHighest.withValues(alpha: 0.35), border: Border(right: BorderSide(color: scheme.outlineVariant))),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+          border: Border(right: BorderSide(color: scheme.outlineVariant)),
+        ),
         padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.end,
-          children: [Text('+1', style: style), Text('0', style: style), Text('−1', style: style)],
+          children: [
+            Text('+1', style: style),
+            Text('0', style: style),
+            Text('−1', style: style),
+          ],
         ),
       ),
     );
@@ -214,7 +219,10 @@ class FreqGutter extends StatelessWidget {
     return ExcludeSemantics(
       child: Container(
         width: kGutterWidth,
-        decoration: BoxDecoration(color: scheme.surfaceContainerHighest.withValues(alpha: 0.35), border: Border(right: BorderSide(color: scheme.outlineVariant))),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+          border: Border(right: BorderSide(color: scheme.outlineVariant)),
+        ),
         child: AnimatedBuilder(
           animation: view,
           builder: (context, _) => CustomPaint(
@@ -238,7 +246,10 @@ class _FreqGutterPainter extends CustomPainter {
     final step = niceStep(hi - lo, 6);
     for (var hz = (lo / step).ceil() * step; hz < hi; hz += step) {
       if (hz <= 0) continue;
-      final tp = TextPainter(text: TextSpan(text: formatHz(hz), style: style), textDirection: TextDirection.ltr)..layout();
+      final tp = TextPainter(
+        text: TextSpan(text: formatHz(hz), style: style),
+        textDirection: TextDirection.ltr,
+      )..layout();
       final y = size.height * (1 - (hz - lo) / (hi - lo));
       final top = (y - tp.height / 2).clamp(0.0, size.height - tp.height);
       tp.paint(canvas, Offset(size.width - tp.width - 6, top));
@@ -299,11 +310,13 @@ class _RulerPainter extends CustomPainter {
     final paint = Paint()
       ..color = color
       ..strokeWidth = 1;
-    var t = (from / step).ceil() * step;
-    for (var i = 0; t <= from + span + 1e-9 && i < 200; i++, t = ((from / step).ceil() + i + 1) * step) {
+    for (final t in tickValues(from, span, step)) {
       final x = (t - from) / span * size.width;
       canvas.drawLine(Offset(x, size.height - 5), Offset(x, size.height), paint);
-      final tp = TextPainter(text: TextSpan(text: formatTick(t, step), style: style), textDirection: TextDirection.ltr)..layout();
+      final tp = TextPainter(
+        text: TextSpan(text: formatTick(t, step), style: style),
+        textDirection: TextDirection.ltr,
+      )..layout();
       final left = (x - tp.width / 2).clamp(0.0, size.width - tp.width);
       tp.paint(canvas, Offset(left, 0));
     }
@@ -326,27 +339,27 @@ class TimeScrollbar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(left: kGutterWidth),
         child: LayoutBuilder(
-        builder: (context, box) {
-          final w = box.maxWidth;
-          return AnimatedBuilder(
-            animation: view,
-            builder: (context, _) => GestureDetector(
-              key: const ValueKey('timeScrollbar'),
-              behavior: HitTestBehavior.opaque,
-              // 눌러서 그 지점이 가운데로, 끌면 잡은 자리를 따라 옮긴다.
-              onTapDown: (d) => view.centerOn(d.localPosition.dx / w),
-              onHorizontalDragUpdate: (d) => view.setStart(view.start + d.delta.dx / w),
-              child: SizedBox(
-                height: 14,
-                child: CustomPaint(
-                  size: Size(w, 14),
-                  painter: _ScrollbarPainter(start: view.start, span: view.span, track: scheme.outlineVariant, thumb: scheme.primary),
+          builder: (context, box) {
+            final w = box.maxWidth;
+            return AnimatedBuilder(
+              animation: view,
+              builder: (context, _) => GestureDetector(
+                key: const ValueKey('timeScrollbar'),
+                behavior: HitTestBehavior.opaque,
+                // 눌러서 그 지점이 가운데로, 끌면 잡은 자리를 따라 옮긴다.
+                onTapDown: (d) => view.centerOn(d.localPosition.dx / w),
+                onHorizontalDragUpdate: (d) => view.setStart(view.start + d.delta.dx / w),
+                child: SizedBox(
+                  height: 14,
+                  child: CustomPaint(
+                    size: Size(w, 14),
+                    painter: _ScrollbarPainter(start: view.start, span: view.span, track: scheme.outlineVariant, thumb: scheme.primary),
+                  ),
                 ),
               ),
-            ),
-          );
-        },
-      ),
+            );
+          },
+        ),
       ),
     );
   }

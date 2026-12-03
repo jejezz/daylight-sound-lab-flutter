@@ -113,6 +113,23 @@ void main() {
       expect(find.text('1 edit · 1.0 MB'), findsOneWidget);
     });
 
+    testWidgets('a file opened while another page covers home shows up after going back', (tester) async {
+      final wav = File(p.join(dir.path, 'take1.wav'))..writeAsBytesSync(List.filled(2048, 0));
+      final later = File(p.join(dir.path, 'later.wav'))..writeAsBytesSync(List.filled(2048, 0));
+      final h = await _history();
+      await h.addAll([wav.path]);
+      await tester.pumpWidget(host(h, locale: const Locale('en')));
+      final nav = tester.state<NavigatorState>(find.byType(Navigator));
+      nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('player'))));
+      await tester.pumpAndSettle();
+      await h.addAll([later.path]);
+      await tester.pump();
+      nav.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('later.wav'), findsOneWidget);
+      expect(find.text('take1.wav'), findsOneWidget);
+    });
+
     testWidgets('lists files, marks missing ones, clear + undo', (tester) async {
       final wav = File(p.join(dir.path, 'take1.wav'))..writeAsBytesSync(List.filled(2048, 0));
       final h = await _history();

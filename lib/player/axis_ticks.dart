@@ -22,6 +22,13 @@ double timeStep(double rangeSec, int maxCount) {
   return _timeSteps.last;
 }
 
+/// `[from, from+span]` 안의 [step] 배수들 (최대 [limit]개).
+List<double> tickValues(double from, double span, double step, {int limit = 200}) {
+  if (span <= 0 || step <= 0) return const [];
+  final first = (from / step - 1e-9).ceil();
+  return [for (var i = 0; i < limit && (first + i) * step <= from + span + 1e-9; i++) (first + i) * step];
+}
+
 /// 눈금 글자: 1초 이상 간격이면 `m:ss`(1시간부터 `h:mm:ss`), 아래면 간격이 구별되는 자리까지 소수를 붙인다.
 String formatTick(double sec, double step) {
   final decimals = step >= 1 ? 0 : math.min(6, (-math.log(step) / math.ln10 - 1e-9).ceil());
