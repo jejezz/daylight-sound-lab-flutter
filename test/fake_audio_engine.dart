@@ -241,6 +241,22 @@ class FakeSession implements PlaybackSession {
   @override
   void setNoiseReduction(NoiseProfile? profile, double strength) => noiseCalls.add((profile != null, strength));
 
+  /// 엔진에 걸린 반복 구간 (없으면 null)과 호출 기록.
+  (Duration, Duration)? loop;
+  final loopCalls = <String>[];
+
+  @override
+  void setLoop(Duration start, Duration end) {
+    loop = (start, end);
+    loopCalls.add('set ${start.inMilliseconds}-${end.inMilliseconds}');
+  }
+
+  @override
+  void clearLoop() {
+    loop = null;
+    loopCalls.add('clear');
+  }
+
   @override
   PlaybackStatus status() => PlaybackStatus(position: position, playing: playing, finished: finished);
 

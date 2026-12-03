@@ -210,6 +210,12 @@ class _RustSession implements PlaybackSession {
       _player.setNoiseReduction(noisePower: profile?.power ?? Float32List(0), strength: strength.clamp(0.0, 1.0));
 
   @override
+  void setLoop(Duration start, Duration end) => _player.setLoop(startMs: start.inMilliseconds, endMs: end.inMilliseconds);
+
+  @override
+  void clearLoop() => _player.clearLoop();
+
+  @override
   PlaybackStatus status() {
     final s = _player.status();
     return PlaybackStatus(

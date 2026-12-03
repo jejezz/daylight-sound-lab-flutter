@@ -157,22 +157,64 @@ void main() {
       expect(engine.last!.calls.last, 'play');
     });
 
-    testWidgets('looping sends the playhead back to the start once it reaches the end', (tester) async {
+    testWidgets('looping hands the range to the engine, which loops it itself (no seeks from the screen)', (tester) async {
+      final engine = FakeAudioEngine();
+      await _open(tester, engine);
+      await _select(tester, 0.2, 0.3);
+      expect(engine.last!.loopCalls, isEmpty, reason: 'loop is off until the button is pressed');
+      await tester.tap(find.byKey(const ValueKey('selectionLoop')));
+      await tester.pump();
+      final s = engine.last!;
+      expect(engine.last!.loopCalls, hasLength(1));
+      final (a, b) = engine.last!.loop!;
+      expect(a.inMilliseconds, closeTo(185000 * 0.2, 400));
+      expect(b.inMilliseconds, closeTo(185000 * 0.3, 400));
+
+      // 구간 끝을 넘어도 화면은 아무것도 하지 않는다 (되감기는 엔진 몫).
+      s.calls.clear();
+      s.position = Duration(milliseconds: (185000 * 0.31).round());
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(s.calls.where((c) => c.startsWith('seek')), isEmpty);
+
+      // 끄면 엔진도 끈다.
+      await tester.tap(find.byKey(const ValueKey('selectionLoop')));
+      await tester.pump();
+      expect(engine.last!.loop, isNull);
+    });
+
+    testWidgets('moving an end of a looping selection updates the engine once, after the hand stops', (tester) async {
       final engine = FakeAudioEngine();
       await _open(tester, engine);
       await _select(tester, 0.2, 0.3);
       await tester.tap(find.byKey(const ValueKey('selectionLoop')));
       await tester.pump();
-      final s = engine.last!;
-      s.calls.clear();
-      s.position = Duration(milliseconds: (185000 * 0.29).round());
-      await tester.pump(const Duration(milliseconds: 30));
-      expect(s.calls.where((c) => c.startsWith('seek')), isEmpty, reason: 'still inside');
+      engine.last!.loopCalls.clear();
 
-      s.position = Duration(milliseconds: (185000 * 0.31).round());
-      await tester.pump(const Duration(milliseconds: 30));
-      final seek = s.calls.firstWhere((c) => c.startsWith('seek'));
-      expect(int.parse(seek.split(' ').last), closeTo(185000 * 0.2, 1500));
+      final rect = tester.getRect(find.byKey(const ValueKey('waveform')));
+      double x(double f) => rect.left + rect.width * f;
+      final g = await tester.startGesture(Offset(x(0.3) + 2, rect.center.dy));
+      await g.moveBy(const Offset(30, 0));
+      for (final f in [0.35, 0.4, 0.45]) {
+        await g.moveTo(Offset(x(f), rect.center.dy));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(engine.last!.loopCalls, isEmpty, reason: 'still dragging: nothing sent yet');
+      await g.up();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(engine.last!.loopCalls, hasLength(1));
+      expect(engine.last!.loop!.$2.inMilliseconds, closeTo(185000 * 0.45, 600));
+    });
+
+    testWidgets('clearing the selection turns the engine loop off', (tester) async {
+      final engine = FakeAudioEngine();
+      await _open(tester, engine);
+      await _select(tester, 0.2, 0.3);
+      await tester.tap(find.byKey(const ValueKey('selectionLoop')));
+      await tester.pump();
+      expect(engine.last!.loop, isNotNull);
+      await tester.tap(find.byKey(const ValueKey('selectionClear')));
+      await tester.pump();
+      expect(engine.last!.loop, isNull);
     });
 
     testWidgets('without looping, playback runs past the end of the selection', (tester) async {

@@ -589,3 +589,81 @@ fn export_reports_progress_and_can_be_cancelled() {
     assert_eq!(std::fs::read(&dest2).unwrap(), b"keep me");
     assert!(!exported("export_cancel2.wav.partial").exists());
 }
+
+fn shared_for(out_rate: u32) -> super::Shared {
+    use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64};
+    use std::sync::Mutex;
+    super::Shared {
+        playing: AtomicBool::new(true),
+        eof: AtomicBool::new(false),
+        finished: AtomicBool::new(false),
+        volume_bits: AtomicU32::new(1.0f32.to_bits()),
+        generation: AtomicU64::new(0),
+        ack_generation: AtomicU64::new(0),
+        played_frames: AtomicU64::new(0),
+        base_ms: AtomicU64::new(0),
+        out_rate,
+        error: Mutex::new(None),
+        loop_wrap_at: AtomicU64::new(u64::MAX),
+        loop_start_ms: AtomicU64::new(0),
+        loop_out_len: AtomicU64::new(1),
+    }
+}
+
+#[test]
+fn position_wraps_inside_the_loop_once_playback_passes_the_rewind_point() {
+    use std::sync::atomic::Ordering::Relaxed;
+    let s = shared_for(1000); // 1 kHz: 1 프레임 = 1 ms
+    s.base_ms.store(100, Relaxed);
+    s.played_frames.store(250, Relaxed);
+    assert_eq!(s.position_ms(), 350, "no loop: base + played");
+    // 100 ms부터 시작해 구간 [300, 500)(길이 200)을 돈다: 첫 되감기는 200프레임 뒤.
+    s.loop_start_ms.store(300, Relaxed);
+    s.loop_out_len.store(200, Relaxed);
+    s.loop_wrap_at.store(400, Relaxed);
+    s.played_frames.store(399, Relaxed);
+    assert_eq!(s.position_ms(), 499, "just before the rewind");
+    s.played_frames.store(400, Relaxed);
+    assert_eq!(s.position_ms(), 300, "rewound to the loop start");
+    s.played_frames.store(400 + 150, Relaxed);
+    assert_eq!(s.position_ms(), 450);
+    s.played_frames.store(400 + 200 * 7 + 20, Relaxed);
+    assert_eq!(s.position_ms(), 320, "and again after many laps");
+}
+
+/// 실제 장치로 구간을 반복한다: 위치가 구간을 벗어나지 않고, 여러 바퀴를 돌며, 끄면 구간 끝을 지나 계속 간다.
+#[test]
+#[ignore]
+fn loops_a_range_through_the_default_output_device() {
+    use super::Player;
+    use std::time::{Duration, Instant};
+
+    let path = write_wav("device_loop.wav", 44100, 2, 44100 * 4); // 4 s
+    let player = Player::open(path).unwrap();
+    player.set_volume(0.05);
+    player.set_loop(500, 1000); // 0.5 s 구간
+    player.seek(600);
+    player.play();
+    let t0 = Instant::now();
+    let (mut min, mut max, mut laps, mut last) = (u64::MAX, 0, 0, 0);
+    while t0.elapsed() < Duration::from_millis(2600) {
+        std::thread::sleep(Duration::from_millis(10));
+        let s = player.status();
+        assert!(s.error.is_none(), "{:?}", s.error);
+        assert!(!s.finished);
+        min = min.min(s.position_ms);
+        max = max.max(s.position_ms);
+        if s.position_ms + 100 < last {
+            laps += 1;
+        }
+        last = s.position_ms;
+    }
+    // 시작 직후 한 번은 600 ms에서 시작하므로 min은 500 근처, 어디서도 구간을 벗어나지 않는다.
+    assert!(min >= 480 && max <= 1030, "position left the loop: {min}..{max}");
+    assert!(laps >= 3, "only {laps} laps in 2.6 s of a 0.5 s loop");
+
+    player.clear_loop();
+    std::thread::sleep(Duration::from_millis(900));
+    let s = player.status();
+    assert!(s.position_ms > 1100, "playback should continue past the old loop end: {}", s.position_ms);
+}

@@ -82,6 +82,18 @@ impl AudioPlayer {
         self.inner.set_noise_reduction(noise_power, strength);
     }
 
+    /// [start_ms]..[end_ms]를 끊김 없이 되풀이한다 (디코더가 구간 끝에서 바로 시작으로 탐색한다).
+    /// 켜거나 구간을 바꿀 때 버퍼를 지금 위치부터 다시 채우므로 그때 잠깐 끊길 수 있다.
+    #[frb(sync)]
+    pub fn set_loop(&self, start_ms: u32, end_ms: u32) {
+        self.inner.set_loop(start_ms as u64, end_ms as u64);
+    }
+
+    #[frb(sync)]
+    pub fn clear_loop(&self) {
+        self.inner.clear_loop();
+    }
+
     #[frb(sync)]
     pub fn status(&self) -> EngineStatus {
         let s = self.inner.status();
