@@ -354,6 +354,16 @@ impl WavSink {
         let header_len = write_header(&mut w, bits, channels, rate, 0)?;
         Ok(Self { w, q: Quantizer::new(bits), channels, rate, header_len, written: 0, out: Vec::new() })
     }
+
+    /// 지금까지 쓴 것을 디스크에 내리고 머리말을 그 길이로 고쳐 쓴다: 쓰는 중에도 파일을 온전한 WAV로 열 수 있다.
+    /// 이어서 쓰면 머리말은 다시 짧아지므로(뒤는 안 읽힌다) 마칠 때 [finish]가 다시 쓴다.
+    pub(crate) fn checkpoint(&mut self) -> Result<()> {
+        self.w.seek(SeekFrom::Start(0))?;
+        write_header(&mut self.w, self.q.bits, self.channels, self.rate, self.written)?;
+        self.w.seek(SeekFrom::End(0))?;
+        self.w.flush()?;
+        Ok(())
+    }
 }
 
 impl Sink for WavSink {

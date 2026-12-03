@@ -108,7 +108,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recordStop => '멈추고 열기';
 
   @override
-  String get recordIdleHint => '기본 입력 장치로 24비트 WAV를 녹음합니다';
+  String get recordIdleHint => '레벨을 확인하고 녹음을 시작하세요 · 24비트 WAV';
 
   @override
   String recordFormat(String rate, String channels) {
@@ -161,6 +161,39 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recordFilePrefix => '녹음';
+
+  @override
+  String get recordDevice => '입력 장치';
+
+  @override
+  String recordDefaultDevice(String name) {
+    return '$name (기본)';
+  }
+
+  @override
+  String get recordNoDevices => '입력 장치가 없어요';
+
+  @override
+  String recordFellBack(String name) {
+    return '고른 장치를 찾지 못해 $name(으)로 열었어요';
+  }
+
+  @override
+  String recordDeviceFailed(String message) {
+    return '입력 장치를 열지 못했어요: $message';
+  }
+
+  @override
+  String get recordPause => '일시정지';
+
+  @override
+  String get recordResume => '이어서 녹음';
+
+  @override
+  String get recordPausedLabel => '일시정지됨 — 이어서 녹음하면 같은 파일에 붙여요';
+
+  @override
+  String get recordChangeFolder => '바꾸기';
 
   @override
   String get updateCheckMenuItem => '업데이트 확인';
@@ -324,6 +357,34 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get historyRemove => '기록에서 빼기';
+
+  @override
+  String get historyShowInFolder => '폴더에서 보기';
+
+  @override
+  String get historyPlayPreview => '들어 보기';
+
+  @override
+  String get historyStopPreview => '멈추기';
+
+  @override
+  String historyPlayFailed(String message) {
+    return '재생하지 못했어요: $message';
+  }
+
+  @override
+  String get historyFolderMissing => '파일이 있던 폴더도 없어요';
+
+  @override
+  String get recordListen => '녹음한 것 들어 보기';
+
+  @override
+  String get recordListenStop => '멈추기';
+
+  @override
+  String recordListenFailed(String message) {
+    return '녹음한 것을 열지 못했어요: $message';
+  }
 
   @override
   String get historyMissing => '파일 없음';

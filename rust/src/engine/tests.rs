@@ -841,7 +841,7 @@ fn recording_writes_the_first_two_channels_to_a_24_bit_wav() {
     // 3채널 장치: 세 번째 채널은 버린다. 128프레임씩 넣는다 (실제 콜백처럼).
     let dest = dir.join("record_stereo.wav");
     let _ = std::fs::remove_file(&dest);
-    let (rec, shared) = record_without_device(&dest, rate, 2, move |producer, shared| {
+    let (rec, shared) = record_without_device(&dest, rate, 2, move |producer, shared, _| {
         let frames: Vec<i16> = (0..rate as i16 / 2).flat_map(|n| [n, -n, 9999]).collect();
         for block in frames.chunks(128 * 3) {
             push_input(block, 3, producer, shared);
@@ -866,7 +866,7 @@ fn recording_writes_the_first_two_channels_to_a_24_bit_wav() {
     // 모노 장치는 모노 파일.
     let mono = dir.join("record_mono.wav");
     let _ = std::fs::remove_file(&mono);
-    let (rec, _) = record_without_device(&mono, rate, 1, move |producer, shared| {
+    let (rec, _) = record_without_device(&mono, rate, 1, move |producer, shared, _| {
         let frames: Vec<f32> = (0..800).map(|n| n as f32 / 1000.0 - 0.4).collect();
         push_input(&frames, 1, producer, shared);
     })
@@ -878,7 +878,7 @@ fn recording_writes_the_first_two_channels_to_a_24_bit_wav() {
     // 버퍼(2초)보다 많이 한꺼번에 넣으면 넘치는 만큼 버린다.
     let over = dir.join("record_overrun.wav");
     let _ = std::fs::remove_file(&over);
-    let (rec, shared) = record_without_device(&over, rate, 2, move |producer, shared| {
+    let (rec, shared) = record_without_device(&over, rate, 2, move |producer, shared, _| {
         push_input(&vec![0.1f32; rate as usize * 3 * 2], 2, producer, shared);
     })
     .unwrap();
@@ -896,19 +896,65 @@ fn records_a_second_from_the_default_input_device() {
     std::fs::create_dir_all(&dir).unwrap();
     let dest = dir.join("device_record.wav");
     let _ = std::fs::remove_file(&dest);
-    let rec = Recorder::start(dest.clone()).unwrap();
+    let rec = Recorder::open(None).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert_eq!(rec.status().captured, 0, "listening only");
+    rec.record(dest.clone()).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(1000));
-    let (captured, dropped, _peak, error) = rec.status();
-    assert!(error.is_none(), "{error:?}");
-    assert_eq!(dropped, 0);
+    let s = rec.status();
+    assert!(s.error.is_none(), "{:?}", s.error);
+    assert_eq!(s.dropped, 0);
+    let captured = s.captured;
     let done = rec.stop().unwrap();
     assert!(done.frames >= captured && done.frames > done.sample_rate as u64 * 9 / 10, "{done:?}");
     let info = super::probe(&dest).unwrap();
     assert_eq!(info.sample_rate, done.sample_rate);
 
     let gone = dir.join("device_record_cancel.wav");
-    let rec = Recorder::start(gone.clone()).unwrap();
+    let rec = Recorder::open(None).unwrap();
+    rec.record(gone.clone()).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(200));
     rec.cancel();
     assert!(!gone.exists() && !super::export::partial_path(&gone).exists());
+}
+
+/// 듣기 중에는 레벨만 재고 버퍼에 넣지 않으며, 일시정지 동안 들어온 소리는 파일에도 경과 시간에도 들어가지 않는다.
+#[test]
+fn recording_listens_first_and_pausing_leaves_a_seamless_file() {
+    use super::record::{push_input, record_without_device, RecShared, MONITOR, PAUSED, RECORDING};
+    use std::sync::atomic::Ordering::Relaxed;
+
+    // 듣기: 피크는 잰다.
+    let listening = RecShared::new();
+    let (mut producer, _consumer) = rtrb::RingBuffer::<f32>::new(64);
+    push_input(&[0.25f32, -0.5], 2, &mut producer, &listening);
+    assert_eq!(listening.state.load(Relaxed), MONITOR);
+    assert_eq!((producer.slots(), listening.captured.load(Relaxed)), (64, 0));
+    assert_eq!(f32::from_bits(listening.peak_bits.load(Relaxed)), 0.5);
+    listening.set_paused(true);
+    assert_eq!(listening.state.load(Relaxed), MONITOR, "pause means nothing before recording");
+
+    let dir = std::env::temp_dir().join("sound_lab_engine_tests");
+    std::fs::create_dir_all(&dir).unwrap();
+    let dest = dir.join("record_paused.wav");
+    let _ = std::fs::remove_file(&dest);
+    let (rec, shared) = record_without_device(&dest, 8000, 1, |producer, shared, pause| {
+        assert_eq!(shared.state.load(Relaxed), RECORDING);
+        push_input(&vec![0.1f32; 1000], 1, producer, shared);
+        let partial = pause().unwrap();
+        assert_eq!(shared.state.load(Relaxed), PAUSED);
+        // 일시정지하면 쓰던 파일을 그때까지의 WAV로 열어 들어 볼 수 있다 (이름이 .partial이어도 내용으로 알아본다).
+        let so_far = decode_all(&mut Source::open(&partial).unwrap());
+        assert_eq!(so_far.len(), 2 * 1000);
+        assert!((so_far[2 * 999] - 0.1).abs() < 1e-4);
+        push_input(&vec![0.9f32; 500], 1, producer, shared); // 일시정지 중: 버린다
+        shared.set_paused(false);
+        push_input(&vec![-0.1f32; 500], 1, producer, shared);
+    })
+    .unwrap();
+    assert_eq!(rec.frames, 1500);
+    assert_eq!(shared.captured.load(Relaxed), 1500);
+    let out = decode_all(&mut Source::open(&dest).unwrap());
+    assert!(out.iter().all(|x| x.abs() < 0.2), "nothing from the pause got in");
+    assert!((out[2 * 999] - 0.1).abs() < 1e-4 && (out[2 * 1000] + 0.1).abs() < 1e-4, "joined right after the pause");
 }

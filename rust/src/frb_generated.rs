@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1410071381;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 193228488;
 
 // Section: executor
 
@@ -679,6 +679,289 @@ fn wire__crate__api__player__AudioRecorder_channels_impl(
         },
     )
 }
+fn wire__crate__api__player__AudioRecorder_device_name_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "AudioRecorder_device_name",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioRecorder>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = Ok::<_, ()>(crate::api::player::AudioRecorder::device_name(
+                    &*api_that_guard,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__player__AudioRecorder_fell_back_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "AudioRecorder_fell_back",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioRecorder>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = Ok::<_, ()>(crate::api::player::AudioRecorder::fell_back(
+                    &*api_that_guard,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__player__AudioRecorder_open_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "AudioRecorder_open",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_device_id = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::player::AudioRecorder::open(api_device_id)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__player__AudioRecorder_pause_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "AudioRecorder_pause",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioRecorder>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::player::AudioRecorder::pause(&*api_that_guard)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__player__AudioRecorder_record_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "AudioRecorder_record",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioRecorder>,
+            >>::sse_decode(&mut deserializer);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::api::player::AudioRecorder::record(&*api_that_guard, api_path)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__player__AudioRecorder_resume_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "AudioRecorder_resume",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioRecorder>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = Ok::<_, ()>({
+                    crate::api::player::AudioRecorder::resume(&*api_that_guard);
+                })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__player__AudioRecorder_sample_rate_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -724,41 +1007,6 @@ fn wire__crate__api__player__AudioRecorder_sample_rate_impl(
                 ))?;
                 std::result::Result::Ok(output_ok)
             })())
-        },
-    )
-}
-fn wire__crate__api__player__AudioRecorder_start_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "AudioRecorder_start",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_path = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            move |context| {
-                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
-                    (move || {
-                        let output_ok = crate::api::player::AudioRecorder::start(api_path)?;
-                        std::result::Result::Ok(output_ok)
-                    })(),
-                )
-            }
         },
     )
 }
@@ -1323,6 +1571,40 @@ fn wire__crate__api__player__init_app_impl(
         },
     )
 }
+fn wire__crate__api__player__list_input_devices_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "list_input_devices",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::player::list_input_devices()?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__player__nearest_zero_crossing_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1618,6 +1900,24 @@ impl SseDecode for crate::api::player::EngineFilterStage {
     }
 }
 
+impl SseDecode for crate::api::player::EngineInputDevice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_channels = <u16>::sse_decode(deserializer);
+        let mut var_sampleRate = <u32>::sse_decode(deserializer);
+        let mut var_isDefault = <bool>::sse_decode(deserializer);
+        return crate::api::player::EngineInputDevice {
+            id: var_id,
+            name: var_name,
+            channels: var_channels,
+            sample_rate: var_sampleRate,
+            is_default: var_isDefault,
+        };
+    }
+}
+
 impl SseDecode for crate::api::player::EngineNoiseProfile {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1671,14 +1971,29 @@ impl SseDecode for crate::api::player::EngineRecordResult {
     }
 }
 
+impl SseDecode for crate::api::player::EngineRecordState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::player::EngineRecordState::Monitor,
+            1 => crate::api::player::EngineRecordState::Recording,
+            2 => crate::api::player::EngineRecordState::Paused,
+            _ => unreachable!("Invalid variant for EngineRecordState: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::player::EngineRecordStatus {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_state = <crate::api::player::EngineRecordState>::sse_decode(deserializer);
         let mut var_elapsedMs = <u32>::sse_decode(deserializer);
         let mut var_droppedMs = <u32>::sse_decode(deserializer);
         let mut var_peak = <f32>::sse_decode(deserializer);
         let mut var_error = <Option<String>>::sse_decode(deserializer);
         return crate::api::player::EngineRecordStatus {
+            state: var_state,
             elapsed_ms: var_elapsedMs,
             dropped_ms: var_droppedMs,
             peak: var_peak,
@@ -1814,6 +2129,20 @@ impl SseDecode for Vec<crate::api::player::EngineFilterStage> {
     }
 }
 
+impl SseDecode for Vec<crate::api::player::EngineInputDevice> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::player::EngineInputDevice>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<f32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1926,31 +2255,36 @@ fn pde_ffi_dispatcher_primary_impl(
         12 => {
             wire__crate__api__player__AudioRecorder_cancel_impl(port, ptr, rust_vec_len, data_len)
         }
-        15 => wire__crate__api__player__AudioRecorder_start_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__player__AudioRecorder_stop_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__player__ExportJob_run_impl(port, ptr, rust_vec_len, data_len),
-        21 => {
+        16 => wire__crate__api__player__AudioRecorder_open_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__player__AudioRecorder_pause_impl(port, ptr, rust_vec_len, data_len),
+        18 => {
+            wire__crate__api__player__AudioRecorder_record_impl(port, ptr, rust_vec_len, data_len)
+        }
+        22 => wire__crate__api__player__AudioRecorder_stop_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__player__ExportJob_run_impl(port, ptr, rust_vec_len, data_len),
+        26 => {
             wire__crate__api__player__compute_noise_profile_impl(port, ptr, rust_vec_len, data_len)
         }
-        22 => wire__crate__api__player__compute_noise_profile_range_impl(
+        27 => wire__crate__api__player__compute_noise_profile_range_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        23 => wire__crate__api__player__compute_spectrogram_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__player__compute_spectrogram_range_impl(
+        28 => wire__crate__api__player__compute_spectrogram_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__player__compute_spectrogram_range_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        25 => wire__crate__api__player__compute_waveform_impl(port, ptr, rust_vec_len, data_len),
-        26 => {
+        30 => wire__crate__api__player__compute_waveform_impl(port, ptr, rust_vec_len, data_len),
+        31 => {
             wire__crate__api__player__compute_waveform_range_impl(port, ptr, rust_vec_len, data_len)
         }
-        28 => wire__crate__api__player__init_app_impl(port, ptr, rust_vec_len, data_len),
-        29 => {
+        33 => wire__crate__api__player__init_app_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__player__list_input_devices_impl(port, ptr, rust_vec_len, data_len),
+        35 => {
             wire__crate__api__player__nearest_zero_crossing_impl(port, ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
@@ -1980,11 +2314,14 @@ fn pde_ffi_dispatcher_sync_impl(
         10 => wire__crate__api__player__AudioPlayer_set_volume_impl(ptr, rust_vec_len, data_len),
         11 => wire__crate__api__player__AudioPlayer_status_impl(ptr, rust_vec_len, data_len),
         13 => wire__crate__api__player__AudioRecorder_channels_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__player__AudioRecorder_sample_rate_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__player__AudioRecorder_status_impl(ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__player__ExportJob_cancel_impl(ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__player__ExportJob_new_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__player__free_disk_bytes_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__player__AudioRecorder_device_name_impl(ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__player__AudioRecorder_fell_back_impl(ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__player__AudioRecorder_resume_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__player__AudioRecorder_sample_rate_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__player__AudioRecorder_status_impl(ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__player__ExportJob_cancel_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__player__ExportJob_new_impl(ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__player__free_disk_bytes_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2234,6 +2571,30 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineFilterStage>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::EngineInputDevice {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.channels.into_into_dart().into_dart(),
+            self.sample_rate.into_into_dart().into_dart(),
+            self.is_default.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::player::EngineInputDevice
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineInputDevice>
+    for crate::api::player::EngineInputDevice
+{
+    fn into_into_dart(self) -> crate::api::player::EngineInputDevice {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::player::EngineNoiseProfile {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [self.power.into_into_dart().into_dart()].into_dart()
@@ -2319,9 +2680,32 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineRecordResult>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::EngineRecordState {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Monitor => 0.into_dart(),
+            Self::Recording => 1.into_dart(),
+            Self::Paused => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::player::EngineRecordState
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineRecordState>
+    for crate::api::player::EngineRecordState
+{
+    fn into_into_dart(self) -> crate::api::player::EngineRecordState {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::player::EngineRecordStatus {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
+            self.state.into_into_dart().into_dart(),
             self.elapsed_ms.into_into_dart().into_dart(),
             self.dropped_ms.into_into_dart().into_dart(),
             self.peak.into_into_dart().into_dart(),
@@ -2668,6 +3052,17 @@ impl SseEncode for crate::api::player::EngineFilterStage {
     }
 }
 
+impl SseEncode for crate::api::player::EngineInputDevice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <u16>::sse_encode(self.channels, serializer);
+        <u32>::sse_encode(self.sample_rate, serializer);
+        <bool>::sse_encode(self.is_default, serializer);
+    }
+}
+
 impl SseEncode for crate::api::player::EngineNoiseProfile {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2712,9 +3107,27 @@ impl SseEncode for crate::api::player::EngineRecordResult {
     }
 }
 
+impl SseEncode for crate::api::player::EngineRecordState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::player::EngineRecordState::Monitor => 0,
+                crate::api::player::EngineRecordState::Recording => 1,
+                crate::api::player::EngineRecordState::Paused => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::player::EngineRecordStatus {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::player::EngineRecordState>::sse_encode(self.state, serializer);
         <u32>::sse_encode(self.elapsed_ms, serializer);
         <u32>::sse_encode(self.dropped_ms, serializer);
         <f32>::sse_encode(self.peak, serializer);
@@ -2814,6 +3227,16 @@ impl SseEncode for Vec<crate::api::player::EngineFilterStage> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::player::EngineFilterStage>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::player::EngineInputDevice> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::player::EngineInputDevice>::sse_encode(item, serializer);
         }
     }
 }

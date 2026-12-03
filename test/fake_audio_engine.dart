@@ -158,18 +158,26 @@ class FakeAudioEngine implements AudioEngine {
   @override
   int freeDiskBytes(String path) => freeDisk;
 
-  /// 녹음 요청 기록(경로)과 마지막 녹음. 장치 오류는 [recordError]로 낸다.
-  final recordRequests = <String>[];
+  /// 입력 장치 목록과 열기 기록(장치 id). 장치 오류는 [recordError]로 낸다.
+  List<InputDevice> devices = const [
+    InputDevice(id: 'wasapi:mic', name: 'Microphone (USB)', channels: 2, sampleRate: 48000, isDefault: true),
+    InputDevice(id: 'wasapi:line', name: 'Line In', channels: 1, sampleRate: 44100),
+  ];
+  final inputOpens = <String?>[];
   String? recordError;
   FakeRecording? lastRecording;
 
   @override
-  Future<RecordingSession> startRecording(String path) async {
-    recordRequests.add(path);
-    if (recordError != null) throw AudioOpenException(recordError!);
-    return lastRecording = FakeRecording(path);
-  }
+  Future<List<InputDevice>> inputDevices() async => devices;
 
+  @override
+  Future<RecordingSession> openInput({String? deviceId}) async {
+    inputOpens.add(deviceId);
+    if (recordError != null) throw AudioOpenException(recordError!);
+    final found = devices.where((d) => d.id == deviceId).firstOrNull;
+    final device = found ?? devices.firstWhere((d) => d.isDefault, orElse: () => devices.first);
+    return lastRecording = FakeRecording(device, fellBack: deviceId != null && found == null);
+  }
   /// 마지막 내보내기. 테스트가 진행률을 올리거나 [ExportTask.cancel] 호출을 확인한다.
   ExportTask? lastExport;
 
@@ -354,32 +362,65 @@ class FakeSession implements PlaybackSession {
   void dispose() => disposed = true;
 }
 
-/// 가짜 녹음. 테스트가 [elapsed]·[peak]·[error]를 정하고, [stop]하면 빈 파일을 만들어 남긴다.
+/// 가짜 입력. 테스트가 [elapsed]·[peak]·[error]를 정한다. [record]하면 [path]가 정해지고, [stop]하면 빈 파일을 만들어 남긴다.
 class FakeRecording implements RecordingSession {
-  FakeRecording(this.path);
+  FakeRecording(this.device, {this.fellBack = false});
 
-  final String path;
+  final InputDevice device;
+
+  @override
+  final bool fellBack;
+
+  String? path;
+  RecordingState state = RecordingState.monitor;
   Duration elapsed = Duration.zero;
   Duration dropped = Duration.zero;
   double peak = 0;
   String? error;
 
-  /// 'stop' / 'cancel' 호출 기록.
+  /// 녹음 파일을 만들지 못하게 한다.
+  String? recordError;
+
+  /// 'record' / 'pause' / 'resume' / 'stop' / 'cancel' 호출 기록.
   final calls = <String>[];
 
   @override
-  int get sampleRate => 48000;
+  int get sampleRate => device.sampleRate;
 
   @override
-  int get channels => 2;
+  int get channels => device.channels == 1 ? 1 : 2;
 
   @override
-  RecordingStatus status() => RecordingStatus(elapsed: elapsed, dropped: dropped, peak: peak, error: error);
+  String get deviceName => device.name;
+
+  @override
+  RecordingStatus status() => RecordingStatus(state: state, elapsed: elapsed, dropped: dropped, peak: peak, error: error);
+
+  @override
+  Future<void> record(String path) async {
+    calls.add('record');
+    if (recordError != null) throw AudioOpenException(recordError!);
+    this.path = path;
+    state = RecordingState.recording;
+  }
+
+  @override
+  Future<String> pause() async {
+    calls.add('pause');
+    if (state == RecordingState.recording) state = RecordingState.paused;
+    return '$path.partial';
+  }
+
+  @override
+  void resume() {
+    calls.add('resume');
+    if (state == RecordingState.paused) state = RecordingState.recording;
+  }
 
   @override
   Future<RecordingResult> stop() async {
     calls.add('stop');
-    File(path).writeAsBytesSync(const []);
+    File(path!).writeAsBytesSync(const []);
     return RecordingResult(duration: elapsed, sampleRate: sampleRate, channels: channels, bytes: 44);
   }
 

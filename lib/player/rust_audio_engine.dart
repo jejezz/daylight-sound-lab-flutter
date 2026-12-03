@@ -144,9 +144,21 @@ class RustAudioEngine implements AudioEngine {
   int freeDiskBytes(String path) => rust.freeDiskBytes(path: path).toInt();
 
   @override
-  Future<RecordingSession> startRecording(String path) async {
+  Future<List<InputDevice>> inputDevices() async {
     try {
-      return _RustRecording(await rust.AudioRecorder.start(path: path));
+      return [
+        for (final d in await rust.listInputDevices())
+          InputDevice(id: d.id, name: d.name, channels: d.channels, sampleRate: d.sampleRate, isDefault: d.isDefault),
+      ];
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
+
+  @override
+  Future<RecordingSession> openInput({String? deviceId}) async {
+    try {
+      return _RustRecording(await rust.AudioRecorder.open(deviceId: deviceId));
     } on AnyhowException catch (e) {
       throw AudioOpenException(e.message);
     }
@@ -276,9 +288,41 @@ class _RustRecording implements RecordingSession {
   int get channels => _recorder.channels();
 
   @override
+  String get deviceName => _recorder.deviceName();
+
+  @override
+  bool get fellBack => _recorder.fellBack();
+
+  @override
+  Future<void> record(String path) async {
+    try {
+      await _recorder.record(path: path);
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
+
+  @override
+  Future<String> pause() async {
+    try {
+      return await _recorder.pause();
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
+
+  @override
+  void resume() => _recorder.resume();
+
+  @override
   RecordingStatus status() {
     final s = _recorder.status();
     return RecordingStatus(
+      state: switch (s.state) {
+        rust.EngineRecordState.monitor => RecordingState.monitor,
+        rust.EngineRecordState.recording => RecordingState.recording,
+        rust.EngineRecordState.paused => RecordingState.paused,
+      },
       elapsed: Duration(milliseconds: s.elapsedMs),
       dropped: Duration(milliseconds: s.droppedMs),
       peak: s.peak,

@@ -13,14 +13,17 @@ import '../l10n/app_localizations.dart';
 import '../archive/edit_archive.dart';
 import '../player/audio_engine.dart';
 import '../player/player_screen.dart';
+import '../player/preview_player.dart';
 import '../player/spectrogram_options.dart';
 import '../player/user_presets.dart';
 import '../record/record_screen.dart';
+import '../record/record_settings.dart';
 import '../settings/settings_dialog.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 import '../window/focus_tint.dart';
 import 'file_history.dart';
+import 'reveal_file.dart';
 
 bool get _isMac => defaultTargetPlatform == TargetPlatform.macOS;
 
@@ -35,8 +38,16 @@ class HomeScreen extends StatefulWidget {
     this.presets,
     this.archive,
     this.spectrogramOptions,
+    this.recordSettings,
     this.recordingsDir = defaultRecordingsDir,
+    this.revealFile = revealInFileManager,
   });
+
+  /// 기록 줄의 [폴더 열기]: 파일 관리자에서 보인다 (테스트에서 바꾼다).
+  final Future<bool> Function(String path) revealFile;
+
+  /// 녹음 장치·폴더 설정 (없으면 녹음 화면이 메모리에만 둔다).
+  final RecordSettings? recordSettings;
 
   /// 녹음 파일을 두는 폴더 (테스트에서 바꾼다).
   final Future<Directory> Function() recordingsDir;
@@ -61,6 +72,32 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _dragging = false;
 
+  /// 기록 줄의 [재생]: 한 번에 한 파일만 처음부터 끝까지 들어 본다.
+  late final PreviewPlayer _preview = PreviewPlayer(widget.engine);
+
+  @override
+  void dispose() {
+    _preview.dispose();
+    super.dispose();
+  }
+
+  Future<void> _togglePreview(HistoryEntry entry) async {
+    if (_preview.path != entry.path && !File(entry.path).existsSync()) {
+      _snack(AppLocalizations.of(context).historyMissingSnack(p.basename(entry.path)));
+      return;
+    }
+    try {
+      await _preview.toggle(entry.path);
+    } on AudioOpenException catch (e) {
+      if (mounted) _snack(AppLocalizations.of(context).historyPlayFailed(e.message));
+    }
+  }
+
+  Future<void> _reveal(HistoryEntry entry) async {
+    final shown = await widget.revealFile(entry.path);
+    if (!shown && mounted) _snack(AppLocalizations.of(context).historyFolderMissing);
+  }
+
   Future<void> _pick() async {
     final l10n = AppLocalizations.of(context);
     final files = await openFiles(acceptedTypeGroups: [
@@ -71,6 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// 오디오가 아닌 것(폴더 포함)은 건너뛰고 알린다.
   Future<void> _open(List<String> paths) async {
+    _preview.stop();
     final audio = [for (final path in paths) if (isAudioPath(path) && File(path).existsSync()) path];
     final skipped = paths.length - audio.length;
     await widget.history.addAll(audio);
@@ -92,8 +130,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// 녹음 화면을 열고, 녹음을 마치면 그 파일을 기록에 넣고 재생 화면으로 연다.
   Future<void> _record() async {
+    _preview.stop();
     final path = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => RecordScreen(engine: widget.engine, recordingsDir: widget.recordingsDir)),
+      MaterialPageRoute(builder: (_) => RecordScreen(engine: widget.engine, settings: widget.recordSettings, defaultDir: widget.recordingsDir)),
     );
     if (path != null && mounted) await _open([path]);
   }
@@ -169,12 +208,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: ListenableBuilder(
                           // 보관함이 바뀌면(재생 화면에서 반영·삭제) 줄의 변경 기록 표시도 다시 그린다.
-                          listenable: Listenable.merge([widget.history, widget.archive]),
+                          listenable: Listenable.merge([widget.history, widget.archive, _preview]),
                           builder: (context, _) => _HistoryView(
                             entries: widget.history.entries,
                             archive: widget.archive,
+                            preview: _preview,
                             onOpen: _openEntry,
-                            onRemove: (e) => widget.history.remove(e.path),
+                            onPlay: _togglePreview,
+                            onReveal: _reveal,
+                            onRemove: (e) {
+                              if (_preview.path == e.path) _preview.stop();
+                              widget.history.remove(e.path);
+                            },
                             onClear: _clear,
                           ),
                         ),
@@ -243,10 +288,12 @@ class _DropZone extends StatelessWidget {
                 ),
                 Tooltip(
                   message: _isMac ? '⌘R' : 'Ctrl+R',
-                  child: OutlinedButton.icon(
+                  // 녹음 단추는 어디서나 붉은색이다 (녹음 화면의 [녹음 시작]·[이어서 녹음]과 같게).
+                  child: FilledButton.icon(
                     key: const ValueKey('homeRecord'),
+                    style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
                     onPressed: onRecord,
-                    icon: const AppIcon(AppIcons.record, size: 18),
+                    icon: AppIcon(AppIcons.record, size: 18, color: scheme.onError),
                     label: Text(l10n.homeRecordAction),
                   ),
                 ),
@@ -289,9 +336,21 @@ class _DashedBorderPainter extends CustomPainter {
 
 /// 제목 줄(지우기 버튼) + 목록. 비어 있어도 제목 줄과 칸은 남기고 안내 문구를 둔다.
 class _HistoryView extends StatelessWidget {
-  const _HistoryView({required this.entries, required this.onOpen, required this.onRemove, required this.onClear, this.archive});
+  const _HistoryView({
+    required this.entries,
+    required this.preview,
+    required this.onOpen,
+    required this.onPlay,
+    required this.onReveal,
+    required this.onRemove,
+    required this.onClear,
+    this.archive,
+  });
 
   final List<HistoryEntry> entries;
+  final PreviewPlayer preview;
+  final void Function(HistoryEntry) onPlay;
+  final void Function(HistoryEntry) onReveal;
 
   /// 줄마다 변경 기록 수·크기를 보이려고 읽는다.
   final EditArchive? archive;
@@ -348,7 +407,10 @@ class _HistoryView extends StatelessWidget {
                       itemBuilder: (context, i) => _HistoryRow(
                         entry: entries[i],
                         edits: archive?.summaryFor(entries[i].path),
+                        preview: preview.path == entries[i].path ? preview : null,
                         onOpen: () => onOpen(entries[i]),
+                        onPlay: () => onPlay(entries[i]),
+                        onReveal: () => onReveal(entries[i]),
                         onRemove: () => onRemove(entries[i]),
                       ),
                     ),
@@ -361,9 +423,22 @@ class _HistoryView extends StatelessWidget {
 }
 
 class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({required this.entry, required this.onOpen, required this.onRemove, this.edits});
+  const _HistoryRow({
+    required this.entry,
+    required this.onOpen,
+    required this.onPlay,
+    required this.onReveal,
+    required this.onRemove,
+    this.edits,
+    this.preview,
+  });
 
   final HistoryEntry entry;
+
+  /// 이 줄을 듣고 있으면 그 재생기 (아니면 null).
+  final PreviewPlayer? preview;
+  final VoidCallback onPlay;
+  final VoidCallback onReveal;
 
   /// 이 파일의 보관된 변경 기록 (없으면 null).
   final ({int count, int bytes})? edits;
@@ -379,6 +454,7 @@ class _HistoryRow extends StatelessWidget {
     final exists = file.existsSync();
     final locale = Localizations.localeOf(context).toString();
     final when = DateFormat.yMMMd(locale).add_Hm().format(entry.openedAt);
+    final playing = preview != null;
     final meta = exists ? '${formatFileSize(file.lengthSync())} · $when' : '${l10n.historyMissing} · $when';
     // 파일 이름·경로는 사용자 콘텐츠라 시스템 글꼴로 보인다 (fonts.md §3).
     final nameStyle = AppFonts.userContent.merge(theme.textTheme.bodyLarge).copyWith(
@@ -389,65 +465,111 @@ class _HistoryRow extends StatelessWidget {
       waitDuration: const Duration(milliseconds: 600),
       child: InkWell(
         onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.xs, top: AppSpacing.sm, bottom: AppSpacing.sm),
-          child: Row(
-            children: [
-              AppIcon(
-                exists ? AppIcons.audioFile : AppIcons.missing,
-                size: 22,
-                color: exists ? scheme.primary : scheme.error,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(p.basename(entry.path), maxLines: 1, overflow: TextOverflow.ellipsis, style: nameStyle),
-                    Text(
-                      shortFolder(entry.path),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppFonts.userContent.merge(theme.textTheme.bodyMedium).copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              if (edits != null) ...[
-                Container(
-                  key: ValueKey('homeEdits_${entry.path}'),
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: scheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(AppRadius.tile),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.xs, top: AppSpacing.sm, bottom: AppSpacing.sm),
+              // 좁으면(변경 칩·단추 셋이 함께 들어가지 않으면) 연 날짜는 빼고 크기만 보인다 — 날짜는 툴팁 경로처럼 덜 중요하다.
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
                     children: [
-                      AppIcon(AppIcons.edited, size: 14, color: scheme.onSecondaryContainer),
-                      const SizedBox(width: AppSpacing.xs),
+                      AppIcon(
+                        exists ? AppIcons.audioFile : AppIcons.missing,
+                        size: 22,
+                        color: exists ? scheme.primary : scheme.error,
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(p.basename(entry.path), maxLines: 1, overflow: TextOverflow.ellipsis, style: nameStyle),
+                            Text(
+                              shortFolder(entry.path),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppFonts.userContent.merge(theme.textTheme.bodyMedium).copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      if (edits != null) ...[
+                        Container(
+                          key: ValueKey('homeEdits_${entry.path}'),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: scheme.secondaryContainer,
+                            borderRadius: BorderRadius.circular(AppRadius.tile),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AppIcon(AppIcons.edited, size: 14, color: scheme.onSecondaryContainer),
+                              const SizedBox(width: AppSpacing.xs),
+                              Text(
+                                l10n.archiveSourceEdits(edits!.count, formatFileSize(edits!.bytes)),
+                                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSecondaryContainer),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                      ],
                       Text(
-                        l10n.archiveSourceEdits(edits!.count, formatFileSize(edits!.bytes)),
-                        style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSecondaryContainer),
+                        box.maxWidth < (edits != null ? 820 : 640) ? meta.split(' · ').first : meta,
+                        style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      IconButton(
+                        key: ValueKey('homeReveal_${entry.path}'),
+                        tooltip: l10n.historyShowInFolder,
+                        visualDensity: VisualDensity.compact,
+                        icon: const AppIcon(AppIcons.openFile, size: 16),
+                        onPressed: onReveal,
+                      ),
+                      IconButton(
+                        key: ValueKey('homePlay_${entry.path}'),
+                        tooltip: playing ? l10n.historyStopPreview : l10n.historyPlayPreview,
+                        visualDensity: VisualDensity.compact,
+                        icon: AppIcon(playing ? AppIcons.stop : AppIcons.play, size: 16, color: playing ? scheme.primary : null),
+                        onPressed: exists || playing ? onPlay : null,
+                      ),
+                      IconButton(
+                        key: ValueKey('homeRemove_${entry.path}'),
+                        tooltip: l10n.historyRemove,
+                        visualDensity: VisualDensity.compact,
+                        icon: const AppIcon(AppIcons.remove, size: 16),
+                        onPressed: onRemove,
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-              ],
-              Text(meta, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-              IconButton(
-                tooltip: l10n.historyRemove,
-                visualDensity: VisualDensity.compact,
-                icon: const AppIcon(AppIcons.remove, size: 16),
-                onPressed: onRemove,
               ),
-            ],
-          ),
+            ),
+            // 듣고 있는 줄은 아래에 진행 막대를 깐다 (위치를 옮기는 기능은 없다).
+            if (playing)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: LinearProgressIndicator(
+                  key: ValueKey('homePlayProgress_${entry.path}'),
+                  minHeight: 2,
+                  value: _fraction(preview!),
+                  backgroundColor: Colors.transparent,
+                ),
+              ),
+          ],
         ),
       ),
     );
+  }
+
+  /// 재생 위치 비율 (길이를 모르거나 여는 중이면 null = 흐르는 막대).
+  static double? _fraction(PreviewPlayer preview) {
+    final total = preview.duration;
+    if (preview.opening || total == null || total <= Duration.zero) return null;
+    return (preview.position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0);
   }
 }
 
