@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `frame_range`, `to_u32`, `waveform_rate`
+// These functions are ignored because they are not marked as `pub`: `frame_range`, `new`, `to_u32`, `waveform_rate`
 
 /// 파일을 끝까지 디코딩해 파형 피크를 만든다 (재생과 따로 돈다; 긴 파일은 수 초 걸린다).
 Future<EnginePeaks> computeWaveform({required String path}) =>
@@ -66,27 +66,6 @@ Future<EngineNoiseProfile> computeNoiseProfileRange({
   spanSec: spanSec,
 );
 
-/// 파일(또는 [start_sec]부터 [span_sec]초; [span_sec] <= 0이면 끝까지)을 [dest] WAV로 쓴다.
-/// [bits]는 16·24(정수 PCM) 또는 32(float). [noise_power]가 비어 있지 않으면 재생과 같은 노이즈 감소를 [strength]로 건다.
-/// 재생과 따로 돌고 길이에 비례해 걸린다. 끝나기 전에는 [dest]에 아무것도 쓰지 않는다 (`.partial`에 쓰고 이름을 바꾼다).
-Future<EngineExportResult> exportWav({
-  required String path,
-  required String dest,
-  required double startSec,
-  required double spanSec,
-  required int bits,
-  required List<double> noisePower,
-  required double strength,
-}) => RustLib.instance.api.crateApiPlayerExportWav(
-  path: path,
-  dest: dest,
-  startSec: startSec,
-  spanSec: spanSec,
-  bits: bits,
-  noisePower: noisePower,
-  strength: strength,
-);
-
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioPlayer>>
 abstract class AudioPlayer implements RustOpaqueInterface {
   EngineAudioInfo info();
@@ -111,6 +90,31 @@ abstract class AudioPlayer implements RustOpaqueInterface {
   void setVolume({required double volume});
 
   EngineStatus status();
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ExportJob>>
+abstract class ExportJob implements RustOpaqueInterface {
+  /// 진행 중인 [run]을 멈춘다 (부분 파일은 지워지고 [EngineExportEvent::Cancelled]가 온다).
+  void cancel();
+
+  factory ExportJob() => RustLib.instance.api.crateApiPlayerExportJobNew();
+
+  /// 파일(또는 [start_sec]부터 [span_sec]초; [span_sec] <= 0이면 끝까지)을 [dest]에 쓴다.
+  /// WAV는 [bits] 16·24(정수 PCM)·32(float), FLAC은 16·24. [rate]가 0이면 원본 샘플레이트, 아니면 그 값으로 바꾼다.
+  /// [noise_power]가 비어 있지 않으면 재생과 같은 노이즈 감소를 [strength]로 건다.
+  /// 끝나기 전에는 [dest]에 아무것도 쓰지 않는다 (`.partial`에 쓰고 이름을 바꾼다).
+  /// 결과는 스트림의 마지막 소식(Done·Cancelled·Failed)으로 온다.
+  Stream<EngineExportEvent> run({
+    required String path,
+    required String dest,
+    required EngineExportFormat format,
+    required double startSec,
+    required double spanSec,
+    required int bits,
+    required int rate,
+    required List<double> noisePower,
+    required double strength,
+  });
 }
 
 /// 열린 파일의 형식 정보.
@@ -149,6 +153,38 @@ class EngineAudioInfo {
           durationMs == other.durationMs;
 }
 
+/// 내보내기 중 흘러오는 소식. [state]에 따라 [progress](0..1)·[result]·[message]가 채워진다.
+class EngineExportEvent {
+  final EngineExportState state;
+  final double progress;
+  final EngineExportResult? result;
+  final String message;
+
+  const EngineExportEvent({
+    required this.state,
+    required this.progress,
+    this.result,
+    required this.message,
+  });
+
+  @override
+  int get hashCode =>
+      state.hashCode ^ progress.hashCode ^ result.hashCode ^ message.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineExportEvent &&
+          runtimeType == other.runtimeType &&
+          state == other.state &&
+          progress == other.progress &&
+          result == other.result &&
+          message == other.message;
+}
+
+/// 출력 형식.
+enum EngineExportFormat { wav, flac }
+
 /// 내보내기 결과.
 class EngineExportResult {
   final int durationMs;
@@ -180,6 +216,9 @@ class EngineExportResult {
           channels == other.channels &&
           bytes == other.bytes;
 }
+
+/// 내보내기 소식의 종류. [Progress] 뒤에 Done·Cancelled·Failed 중 하나가 마지막으로 온다.
+enum EngineExportState { progress, done, cancelled, failed }
 
 /// 파일에서 구한 노이즈 프로파일: 주파수 칸마다 평균 전력 (칸 수는 `denoise::BINS`).
 class EngineNoiseProfile {

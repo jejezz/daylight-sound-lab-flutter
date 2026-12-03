@@ -84,6 +84,11 @@ impl Resampler {
         Ok(())
     }
 
+    /// 출력 쪽 앞머리 지연(프레임). 오프라인 변환에서는 이만큼 앞을 잘라 낸다.
+    pub fn delay(&self) -> usize {
+        self.inner.as_ref().map_or(0, |rs| rs.output_delay())
+    }
+
     /// 탐색 뒤: 남은 입력과 내부 상태를 버린다.
     pub fn reset(&mut self) {
         self.pending.clear();

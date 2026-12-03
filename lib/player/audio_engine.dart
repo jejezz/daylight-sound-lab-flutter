@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'spectrogram.dart';
@@ -91,6 +93,57 @@ class ExportResult {
   final int bytes;
 }
 
+/// 내보내기 파일 형식.
+enum ExportFormat {
+  wav('wav'),
+  flac('flac');
+
+  const ExportFormat(this.extension);
+
+  /// 점 없는 확장자.
+  final String extension;
+}
+
+/// 사용자가 내보내기를 멈췄다.
+class ExportCancelled implements Exception {
+  const ExportCancelled();
+}
+
+/// 진행 중인 내보내기. [progress]가 0..1로 오르고, 끝나면 [result]가 값이나 오류
+/// ([AudioOpenException], 취소면 [ExportCancelled])로 풀린다. [cancel]은 멈추라고 엔진에 알린다.
+class ExportTask {
+  // ignore: prefer_initializing_formals (이름 있는 인자는 비공개 필드로 직접 못 받는다)
+  ExportTask({required void Function() onCancel}) : _onCancel = onCancel;
+
+  final void Function() _onCancel;
+  final progress = ValueNotifier<double>(0);
+  final _done = Completer<ExportResult>();
+
+  Future<ExportResult> get result => _done.future;
+  bool get isDone => _done.isCompleted;
+
+  void cancel() {
+    if (!isDone) _onCancel();
+  }
+
+  /// 엔진 쪽: 진행률을 알린다.
+  void report(double fraction) {
+    if (!isDone) progress.value = fraction.clamp(0.0, 1.0);
+  }
+
+  /// 엔진 쪽: 끝났다.
+  void complete(ExportResult r) {
+    if (isDone) return;
+    progress.value = 1;
+    _done.complete(r);
+  }
+
+  /// 엔진 쪽: 실패했거나 취소됐다.
+  void fail(Object error) {
+    if (!isDone) _done.completeError(error);
+  }
+}
+
 /// 오디오 엔진. 실제 구현은 Rust([RustAudioEngine]), 테스트는 가짜를 쓴다.
 abstract interface class AudioEngine {
   /// 파일을 열고 출력 장치를 준비한다. 재생은 [PlaybackSession.play]로 시작한다.
@@ -128,15 +181,19 @@ abstract interface class AudioEngine {
   /// 한 창(약 1024프레임)보다 짧거나 소리가 없으면 [AudioOpenException].
   Future<NoiseProfile> noiseProfileRange(String path, {required double startSec, required double spanSec});
 
-  /// [path]의 소리(또는 [startSec]부터 [spanSec]초, [spanSec] <= 0이면 끝까지)를 [dest] WAV로 쓴다.
-  /// [bits]는 16·24(정수 PCM)·32(float). [noise]가 있으면 재생과 같은 노이즈 감소를 [strength]로 건다.
-  /// 끝나기 전에는 [dest]에 아무것도 쓰지 않는다. 쓸 수 없으면 [AudioOpenException].
-  Future<ExportResult> exportWav(
+  /// [path]의 소리(또는 [startSec]부터 [spanSec]초, [spanSec] <= 0이면 끝까지)를 [dest]에 [format]으로 쓴다.
+  /// [bits]는 WAV 16·24(정수 PCM)·32(float), FLAC 16·24. [sampleRate]가 0이면 원본 그대로, 아니면 그 값으로 바꾼다.
+  /// [noise]가 있으면 재생과 같은 노이즈 감소를 [strength]로 건다.
+  /// 끝나기 전에는 [dest]에 아무것도 쓰지 않는다 (취소·실패해도 반쯤 쓴 파일이 남지 않는다).
+  /// 곧바로 [ExportTask]를 돌려주고 일은 따로 돈다. 쓸 수 없으면 `result`가 [AudioOpenException]으로 실패한다.
+  ExportTask exportAudio(
     String path,
     String dest, {
+    required ExportFormat format,
     required double startSec,
     required double spanSec,
     required int bits,
+    int sampleRate = 0,
     NoiseProfile? noise,
     double strength = 0.5,
   });
