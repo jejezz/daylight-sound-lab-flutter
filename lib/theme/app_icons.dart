@@ -223,6 +223,60 @@ abstract final class AppIcons {
     IconData(0xeaf1, fontFamily: _family),
     IconData(0xeaf0, fontFamily: _family),
   );
+
+  /// `caretLeft`
+  static const chevronLeft = AppIconData(
+    IconData(0xe139, fontFamily: _family),
+    IconData(0xe138, fontFamily: _family),
+  );
+
+  /// `caretRight`
+  static const chevronRight = AppIconData(
+    IconData(0xe13b, fontFamily: _family),
+    IconData(0xe13a, fontFamily: _family),
+  );
+
+  /// `caretDown`
+  static const chevronDown = AppIconData(
+    IconData(0xe137, fontFamily: _family),
+    IconData(0xe136, fontFamily: _family),
+  );
+
+  /// `sparkle`
+  static const presets = AppIconData(
+    IconData(0xe6a3, fontFamily: _family),
+    IconData(0xe6a2, fontFamily: _family),
+  );
+
+  /// `slidersHorizontal`
+  static const filters = AppIconData(
+    IconData(0xe435, fontFamily: _family),
+    IconData(0xe434, fontFamily: _family),
+  );
+
+  /// `memory`
+  static const memory = AppIconData(
+    IconData(0xe9c5, fontFamily: _family),
+    IconData(0xe9c4, fontFamily: _family),
+  );
+
+  /// `plus`
+  static const add = AppIconData(
+    IconData(0xe3d5, fontFamily: _family),
+    IconData(0xe3d4, fontFamily: _family),
+  );
+
+  /// `fileAudio`
+  static const original = AppIconData(
+    IconData(0xea21, fontFamily: _family),
+    IconData(0xea20, fontFamily: _family),
+  );
+
+  /// `pencilSimple`
+  static const edited = AppIconData(
+    IconData(0xe3b5, fontFamily: _family),
+    IconData(0xe3b4, fontFamily: _family),
+  );
 }
 
 /// Duotone 아이콘 하나. 크기와 색은 `Icon`처럼 주변 테마를 따른다.

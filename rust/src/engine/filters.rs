@@ -1,0 +1,704 @@
+//! 소리 필터(DSP): 주파수 제어(하이패스·로우패스·밴드패스·노치·피킹 EQ)와 음량 제어(게인·컴프레서·리미터).
+//!
+//! 모두 스테레오 인터리브 f32를 제자리에서 처리하는 [`Effect`]이고 [`Chain`]으로 쌓는다. 권장 순서는
+//! 노이즈 억제(`denoise`) → 게인 → EQ(하이패스 등) → 컴프레서 → 리미터다.
+//!
+//! 필터는 지연이 없고, 리미터만 미리 보기(lookahead) 때문에 [`Effect::latency`]만큼 소리가 늦게 나온다 — 앞의 그만큼을
+//! 버리고 끝에 그만큼의 무음을 더 먹이면 길이가 맞는다 (`Chain::process_offline`이 그렇게 한다).
+//!
+//! 내보내기 파이프라인(`export.rs`)이 노이즈 감소 뒤에 이 체인을 건다 (재생에는 아직 연결하지 않았다).
+
+use std::collections::VecDeque;
+use std::f64::consts::PI;
+
+use anyhow::{bail, Result};
+
+const CHANNELS: usize = 2;
+
+/// 인터리브 스테레오를 제자리에서 처리하는 효과.
+pub trait Effect: Send {
+    fn process(&mut self, buf: &mut [f32]);
+    /// 내부 상태를 지운다 (탐색 뒤).
+    #[allow(dead_code)] // 재생에 연결할 때 쓴다
+    fn reset(&mut self);
+    /// 출력이 입력보다 늦는 프레임 수.
+    fn latency(&self) -> usize {
+        0
+    }
+}
+
+// ───────────────────────── 이차 필터 (biquad) ─────────────────────────
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum BiquadKind {
+    HighPass,
+    LowPass,
+    BandPass,
+    Notch,
+    Peak { gain_db: f64 },
+}
+
+#[derive(Clone, Copy)]
+struct Coeffs {
+    b0: f64,
+    b1: f64,
+    b2: f64,
+    a1: f64,
+    a2: f64,
+}
+
+/// RBJ cookbook 계수. [freq]는 Hz, [q]는 품질 계수.
+fn coeffs(kind: BiquadKind, rate: f64, freq: f64, q: f64) -> Coeffs {
+    let w0 = 2.0 * PI * freq / rate;
+    let (sin, cos) = w0.sin_cos();
+    let alpha = sin / (2.0 * q);
+    let (b0, b1, b2, a0, a1, a2) = match kind {
+        BiquadKind::HighPass => ((1.0 + cos) / 2.0, -(1.0 + cos), (1.0 + cos) / 2.0, 1.0 + alpha, -2.0 * cos, 1.0 - alpha),
+        BiquadKind::LowPass => ((1.0 - cos) / 2.0, 1.0 - cos, (1.0 - cos) / 2.0, 1.0 + alpha, -2.0 * cos, 1.0 - alpha),
+        // 중심에서 0 dB (constant peak gain).
+        BiquadKind::BandPass => (alpha, 0.0, -alpha, 1.0 + alpha, -2.0 * cos, 1.0 - alpha),
+        BiquadKind::Notch => (1.0, -2.0 * cos, 1.0, 1.0 + alpha, -2.0 * cos, 1.0 - alpha),
+        BiquadKind::Peak { gain_db } => {
+            let a = 10f64.powf(gain_db / 40.0);
+            (1.0 + alpha * a, -2.0 * cos, 1.0 - alpha * a, 1.0 + alpha / a, -2.0 * cos, 1.0 - alpha / a)
+        }
+    };
+    Coeffs { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1 / a0, a2: a2 / a0 }
+}
+
+/// 이차 구간 하나 (채널마다 상태; 직접형 II 전치).
+#[derive(Clone, Copy)]
+struct Section {
+    c: Coeffs,
+    z: [[f64; 2]; CHANNELS],
+}
+
+impl Section {
+    fn new(c: Coeffs) -> Self {
+        Self { c, z: [[0.0; 2]; CHANNELS] }
+    }
+
+    #[inline]
+    fn tick(&mut self, ch: usize, x: f64) -> f64 {
+        let z = &mut self.z[ch];
+        let y = self.c.b0 * x + z[0];
+        z[0] = self.c.b1 * x - self.c.a1 * y + z[1];
+        z[1] = self.c.b2 * x - self.c.a2 * y;
+        y
+    }
+}
+
+/// 이차 구간을 이어 붙인 필터 (차수가 높을수록 가파르다).
+pub struct Biquad {
+    sections: Vec<Section>,
+}
+
+fn check_freq(rate: u32, freq: f32) -> Result<f64> {
+    let nyq = rate as f64 / 2.0;
+    if !(freq as f64 >= 10.0 && (freq as f64) < nyq * 0.95) {
+        bail!("frequency {freq} Hz is out of range (10 Hz .. {:.0} Hz)", nyq * 0.95);
+    }
+    Ok(freq as f64)
+}
+
+fn check_q(q: f32) -> Result<f64> {
+    if !(q.is_finite() && (0.1..=100.0).contains(&q)) {
+        bail!("Q {q} is out of range (0.1 .. 100)");
+    }
+    Ok(q as f64)
+}
+
+impl Biquad {
+    /// [order]차(짝수, 2·4·6·8) 버터워스 하이패스. 12 dB/옥타브 × (order/2).
+    pub fn high_pass(rate: u32, freq: f32, order: u32) -> Result<Self> {
+        Self::butterworth(BiquadKind::HighPass, rate, freq, order)
+    }
+
+    /// [order]차(짝수, 2·4·6·8) 버터워스 로우패스.
+    pub fn low_pass(rate: u32, freq: f32, order: u32) -> Result<Self> {
+        Self::butterworth(BiquadKind::LowPass, rate, freq, order)
+    }
+
+    /// 밴드패스: [freq] 중심, [q]가 클수록 좁다. 중심에서 0 dB.
+    pub fn band_pass(rate: u32, freq: f32, q: f32) -> Result<Self> {
+        Self::single(BiquadKind::BandPass, rate, freq, q)
+    }
+
+    /// 노치: [freq]만 좁고 깊게 깎는다 (험 제거: 50/60 Hz). [q]가 클수록 좁다.
+    pub fn notch(rate: u32, freq: f32, q: f32) -> Result<Self> {
+        Self::single(BiquadKind::Notch, rate, freq, q)
+    }
+
+    /// 피킹 EQ: [freq] 근처를 [gain_db]만큼 올리거나(+) 내린다(−).
+    pub fn peak(rate: u32, freq: f32, q: f32, gain_db: f32) -> Result<Self> {
+        if !(gain_db.is_finite() && gain_db.abs() <= 48.0) {
+            bail!("gain {gain_db} dB is out of range (±48 dB)");
+        }
+        Self::single(BiquadKind::Peak { gain_db: gain_db as f64 }, rate, freq, q)
+    }
+
+    fn single(kind: BiquadKind, rate: u32, freq: f32, q: f32) -> Result<Self> {
+        let c = coeffs(kind, rate as f64, check_freq(rate, freq)?, check_q(q)?);
+        Ok(Self { sections: vec![Section::new(c)] })
+    }
+
+    fn butterworth(kind: BiquadKind, rate: u32, freq: f32, order: u32) -> Result<Self> {
+        if !matches!(order, 2 | 4 | 6 | 8) {
+            bail!("order {order} is not supported (2, 4, 6 or 8)");
+        }
+        let f = check_freq(rate, freq)?;
+        // 버터워스 극의 각도마다 Q = 1 / (2 cos θ).
+        let sections = (1..=order / 2)
+            .map(|k| {
+                let theta = (2 * k - 1) as f64 * PI / (2 * order) as f64;
+                Section::new(coeffs(kind, rate as f64, f, 1.0 / (2.0 * theta.cos())))
+            })
+            .collect();
+        Ok(Self { sections })
+    }
+}
+
+impl Effect for Biquad {
+    fn process(&mut self, buf: &mut [f32]) {
+        for frame in buf.as_chunks_mut::<CHANNELS>().0 {
+            for (ch, s) in frame.iter_mut().enumerate() {
+                let mut x = *s as f64;
+                for sec in &mut self.sections {
+                    x = sec.tick(ch, x);
+                }
+                *s = x as f32;
+            }
+        }
+    }
+
+    fn reset(&mut self) {
+        for s in &mut self.sections {
+            s.z = [[0.0; 2]; CHANNELS];
+        }
+    }
+}
+
+// ───────────────────────────── 게인 ─────────────────────────────
+
+pub struct Gain {
+    gain: f32,
+}
+
+impl Gain {
+    pub fn new(db: f32) -> Result<Self> {
+        if !(db.is_finite() && db.abs() <= 60.0) {
+            bail!("gain {db} dB is out of range (±60 dB)");
+        }
+        Ok(Self { gain: db_to_lin(db as f64) as f32 })
+    }
+}
+
+impl Effect for Gain {
+    fn process(&mut self, buf: &mut [f32]) {
+        for s in buf {
+            *s *= self.gain;
+        }
+    }
+
+    fn reset(&mut self) {}
+}
+
+fn db_to_lin(db: f64) -> f64 {
+    10f64.powf(db / 20.0)
+}
+
+fn lin_to_db(x: f64) -> f64 {
+    20.0 * x.max(1e-9).log10()
+}
+
+/// 시정수 [ms]에 해당하는 한 극 필터의 계수 (샘플마다 곱한다).
+fn time_coeff(ms: f32, rate: u32) -> f64 {
+    let n = (ms.max(0.01) as f64 / 1000.0) * rate as f64;
+    (-1.0 / n).exp()
+}
+
+// ─────────────────────────── 컴프레서 ───────────────────────────
+
+/// 컴프레서 설정.
+#[derive(Clone, Copy, Debug)]
+pub struct CompressorSpec {
+    /// 이 레벨(dBFS)을 넘는 부분을 누른다.
+    pub threshold_db: f32,
+    /// 비율 (4 = 넘은 4 dB를 1 dB로). 1이면 아무것도 안 한다.
+    pub ratio: f32,
+    pub attack_ms: f32,
+    pub release_ms: f32,
+    /// 문턱 주변을 부드럽게 꺾는 폭 (dB; 0이면 딱 꺾임).
+    pub knee_db: f32,
+    /// 누른 뒤 전체를 키우는 양.
+    pub makeup_db: f32,
+}
+
+impl Default for CompressorSpec {
+    /// 말소리용 무난한 값.
+    fn default() -> Self {
+        Self { threshold_db: -18.0, ratio: 3.0, attack_ms: 10.0, release_ms: 120.0, knee_db: 6.0, makeup_db: 0.0 }
+    }
+}
+
+/// 피드포워드 컴프레서. 두 채널을 함께 보고(스테레오 링크) 같은 이득을 건다.
+pub struct Compressor {
+    spec: CompressorSpec,
+    attack: f64,
+    release: f64,
+    makeup: f64,
+    /// 레벨 검출기 (선형).
+    env: f64,
+}
+
+impl Compressor {
+    pub fn new(rate: u32, spec: CompressorSpec) -> Result<Self> {
+        if !(spec.ratio.is_finite() && (1.0..=100.0).contains(&spec.ratio)) {
+            bail!("ratio {} is out of range (1 .. 100)", spec.ratio);
+        }
+        if !(spec.threshold_db.is_finite() && (-80.0..=0.0).contains(&spec.threshold_db)) {
+            bail!("threshold {} dB is out of range (-80 .. 0)", spec.threshold_db);
+        }
+        if !(spec.knee_db.is_finite() && (0.0..=24.0).contains(&spec.knee_db)) {
+            bail!("knee {} dB is out of range (0 .. 24)", spec.knee_db);
+        }
+        if !(spec.makeup_db.is_finite() && spec.makeup_db.abs() <= 36.0) {
+            bail!("makeup {} dB is out of range (±36)", spec.makeup_db);
+        }
+        if !(spec.attack_ms.is_finite() && spec.attack_ms > 0.0 && spec.release_ms.is_finite() && spec.release_ms > 0.0) {
+            bail!("attack and release must be positive");
+        }
+        Ok(Self {
+            spec,
+            attack: time_coeff(spec.attack_ms, rate),
+            release: time_coeff(spec.release_ms, rate),
+            makeup: db_to_lin(spec.makeup_db as f64),
+            env: 0.0,
+        })
+    }
+
+    /// 입력 레벨(dBFS)에 거는 이득 변화(dB, 0 이하).
+    fn gain_reduction_db(&self, level_db: f64) -> f64 {
+        let (t, w) = (self.spec.threshold_db as f64, self.spec.knee_db as f64);
+        let slope = 1.0 / self.spec.ratio as f64 - 1.0;
+        let over = level_db - t;
+        if 2.0 * over < -w {
+            0.0
+        } else if 2.0 * over.abs() <= w {
+            slope * (over + w / 2.0).powi(2) / (2.0 * w)
+        } else {
+            slope * over
+        }
+    }
+}
+
+impl Effect for Compressor {
+    fn process(&mut self, buf: &mut [f32]) {
+        for frame in buf.as_chunks_mut::<CHANNELS>().0 {
+            let peak = frame[0].abs().max(frame[1].abs()) as f64;
+            let coef = if peak > self.env { self.attack } else { self.release };
+            self.env = coef * self.env + (1.0 - coef) * peak;
+            let gain = db_to_lin(self.gain_reduction_db(lin_to_db(self.env))) * self.makeup;
+            for s in frame {
+                *s *= gain as f32;
+            }
+        }
+    }
+
+    fn reset(&mut self) {
+        self.env = 0.0;
+    }
+}
+
+// ───────────────────────────── 리미터 ─────────────────────────────
+
+/// 미리 보기 리미터: 출력이 [ceiling_db]를 넘지 않는 것을 보장한다 (되돌림 없는 하드 천장).
+///
+/// 각 프레임이 천장을 넘지 않게 하는 이득을 구해, 미리 보기 구간의 최솟값 → 같은 길이의 이동 평균으로 부드럽게 줄인다
+/// (이 조합이면 그 프레임에 걸리는 이득이 필요한 값 이하임이 보장된다). 올라올 때는 [release_ms]로 천천히 돌아온다.
+pub struct Limiter {
+    ceiling: f64,
+    n: usize,
+    release: f64,
+    delay: VecDeque<[f32; CHANNELS]>,
+    /// 슬라이딩 최솟값(단조 큐): (프레임 번호, 이득).
+    min_q: VecDeque<(u64, f64)>,
+    /// 최솟값 열의 최근 n개와 합 (이동 평균).
+    mins: VecDeque<f64>,
+    sum: f64,
+    t: u64,
+    /// 릴리스를 거친 마지막 이득.
+    last: f64,
+}
+
+impl Limiter {
+    /// [lookahead_ms]는 보통 5 ms. 길수록 부드럽지만 지연이 는다.
+    pub fn new(rate: u32, ceiling_db: f32, release_ms: f32, lookahead_ms: f32) -> Result<Self> {
+        if !(ceiling_db.is_finite() && (-30.0..=0.0).contains(&ceiling_db)) {
+            bail!("ceiling {ceiling_db} dB is out of range (-30 .. 0)");
+        }
+        if !(release_ms.is_finite() && release_ms > 0.0 && lookahead_ms.is_finite() && (0.5..=50.0).contains(&lookahead_ms)) {
+            bail!("release must be positive and lookahead 0.5 .. 50 ms");
+        }
+        let n = ((lookahead_ms as f64 / 1000.0 * rate as f64).round() as usize).max(2);
+        let mut l = Self {
+            ceiling: db_to_lin(ceiling_db as f64),
+            n,
+            release: time_coeff(release_ms, rate),
+            delay: VecDeque::new(),
+            min_q: VecDeque::new(),
+            mins: VecDeque::new(),
+            sum: 0.0,
+            t: 0,
+            last: 1.0,
+        };
+        l.reset();
+        Ok(l)
+    }
+}
+
+impl Effect for Limiter {
+    fn latency(&self) -> usize {
+        self.n - 1
+    }
+
+    fn reset(&mut self) {
+        self.delay = std::iter::repeat_n([0.0; CHANNELS], self.n - 1).collect();
+        self.min_q.clear();
+        self.mins = std::iter::repeat_n(1.0, self.n).collect();
+        self.sum = self.n as f64;
+        self.t = 0;
+        self.last = 1.0;
+    }
+
+    fn process(&mut self, buf: &mut [f32]) {
+        for frame in buf.as_chunks_mut::<CHANNELS>().0 {
+            let peak = frame[0].abs().max(frame[1].abs()) as f64;
+            let target = if peak > self.ceiling { self.ceiling / peak } else { 1.0 };
+            // 최근 n개 이득의 최솟값.
+            while self.min_q.back().is_some_and(|&(_, g)| g >= target) {
+                self.min_q.pop_back();
+            }
+            self.min_q.push_back((self.t, target));
+            while self.min_q.front().is_some_and(|&(i, _)| i + self.n as u64 <= self.t) {
+                self.min_q.pop_front();
+            }
+            let m = self.min_q.front().map_or(1.0, |&(_, g)| g);
+            // 최솟값 열의 이동 평균.
+            self.sum += m - self.mins.pop_front().unwrap_or(1.0);
+            self.mins.push_back(m);
+            let avg = (self.sum / self.n as f64).min(1.0);
+            // 줄이는 쪽은 즉시, 돌아오는 쪽은 릴리스 (평균보다 위로 올라가지 않으므로 보장이 깨지지 않는다).
+            self.last = if avg < self.last { avg } else { self.release * self.last + (1.0 - self.release) * avg };
+            let gain = self.last as f32;
+
+            self.delay.push_back([frame[0], frame[1]]);
+            let out = self.delay.pop_front().unwrap_or([0.0; CHANNELS]);
+            frame[0] = out[0] * gain;
+            frame[1] = out[1] * gain;
+            self.t += 1;
+        }
+    }
+}
+
+// ────────────────────────────── 체인 ──────────────────────────────
+
+/// 체인에 넣을 단계 설명.
+#[derive(Clone, Debug)]
+pub enum Stage {
+    HighPass { freq: f32, order: u32 },
+    LowPass { freq: f32, order: u32 },
+    BandPass { freq: f32, q: f32 },
+    Notch { freq: f32, q: f32 },
+    Peak { freq: f32, q: f32, gain_db: f32 },
+    Gain { db: f32 },
+    Compressor(CompressorSpec),
+    Limiter { ceiling_db: f32, release_ms: f32 },
+}
+
+/// 효과를 차례로 거는 체인.
+pub struct Chain {
+    effects: Vec<Box<dyn Effect>>,
+}
+
+impl Chain {
+    pub fn new(rate: u32, stages: &[Stage]) -> Result<Self> {
+        let mut effects: Vec<Box<dyn Effect>> = Vec::new();
+        for s in stages {
+            effects.push(match s {
+                Stage::HighPass { freq, order } => Box::new(Biquad::high_pass(rate, *freq, *order)?),
+                Stage::LowPass { freq, order } => Box::new(Biquad::low_pass(rate, *freq, *order)?),
+                Stage::BandPass { freq, q } => Box::new(Biquad::band_pass(rate, *freq, *q)?),
+                Stage::Notch { freq, q } => Box::new(Biquad::notch(rate, *freq, *q)?),
+                Stage::Peak { freq, q, gain_db } => Box::new(Biquad::peak(rate, *freq, *q, *gain_db)?),
+                Stage::Gain { db } => Box::new(Gain::new(*db)?),
+                Stage::Compressor(spec) => Box::new(Compressor::new(rate, *spec)?),
+                Stage::Limiter { ceiling_db, release_ms } => Box::new(Limiter::new(rate, *ceiling_db, *release_ms, 5.0)?),
+            });
+        }
+        Ok(Self { effects })
+    }
+
+    #[allow(dead_code)] // 테스트와 (연결 예정인) 재생에서 쓴다
+    pub fn is_empty(&self) -> bool {
+        self.effects.is_empty()
+    }
+
+    /// 체인 전체의 지연 프레임 수.
+    pub fn latency(&self) -> usize {
+        self.effects.iter().map(|e| e.latency()).sum()
+    }
+
+    pub fn process(&mut self, buf: &mut [f32]) {
+        for e in &mut self.effects {
+            e.process(buf);
+        }
+    }
+
+    #[allow(dead_code)] // 테스트와 (연결 예정인) 재생에서 쓴다
+    pub fn reset(&mut self) {
+        for e in &mut self.effects {
+            e.reset();
+        }
+    }
+
+    /// 입력 전체를 한 번에 처리해 같은 길이로 돌려준다 (지연을 맞춰 앞을 버리고 끝에 무음을 먹인다). 내보내기용.
+    #[allow(dead_code)] // 테스트와 (연결 예정인) 재생에서 쓴다
+    pub fn process_offline(&mut self, input: &[f32]) -> Vec<f32> {
+        let lat = self.latency() * CHANNELS;
+        let mut buf = input.to_vec();
+        buf.resize(input.len() + lat, 0.0);
+        self.process(&mut buf);
+        buf.drain(..lat);
+        buf
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RATE: u32 = 48_000;
+
+    /// 스테레오 사인 [secs]초 (두 채널 같은 값).
+    fn sine(freq: f64, amp: f64, secs: f64) -> Vec<f32> {
+        let n = (RATE as f64 * secs) as usize;
+        (0..n)
+            .flat_map(|i| {
+                let v = (amp * (2.0 * PI * freq * i as f64 / RATE as f64).sin()) as f32;
+                [v, v]
+            })
+            .collect()
+    }
+
+    /// 앞 절반(과도 구간)을 버린 왼쪽 채널의 RMS (dBFS).
+    fn steady_db(buf: &[f32]) -> f64 {
+        let tail = &buf[buf.len() / 2..];
+        let n = tail.len() / 2;
+        let ms: f64 = tail.as_chunks::<2>().0.iter().map(|f| (f[0] as f64).powi(2)).sum::<f64>() / n as f64;
+        10.0 * ms.max(1e-30).log10()
+    }
+
+    /// [freq]의 사인(진폭 0.5)을 필터에 통과시켰을 때의 이득(dB).
+    fn gain_at(e: &mut dyn Effect, freq: f64) -> f64 {
+        let mut buf = sine(freq, 0.5, 1.0);
+        let before = steady_db(&buf);
+        e.process(&mut buf);
+        steady_db(&buf) - before
+    }
+
+    #[test]
+    fn high_pass_cuts_below_and_passes_above_with_a_slope_that_follows_the_order() {
+        let g = |order, f| gain_at(&mut Biquad::high_pass(RATE, 1000.0, order).unwrap(), f);
+        assert!((g(4, 10_000.0)).abs() < 0.1, "passband {}", g(4, 10_000.0));
+        assert!((g(4, 1000.0) + 3.0).abs() < 0.3, "−3 dB at the corner: {}", g(4, 1000.0));
+        // 한 옥타브 아래: 2차 −12 dB, 4차 −24 dB, 8차 −48 dB 안팎.
+        assert!((g(2, 500.0) + 12.3).abs() < 1.0, "{}", g(2, 500.0));
+        assert!((g(4, 500.0) + 24.0).abs() < 1.5, "{}", g(4, 500.0));
+        assert!((g(8, 500.0) + 48.0).abs() < 3.0, "{}", g(8, 500.0));
+        assert!(g(4, 50.0) < -60.0, "rumble: {}", g(4, 50.0));
+    }
+
+    #[test]
+    fn low_pass_cuts_above_and_passes_below() {
+        let g = |f| gain_at(&mut Biquad::low_pass(RATE, 2000.0, 4).unwrap(), f);
+        assert!(g(200.0).abs() < 0.1, "{}", g(200.0));
+        assert!((g(2000.0) + 3.0).abs() < 0.3, "{}", g(2000.0));
+        assert!((g(4000.0) + 24.0).abs() < 1.5, "{}", g(4000.0));
+        assert!(g(16_000.0) < -60.0, "{}", g(16_000.0));
+    }
+
+    #[test]
+    fn band_pass_keeps_the_center_and_drops_the_rest() {
+        let g = |f| gain_at(&mut Biquad::band_pass(RATE, 1000.0, 2.0).unwrap(), f);
+        assert!(g(1000.0).abs() < 0.1, "center is 0 dB: {}", g(1000.0));
+        assert!(g(100.0) < -15.0 && g(10_000.0) < -15.0, "{} {}", g(100.0), g(10_000.0));
+    }
+
+    #[test]
+    fn notch_removes_only_the_hum() {
+        let g = |f| gain_at(&mut Biquad::notch(RATE, 60.0, 10.0).unwrap(), f);
+        assert!(g(60.0) < -40.0, "hum: {}", g(60.0));
+        assert!(g(120.0).abs() < 0.5, "an octave up is nearly untouched: {}", g(120.0));
+        assert!(g(1000.0).abs() < 0.05, "{}", g(1000.0));
+    }
+
+    #[test]
+    fn peak_eq_boosts_and_cuts_at_its_center_only() {
+        let up = |f| gain_at(&mut Biquad::peak(RATE, 1000.0, 1.0, 6.0).unwrap(), f);
+        assert!((up(1000.0) - 6.0).abs() < 0.2, "{}", up(1000.0));
+        assert!(up(50.0).abs() < 0.3 && up(15_000.0).abs() < 0.5, "{} {}", up(50.0), up(15_000.0));
+        let down = gain_at(&mut Biquad::peak(RATE, 1000.0, 1.0, -9.0).unwrap(), 1000.0);
+        assert!((down + 9.0).abs() < 0.2, "{down}");
+    }
+
+    #[test]
+    fn channels_are_filtered_independently_and_reset_clears_the_state() {
+        let mut f = Biquad::high_pass(RATE, 500.0, 2).unwrap();
+        let mut buf: Vec<f32> = (0..2000).flat_map(|i| [if i % 100 < 50 { 0.5 } else { -0.5 }, 0.0]).collect();
+        f.process(&mut buf);
+        assert!(buf.as_chunks::<2>().0.iter().all(|fr| fr[1] == 0.0), "silent right channel stays silent");
+        assert!(buf.as_chunks::<2>().0.iter().any(|fr| fr[0].abs() > 0.1));
+        f.reset();
+        let mut zeros = vec![0.0f32; 200];
+        f.process(&mut zeros);
+        assert!(zeros.iter().all(|&x| x == 0.0), "no leftover ringing after reset");
+    }
+
+    #[test]
+    fn invalid_parameters_are_rejected() {
+        assert!(Biquad::high_pass(RATE, 5.0, 2).is_err(), "too low");
+        assert!(Biquad::high_pass(RATE, 24_000.0, 2).is_err(), "at Nyquist");
+        assert!(Biquad::high_pass(RATE, 100.0, 3).is_err(), "odd order");
+        assert!(Biquad::notch(RATE, 60.0, 0.0).is_err());
+        assert!(Biquad::peak(RATE, 1000.0, 1.0, 100.0).is_err());
+        assert!(Gain::new(f32::NAN).is_err());
+        assert!(Compressor::new(RATE, CompressorSpec { ratio: 0.5, ..Default::default() }).is_err());
+        assert!(Compressor::new(RATE, CompressorSpec { threshold_db: 3.0, ..Default::default() }).is_err());
+        assert!(Limiter::new(RATE, 3.0, 50.0, 5.0).is_err());
+    }
+
+    #[test]
+    fn gain_scales_by_the_decibels() {
+        let mut buf = sine(440.0, 0.25, 0.1);
+        let before = buf.clone();
+        Gain::new(6.0206).unwrap().process(&mut buf);
+        for (a, b) in buf.iter().zip(&before) {
+            assert!((a - b * 2.0).abs() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn compressor_squeezes_loud_parts_by_the_ratio_and_leaves_quiet_ones() {
+        let spec = CompressorSpec { threshold_db: -20.0, ratio: 4.0, knee_db: 0.0, attack_ms: 5.0, release_ms: 100.0, makeup_db: 0.0 };
+        // −6 dBFS 피크(진폭 0.5) → 문턱 위 14 dB를 4:1로 → 약 −3.5 dB를 더 눌러 −16.5 dBFS 피크 근처.
+        let mut loud = sine(1000.0, 0.5, 2.0);
+        let before = steady_db(&loud);
+        Compressor::new(RATE, spec).unwrap().process(&mut loud);
+        let reduced = before - steady_db(&loud);
+        // 피크 기준으로 14 − 14/4 = 10.5 dB를 누른다. 검출기가 피크보다 조금 낮게 따라가므로 약간 덜 눌린다.
+        assert!((8.5..=11.0).contains(&reduced), "reduced by {reduced} dB");
+        // 문턱(−20) 아래의 −40 dBFS 사인은 그대로.
+        let mut quiet = sine(1000.0, 0.01, 1.0);
+        let q0 = steady_db(&quiet);
+        Compressor::new(RATE, spec).unwrap().process(&mut quiet);
+        assert!((steady_db(&quiet) - q0).abs() < 0.05);
+        // 메이크업 게인은 그만큼 키운다.
+        let mut made = sine(1000.0, 0.01, 1.0);
+        Compressor::new(RATE, CompressorSpec { makeup_db: 6.0, ..spec }).unwrap().process(&mut made);
+        assert!((steady_db(&made) - q0 - 6.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn compressor_with_ratio_one_does_nothing_and_a_soft_knee_is_gentler() {
+        let mut a = sine(1000.0, 0.5, 0.5);
+        let orig = a.clone();
+        Compressor::new(RATE, CompressorSpec { ratio: 1.0, ..Default::default() }).unwrap().process(&mut a);
+        for (x, y) in a.iter().zip(&orig) {
+            assert!((x - y).abs() < 1e-6);
+        }
+        let hard = CompressorSpec { threshold_db: -12.0, ratio: 4.0, knee_db: 0.0, ..Default::default() };
+        let soft = CompressorSpec { knee_db: 12.0, ..hard };
+        // 문턱 바로 아래(−14 dB)에서 부드러운 무릎은 이미 누르기 시작한다.
+        assert_eq!(Compressor::new(RATE, hard).unwrap().gain_reduction_db(-14.0), 0.0);
+        assert!(Compressor::new(RATE, soft).unwrap().gain_reduction_db(-14.0) < 0.0);
+        // 문턱 위로 한참 가면 둘은 같다.
+        let (h, s) = (
+            Compressor::new(RATE, hard).unwrap().gain_reduction_db(0.0),
+            Compressor::new(RATE, soft).unwrap().gain_reduction_db(0.0),
+        );
+        assert!((h - s).abs() < 1e-9, "{h} vs {s}");
+    }
+
+    #[test]
+    fn limiter_never_exceeds_the_ceiling_even_for_a_sudden_loud_burst() {
+        let ceiling = 10f32.powf(-1.0 / 20.0); // −1 dBFS
+        let mut lim = Limiter::new(RATE, -1.0, 80.0, 5.0).unwrap();
+        // 조용한 사인 → 갑자기 +12 dB 넘는 큰 소리 → 다시 조용.
+        let mut buf = sine(300.0, 0.2, 0.2);
+        buf.extend(sine(300.0, 4.0, 0.1));
+        buf.extend(sine(300.0, 0.2, 0.2));
+        let n = buf.len();
+        buf.resize(n + lim.latency() * 2, 0.0);
+        lim.process(&mut buf);
+        let max = buf.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        assert!(max <= ceiling + 1e-6, "peak {max} > {ceiling}");
+        assert!(max > ceiling * 0.9, "should still reach near the ceiling: {max}");
+    }
+
+    #[test]
+    fn limiter_leaves_quiet_audio_untouched_apart_from_the_delay() {
+        let mut lim = Limiter::new(RATE, -1.0, 80.0, 5.0).unwrap();
+        let orig = sine(500.0, 0.3, 0.3);
+        let out = Chain { effects: vec![Box::new(lim_clone(&mut lim))] }.process_offline(&orig);
+        assert_eq!(out.len(), orig.len());
+        for (a, b) in out.iter().zip(&orig) {
+            assert!((a - b).abs() < 1e-6);
+        }
+    }
+
+    fn lim_clone(_: &mut Limiter) -> Limiter {
+        Limiter::new(RATE, -1.0, 80.0, 5.0).unwrap()
+    }
+
+    #[test]
+    fn limiter_recovers_after_the_burst() {
+        let mut lim = Limiter::new(RATE, -1.0, 50.0, 5.0).unwrap();
+        let mut buf = sine(300.0, 4.0, 0.05);
+        buf.extend(sine(300.0, 0.3, 1.0));
+        let n = buf.len();
+        buf.resize(n + lim.latency() * 2, 0.0);
+        lim.process(&mut buf);
+        // 1초 뒤에는 이득이 거의 1로 돌아와 있다.
+        let tail = &buf[buf.len() - 4800..];
+        let peak = tail.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        assert!((peak - 0.3).abs() < 0.01, "peak after recovery {peak}");
+    }
+
+    #[test]
+    fn chain_runs_stages_in_order_keeps_the_length_and_reports_latency() {
+        let stages = [
+            Stage::HighPass { freq: 80.0, order: 4 },
+            Stage::Gain { db: 6.0 },
+            Stage::Compressor(CompressorSpec::default()),
+            Stage::Limiter { ceiling_db: -1.0, release_ms: 100.0 },
+        ];
+        let mut chain = Chain::new(RATE, &stages).unwrap();
+        assert_eq!(chain.latency(), (0.005 * RATE as f64).round() as usize - 1);
+        // 낮은 웅웅거림(40 Hz)과 말소리 대역(1 kHz)을 섞은 입력.
+        let hum = sine(40.0, 0.4, 1.0);
+        let voice = sine(1000.0, 0.2, 1.0);
+        let input: Vec<f32> = hum.iter().zip(&voice).map(|(a, b)| a + b).collect();
+        let out = chain.process_offline(&input);
+        assert_eq!(out.len(), input.len());
+        let peak = out.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        assert!(peak <= 10f32.powf(-1.0 / 20.0) + 1e-6, "limited: {peak}");
+        // 40 Hz는 하이패스로 사라지므로 결과의 에너지는 거의 1 kHz 몫이다.
+        let mut probe = Biquad::band_pass(RATE, 40.0, 5.0).unwrap();
+        let mut o = out.clone();
+        probe.process(&mut o);
+        assert!(steady_db(&o) < -35.0, "40 Hz left: {}", steady_db(&o));
+        assert!(Chain::new(RATE, &[Stage::HighPass { freq: 1.0, order: 2 }]).is_err());
+        assert!(Chain::new(RATE, &[]).unwrap().is_empty());
+    }
+}

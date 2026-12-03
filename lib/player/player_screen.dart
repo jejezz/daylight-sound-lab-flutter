@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -8,13 +9,20 @@ import 'package:path/path.dart' as p;
 import '../l10n/app_localizations.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
+import '../update/update_dialogs.dart' show formatBytes;
 import '../window/focus_tint.dart';
 import 'audio_engine.dart';
 import 'axis_ticks.dart';
+import 'dock.dart';
+import 'edit_history.dart';
 import 'export_dialog.dart';
+import 'filter_model.dart';
+import 'filter_panel.dart';
+import 'history_panel.dart';
 import 'selection.dart';
 import 'spectrogram.dart';
 import 'spectrogram_view.dart';
+import 'user_presets.dart';
 import 'view_range.dart';
 import 'waveform.dart';
 import 'waveform_view.dart';
@@ -30,7 +38,9 @@ Future<String?> pickExportSavePath(String suggestedName) async {
   final ext = p.extension(suggestedName).replaceFirst('.', '').toLowerCase();
   final location = await getSaveLocation(
     suggestedName: suggestedName,
-    acceptedTypeGroups: [XTypeGroup(label: ext.toUpperCase(), extensions: [ext])],
+    acceptedTypeGroups: [
+      XTypeGroup(label: ext.toUpperCase(), extensions: [ext]),
+    ],
   );
   return location?.path;
 }
@@ -44,7 +54,15 @@ class PlayerScreen extends StatefulWidget {
     required this.engine,
     this.pollInterval = const Duration(milliseconds: 50),
     this.pickSavePath = pickExportSavePath,
+    this.userPresets,
+    this.memoryInterval = const Duration(seconds: 2),
   });
+
+  /// 내가 만든 필터 프리셋. 없으면 이 화면이 메모리에만 둔다 (테스트).
+  final UserPresets? userPresets;
+
+  /// 제목줄의 메모리 사용량을 다시 읽는 간격.
+  final Duration memoryInterval;
 
   final String path;
   final AudioEngine engine;
@@ -67,11 +85,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   PlaybackSession? _session;
   String? _openError;
-  PlaybackStatus _status = const PlaybackStatus(
-    position: Duration.zero,
-    playing: false,
-    finished: false,
-  );
+  PlaybackStatus _status = const PlaybackStatus(position: Duration.zero, playing: false, finished: false);
   Timer? _poll;
   double _volume = 1.0;
 
@@ -109,16 +123,274 @@ class _PlayerScreenState extends State<PlayerScreen> {
   ExportTask? _exportTask;
   NoiseProfile? _noiseProfile;
 
+  /// 변경 기록: 원본과 [지금 반영]으로 만든 작업 사본들. 지금 칸의 파일을 재생·분석한다.
+  late final EditHistory _history = EditHistory(widget.path);
+  String get _workPath => _history.current.path;
+
+  /// 오른쪽 독의 필터 설정과 프리셋.
+  final _filters = FilterSettings();
+  late final UserPresets _presets = widget.userPresets ?? UserPresets();
+  final _accordion = AccordionController();
+
+  /// 독을 펼쳤는가. 처음 그릴 때 창 폭을 보고 정한다 (넓으면 필터 독을 편다).
+  bool? _leftOpen, _rightOpen;
+  static const _wideWindow = 1280.0;
+  static const _historyDockWidth = 240.0, _filterDockWidth = 340.0;
+
+  /// 내용(파형·조작 줄)이 이보다 좁아지면 독을 내용 위에 띄운다.
+  static const _minContentWidth = 720.0;
+
+  /// [지금 반영] 중인 작업과 작업 사본을 두는 임시 폴더.
+  ExportTask? _applyTask;
+  Directory? _workDir;
+  int _editSerial = 0;
+
+  /// 제목줄의 메모리(RSS)와 작업 사본 디스크의 남은 공간. [memoryInterval]마다 읽는다.
+  Timer? _memoryTimer;
+  int _rss = 0, _peakRss = 0, _freeDisk = 0;
+
   @override
   void initState() {
     super.initState();
     _selection.addListener(_syncLoop);
+    _readMemory();
+    _memoryTimer = Timer.periodic(widget.memoryInterval, (_) => _readMemory());
     _open();
+  }
+
+  void _readMemory() {
+    final rss = ProcessInfo.currentRss, peak = ProcessInfo.maxRss;
+    final free = widget.engine.freeDiskBytes(_workDir?.path ?? Directory.systemTemp.path);
+    if (!mounted || (rss == _rss && peak == _peakRss && free == _freeDisk)) return;
+    setState(() {
+      _rss = rss;
+      _peakRss = peak;
+      _freeDisk = free;
+    });
+  }
+
+  /// 지금 소리를 32비트 float WAV로 쓴 크기 (모노는 모노, 나머지는 스테레오로 쓴다).
+  int get _entryBytes {
+    final s = _session, d = _duration;
+    if (s == null || d == null) return 0;
+    final ch = s.info.channels == 1 ? 1 : 2;
+    return (d.inMicroseconds / 1e6 * s.info.sampleRate).ceil() * ch * 4 + 4096;
+  }
+
+  /// 변경 기록에 적을 설명: "노이즈 억제 50%, 하이패스 80 Hz · 24 dB/oct".
+  String _editLabel(AppLocalizations l10n, List<FilterStage> stages, bool noise) => [
+    if (noise) '${l10n.filterNoise.split(' (').first} ${(_noiseStrength * 100).round()}%',
+    for (final st in stages) '${filterShortName(l10n, st.kind)} ${st.summary}',
+  ].join(', ');
+
+  /// [지금 반영]: 켜진 필터(와 노이즈 억제)를 지금 칸의 소리 전체에 걸어 새 작업 사본을 만들고 그 칸으로 간다.
+  /// 재생하지 않고 엔진이 파일로 처리하며, 끝나면 파형·스펙트로그램이 새 소리로 바뀐다.
+  Future<void> _applyFilters() async {
+    if (_applyTask != null || _session == null) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String m) => messenger.showSnackBar(SnackBar(content: Text(m)));
+    final stages = _filters.stages();
+    final noise = _noiseOn ? _noiseProfile : null;
+    if (stages.isEmpty && noise == null) return say(l10n.filterApplyNone);
+    final Directory dir;
+    try {
+      dir = _workDir ??= Directory.systemTemp.createTempSync('daylight-sound-lab-');
+    } on FileSystemException catch (e) {
+      return say(l10n.filterApplyFailed(e.message));
+    }
+    final bytes = _entryBytes;
+    _freeDisk = widget.engine.freeDiskBytes(dir.path);
+    switch (_history.blockFor(bytes, _freeDisk)) {
+      case HistoryBlock.count:
+        return say(l10n.historyBlockedCount(EditHistory.hardMaxEdits));
+      case HistoryBlock.disk:
+        return say(l10n.historyBlockedDisk);
+      case null:
+    }
+    final dest = p.join(dir.path, 'edit-${++_editSerial}.wav');
+    final label = _editLabel(l10n, stages, noise != null);
+    // 칸을 다시 고르면 필터 독에 되살릴 설정.
+    final settings = _filters.snapshot('', noise: noise != null);
+    final task = widget.engine.exportAudio(
+      _workPath,
+      dest,
+      format: ExportFormat.wav,
+      startSec: 0,
+      spanSec: 0,
+      bits: 32,
+      noise: noise,
+      strength: _noiseStrength,
+      filters: stages,
+    );
+    setState(() => _applyTask = task);
+    try {
+      await task.result;
+    } on ExportCancelled {
+      if (mounted) {
+        setState(() => _applyTask = null);
+        say(l10n.filterApplyCancelled);
+      }
+      return;
+    } on AudioOpenException catch (e) {
+      if (mounted) {
+        setState(() => _applyTask = null);
+        say(l10n.filterApplyFailed(e.message));
+      }
+      return;
+    }
+    if (!mounted) return;
+    final file = File(dest);
+    final dropped = _history.add(
+      EditEntry(
+        path: dest,
+        bytes: file.existsSync() ? file.lengthSync() : bytes,
+        label: label,
+        settings: settings,
+        noiseStrength: noise != null ? _noiseStrength : null,
+      ),
+    );
+    for (final e in dropped) {
+      _deleteQuietly(e.path);
+    }
+    setState(() {
+      _applyTask = null;
+      _leftOpen = true; // 처음 반영하면 기록을 보인다
+    });
+    say(l10n.filterApplied(_history.current.number));
+    // 노이즈 억제를 구워 넣었으면 새 사본에는 다시 걸지 않는다.
+    await _switchSession(keepNoise: noise == null);
+  }
+
+  void _deleteQuietly(String path) {
+    try {
+      final f = File(path);
+      if (f.existsSync()) f.deleteSync();
+    } on FileSystemException {
+      // 열려 있으면 못 지울 수 있다 — 화면을 떠날 때 폴더째 지운다.
+    }
+  }
+
+  /// 기록의 [i]번째 칸으로 간다.
+  /// 필터 독의 값도 그 칸을 만든 설정으로 바꾼다 (원본은 모두 끔). 노이즈 억제 스위치는 재생에 걸린 상태라 그대로 두고 강도만 되살린다.
+  Future<void> _selectHistory(int i) async {
+    if (_applyTask != null || i == _history.index) return;
+    _history.select(i);
+    _loadEntrySettings(_history.current);
+    await _switchSession();
+  }
+
+  void _loadEntrySettings(EditEntry entry) {
+    final settings = entry.settings;
+    if (settings == null) {
+      _filters.reset();
+    } else {
+      _filters.applyPreset(settings);
+    }
+    final strength = entry.noiseStrength;
+    if (strength != null) setState(() => _noiseStrength = strength);
+  }
+
+  /// 변경본 하나를 지운다: 확인을 받고 기록에서 빼고 파일을 지운다. 지금 듣던 칸이면 바로 앞 칸으로 옮긴다.
+  Future<void> _deleteEntry(int i) async {
+    if (_applyTask != null || _exportTask != null || i <= 0 || i >= _history.entries.length) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final entry = _history.entries[i];
+    final name = l10n.historyEditName(entry.number);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.historyDeleteTitle(name)),
+        content: Text(l10n.historyDeleteBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(l10n.exportCancel)),
+          FilledButton(
+            key: const ValueKey('historyDeleteConfirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.historyDeleteConfirm),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted || _applyTask != null) return;
+    final wasCurrent = identical(entry, _history.current);
+    _history.remove(_history.entries.indexOf(entry));
+    if (wasCurrent) {
+      _loadEntrySettings(_history.current);
+      await _switchSession();
+    }
+    _deleteQuietly(entry.path);
+    if (!mounted) return;
+    setState(() {});
+    messenger.showSnackBar(SnackBar(content: Text(l10n.historyDeleted(name))));
+  }
+
+  /// 지금 칸의 파일로 재생 세션을 바꾼다. 위치·재생 여부·음량·반복은 이어 가고, 파형·스펙트로그램은 칸에 남겨 둔 것을 쓴다.
+  /// 노이즈 억제가 켜져 있으면 [keepNoise]일 때 새 파일에서 프로파일을 다시 재서 이어 건다 (프로파일은 파일마다 다르다).
+  /// 반영으로 구워 넣었을 때는 끈다.
+  Future<void> _switchSession({bool keepNoise = true}) async {
+    final entry = _history.current;
+    final pos = _status.position, playing = _status.playing;
+    final PlaybackSession next;
+    try {
+      next = await widget.engine.open(entry.path);
+    } on AudioOpenException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).filterApplyFailed(e.message))));
+      }
+      return;
+    }
+    if (!mounted || !identical(entry, _history.current)) {
+      next.dispose();
+      return;
+    }
+    final old = _session;
+    final renoise = keepNoise && _noiseOn;
+    setState(() {
+      _session = next;
+      _waveform = entry.waveform;
+      _waveformPending = entry.waveform == null;
+      _spectrogram = entry.spectrogram;
+      _spectrogramPending = entry.spectrogram == null;
+      _noiseOn = false;
+      _noiseProfile = null;
+      _noiseFromSelection = false;
+      _noiseFailed = false;
+      _noiseRangeFailed = false;
+    });
+    old?.dispose();
+    next.setVolume(_volume);
+    if (pos > Duration.zero) next.seek(pos);
+    _loopApplied = null;
+    _syncLoop();
+    if (playing) next.play();
+    _refresh();
+    if (entry.waveform == null) unawaited(_loadWaveform());
+    if (entry.spectrogram == null) unawaited(_loadSpectrogram());
+    if (renoise) unawaited(_setNoiseReduction(true));
+  }
+
+  /// 프리셋을 고르면 필터 값을 채우고 노이즈 억제를 맞춘다 (소리에는 [지금 반영]을 눌러야 들어간다).
+  void _usePreset(FilterPreset preset) {
+    _filters.applyPreset(preset);
+    if (preset.noise != _noiseOn) _setNoiseReduction(preset.noise);
+  }
+
+  Future<void> _savePreset(String name) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (!_filters.anyEnabled && !_noiseOn) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.presetNothingToSave)));
+      return;
+    }
+    final ok = await _presets.save(name, _filters.snapshot(name, noise: _noiseOn));
+    messenger.showSnackBar(SnackBar(content: Text(ok ? l10n.presetSaved(name.trim()) : l10n.presetFull(UserPresets.maxCount))));
   }
 
   Future<void> _open() async {
     try {
-      final session = await widget.engine.open(widget.path);
+      final session = await widget.engine.open(_workPath);
       if (!mounted) {
         session.dispose();
         return;
@@ -137,9 +409,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// 재생은 이미 시작했다. 파형은 따로 계산해 오는 대로 보인다. 실패해도 재생에는 영향이 없다.
   Future<void> _loadWaveform() async {
+    final entry = _history.current;
     try {
-      final w = await widget.engine.waveform(widget.path);
-      if (mounted) {
+      final w = await widget.engine.waveform(entry.path);
+      entry.waveform = w.isEmpty ? null : w;
+      if (mounted && identical(entry, _history.current)) {
         setState(() {
           _waveform = w.isEmpty ? null : w;
           _waveformPending = false;
@@ -147,21 +421,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
       }
     } on AudioOpenException {
       // 파형 없이 탐색 막대로 계속한다.
-      if (mounted) setState(() => _waveformPending = false);
+      if (mounted && identical(entry, _history.current)) setState(() => _waveformPending = false);
     }
   }
 
   Future<void> _loadSpectrogram() async {
+    final entry = _history.current;
     try {
-      final s = await widget.engine.spectrogram(widget.path);
-      if (mounted) {
+      final s = await widget.engine.spectrogram(entry.path);
+      entry.spectrogram = s.isEmpty ? null : s;
+      if (mounted && identical(entry, _history.current)) {
         setState(() {
           _spectrogram = s.isEmpty ? null : s;
           _spectrogramPending = false;
         });
       }
     } on AudioOpenException {
-      if (mounted) setState(() => _spectrogramPending = false);
+      if (mounted && identical(entry, _history.current)) setState(() => _spectrogramPending = false);
     }
   }
 
@@ -181,7 +457,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (_noiseProfile == null) {
       setState(() => _noiseMeasuring = true);
       try {
-        _noiseProfile = await widget.engine.noiseProfile(widget.path);
+        _noiseProfile = await widget.engine.noiseProfile(_workPath);
       } on AudioOpenException {
         if (mounted) {
           setState(() {
@@ -212,10 +488,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// 내보내기: 범위·형식을 묻고, 저장 위치를 묻고, 엔진이 쓴다 (재생은 계속된다).
-  /// 진행률은 도구 줄에 보이고 [중지]로 멈출 수 있다.
-  Future<void> _export() async {
+  /// 진행률은 도구 줄에 보이고 [중지]로 멈출 수 있다. [entryIndex]를 주면 변경 기록의 그 칸 소리를 저장한다
+  /// (없으면 지금 칸). 재생에 걸린 노이즈 억제는 지금 칸을 저장할 때만 고를 수 있다.
+  Future<void> _export([int? entryIndex]) async {
     final d = _duration;
     if (_exportTask != null || d == null) return;
+    final entry = entryIndex == null ? _history.current : _history.entries[entryIndex];
+    final isCurrent = identical(entry, _history.current);
     final secs = d.inMicroseconds / 1e6;
     final selection = _selection.isEmpty ? null : (from: _selection.start * secs, span: _selection.length * secs);
     final choice = await showExportDialog(
@@ -223,7 +502,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       selectionLabel: selection == null
           ? null
           : '${formatTick(selection.from, 0.001)} – ${formatTick(selection.from + selection.span, 0.001)}',
-      noiseActive: _noiseOn && _noiseProfile != null,
+      noiseActive: isCurrent && _noiseOn && _noiseProfile != null,
       sourceRate: _session?.info.sampleRate,
     );
     if (choice == null || !mounted) return;
@@ -231,23 +510,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final base = p.basenameWithoutExtension(widget.path);
     final ext = '.${choice.format.extension}';
-    final name = '$base${choice.denoise ? '-denoised' : ''}${choice.selectionOnly ? '-clip' : ''}$ext';
+    final edit = entry.isOriginal ? '' : '-edit${entry.number}';
+    final name = '$base$edit${choice.denoise ? '-denoised' : ''}${choice.selectionOnly ? '-clip' : ''}$ext';
     final picked = await widget.pickSavePath(name);
     if (picked == null || !mounted) return;
     final dest = picked.toLowerCase().endsWith(ext) ? picked : '$picked$ext';
-    if (p.equals(dest, widget.path)) {
+    if (_history.entries.any((e) => p.equals(dest, e.path))) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.playerExportSameFile)));
       return;
     }
     final task = widget.engine.exportAudio(
-      widget.path,
+      entry.path,
       dest,
       format: choice.format,
       startSec: choice.selectionOnly && selection != null ? selection.from : 0,
       spanSec: choice.selectionOnly && selection != null ? selection.span : 0,
       bits: choice.bits,
       sampleRate: choice.sampleRate,
-      noise: choice.denoise ? _noiseProfile : null,
+      noise: isCurrent && choice.denoise ? _noiseProfile : null,
       strength: _noiseStrength,
     );
     setState(() => _exportTask = task);
@@ -336,12 +616,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (_selection.isEmpty || d == null || _noiseMeasuring) return;
     final secs = d.inMicroseconds / 1e6;
     final from = _selection.start * secs, span = _selection.length * secs;
+    _accordion.open('filters');
     setState(() {
+      _rightOpen = true; // 노이즈 억제는 필터 독에 있다
       _noiseMeasuring = true;
       _noiseRangeFailed = false;
     });
     try {
-      final p = await widget.engine.noiseProfileRange(widget.path, startSec: from, spanSec: span);
+      final p = await widget.engine.noiseProfileRange(_workPath, startSec: from, spanSec: span);
       if (!mounted) return;
       setState(() {
         _noiseProfile = p;
@@ -398,7 +680,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _selection.dispose();
     _poll?.cancel();
     _exportTask?.cancel(); // 화면을 떠나면 내보내기도 멈춘다 (부분 파일은 엔진이 지운다)
+    _applyTask?.cancel();
+    _memoryTimer?.cancel();
     _session?.dispose();
+    _filters.dispose();
+    _accordion.dispose();
+    if (widget.userPresets == null) _presets.dispose();
+    // 작업 사본은 이 화면의 것이다. 엔진이 아직 쥐고 있으면 못 지우므로 조용히 넘긴다 (다음 실행 때 운영체제 임시 폴더 정리에 맡긴다).
+    try {
+      _workDir?.deleteSync(recursive: true);
+    } on FileSystemException {
+      // 무시
+    }
     super.dispose();
   }
 
@@ -440,14 +733,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.space): _togglePlay,
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-            _seek(_status.position - _step),
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-            _seek(_status.position + _step),
-        const SingleActivator(LogicalKeyboardKey.home): () =>
-            _seek(Duration.zero),
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            Navigator.of(context).maybePop(),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _seek(_status.position - _step),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _seek(_status.position + _step),
+        const SingleActivator(LogicalKeyboardKey.home): () => _seek(Duration.zero),
+        const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.of(context).maybePop(),
       },
       child: Focus(
         autofocus: true,
@@ -455,41 +744,189 @@ class _PlayerScreenState extends State<PlayerScreen> {
           appBar: AppBar(
             flexibleSpace: const FocusTint(),
             title: Text(l10n.playerTitle),
+            actions: [
+              _memoryChip(l10n),
+              const SizedBox(width: AppSpacing.md),
+            ],
           ),
-          // 창 폭을 다 쓴다: 파형·스펙트로그램은 넓을수록 자세히 보인다.
-          body: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: _openError != null
-                ? Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 880),
-                      child: _OpenError(path: widget.path, message: _openError!),
-                    ),
-                  )
-                : _session == null
-                ? const Center(child: CircularProgressIndicator())
-                : _body(context, l10n, _session!),
+          // 창 폭을 다 쓴다: 파형·스펙트로그램은 넓을수록 자세히 보인다. 양옆에 기록·필터 독이 붙는다.
+          body: LayoutBuilder(
+            builder: (context, box) {
+              _leftOpen ??= false;
+              _rightOpen ??= box.maxWidth >= _wideWindow;
+              final content = _content(context, l10n);
+              if (_session == null) return content;
+              // 펼친 독이 내용 폭을 [_minContentWidth]보다 좁히면 독은 내용 위에 떠서 열린다 (내용은 띠 폭만 비킨다).
+              const rail = CollapsibleDock.railWidth;
+              final leftW = _leftOpen! ? _historyDockWidth : rail, rightW = _rightOpen! ? _filterDockWidth : rail;
+              final float = box.maxWidth - leftW - rightW < _minContentWidth;
+              // 뜨든 붙든 같은 위젯 구조를 유지해 독 안의 상태(열린 칸 등)가 사라지지 않게 한다.
+              Widget side(Widget dock, bool open) => Material(elevation: float && open ? 8 : 0, child: dock);
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    left: float ? rail : leftW,
+                    right: float ? rail : rightW,
+                    child: content,
+                  ),
+                  Positioned(left: 0, top: 0, bottom: 0, child: side(_historyDock(l10n), _leftOpen!)),
+                  Positioned(right: 0, top: 0, bottom: 0, child: side(_filterDock(l10n), _rightOpen!)),
+                ],
+              );
+            },
           ),
         ),
       ),
     );
   }
 
-  /// 노이즈 줄의 상태 칸: 재는 중 · 오류 · 선택 구간 기준([자동으로]) 가운데 하나, 아니면 빈 칸.
-  Widget _noiseStatus(AppLocalizations l10n, ThemeData theme, ColorScheme scheme) {
-    final muted = theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
-    final error = theme.textTheme.bodyMedium?.copyWith(color: scheme.error);
+  Widget _content(BuildContext context, AppLocalizations l10n) {
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: _openError != null
+          ? Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 880),
+                child: _OpenError(path: widget.path, message: _openError!),
+              ),
+            )
+          : _session == null
+          ? const Center(child: CircularProgressIndicator())
+          : _body(context, l10n, _session!),
+    );
+  }
+
+  /// 제목줄의 메모리 사용량 (이 프로세스의 RSS). 올리면 최고치와 작업 사본 크기가 보인다.
+  Widget _memoryChip(AppLocalizations l10n) {
+    final theme = Theme.of(context);
+    final used = _history.usedBytes;
+    final tip = [
+      l10n.memoryTooltip(formatBytes(_rss), formatBytes(_peakRss)),
+      if (used > 0) l10n.historyDisk(formatBytes(used)),
+    ].join('\n');
+    return Tooltip(
+      message: tip,
+      child: Row(
+        key: const ValueKey('memoryInfo'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppIcon(AppIcons.memory, size: 18, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: AppSpacing.xs),
+          Text(l10n.memoryLabel(formatBytes(_rss)), style: _tabular.merge(theme.textTheme.bodyMedium)),
+        ],
+      ),
+    );
+  }
+
+  Widget _historyDock(AppLocalizations l10n) {
+    final open = _leftOpen ?? false;
+    return CollapsibleDock(
+      left: true,
+      expanded: open,
+      width: _historyDockWidth,
+      title: l10n.editHistoryTitle,
+      toggleTooltip: open ? l10n.dockCollapse : l10n.dockExpand,
+      onToggle: () => setState(() => _leftOpen = !open),
+      rail: [
+        IconButton(
+          tooltip: l10n.editHistoryTitle,
+          icon: Badge(isLabelVisible: _history.editCount > 0, label: Text('${_history.editCount}'), child: const AppIcon(AppIcons.edited)),
+          onPressed: () => setState(() => _leftOpen = true),
+        ),
+      ],
+      child: HistoryPanel(
+        history: _history,
+        maxEdits: _history.maxEdits(_entryBytes, _freeDisk),
+        // 반영·내보내기 중에는 칸을 고르거나 저장·삭제하지 않는다 (엔진이 쥔 파일을 지우지 않게).
+        enabled: _applyTask == null && _exportTask == null,
+        onSelect: _selectHistory,
+        onSave: _export,
+        onDelete: _deleteEntry,
+      ),
+    );
+  }
+
+  Widget _filterDock(AppLocalizations l10n) {
+    final open = _rightOpen ?? false;
+    void openAt(String id) {
+      _accordion.open(id);
+      setState(() => _rightOpen = true);
+    }
+
+    return CollapsibleDock(
+      left: false,
+      expanded: open,
+      width: _filterDockWidth,
+      title: l10n.dockFilters,
+      toggleTooltip: open ? l10n.dockCollapse : l10n.dockExpand,
+      onToggle: () => setState(() => _rightOpen = !open),
+      rail: [
+        IconButton(tooltip: l10n.dockPresets, icon: const AppIcon(AppIcons.presets), onPressed: () => openAt('presets')),
+        IconButton(tooltip: l10n.dockFilters, icon: const AppIcon(AppIcons.filters), onPressed: () => openAt('filters')),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Accordion(
+              controller: _accordion,
+              items: [
+                AccordionItem(
+                  id: 'presets',
+                  title: l10n.dockPresets,
+                  icon: AppIcons.presets,
+                  builder: (_) => PresetsSection(userPresets: _presets, onPreset: _usePreset, onSave: _savePreset),
+                ),
+                AccordionItem(
+                  id: 'filters',
+                  title: l10n.dockFilters,
+                  icon: AppIcons.filters,
+                  initiallyOpen: true,
+                  builder: (_) => FiltersSection(
+                    settings: _filters,
+                    noiseOn: _noiseOn,
+                    noiseStrength: _noiseStrength,
+                    noiseBusy: _noiseMeasuring,
+                    onNoise: _setNoiseReduction,
+                    onNoiseStrength: (v) => setState(() => _noiseStrength = v),
+                    // 끄는 동안은 소리를 다시 채우지 않고 놓을 때 한 번만 건다.
+                    onNoiseStrengthEnd: (_) => _applyNoiseReduction(),
+                    noiseStatus: _noiseStatus(l10n),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ApplyFooter(onApply: _applyFilters, progress: _applyTask?.progress, onStop: () => _applyTask?.cancel()),
+        ],
+      ),
+    );
+  }
+
+  /// 필터 독의 노이즈 억제 줄 아래 상태: 재는 중 · 오류 · 선택 구간 기준([자동으로]) 가운데 하나, 없으면 null.
+  Widget? _noiseStatus(AppLocalizations l10n) {
+    final theme = Theme.of(context), scheme = theme.colorScheme;
+    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    final error = theme.textTheme.bodySmall?.copyWith(color: scheme.error);
     if (_noiseMeasuring) {
       return Row(
         children: [
           const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
           const SizedBox(width: AppSpacing.sm),
-          Flexible(child: Text(l10n.playerNoiseAnalyzing, key: const ValueKey('noiseMeasuring'), style: muted, overflow: TextOverflow.ellipsis)),
+          Flexible(
+            child: Text(l10n.playerNoiseAnalyzing, key: const ValueKey('noiseMeasuring'), style: muted, overflow: TextOverflow.ellipsis),
+          ),
         ],
       );
     }
     if (_noiseRangeFailed) {
-      return Text(l10n.playerNoiseRangeFailed, key: const ValueKey('noiseRangeFailed'), style: error, maxLines: 2, overflow: TextOverflow.ellipsis);
+      return Text(
+        l10n.playerNoiseRangeFailed,
+        key: const ValueKey('noiseRangeFailed'),
+        style: error,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      );
     }
     if (_noiseFailed) {
       return Text(l10n.playerNoiseFailed, key: const ValueKey('noiseFailed'), style: error, maxLines: 2, overflow: TextOverflow.ellipsis);
@@ -497,63 +934,30 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (_noiseFromSelection) {
       return Row(
         children: [
-          Flexible(child: Text(l10n.playerNoiseFromSelection, key: const ValueKey('noiseFromSelection'), style: muted, overflow: TextOverflow.ellipsis)),
-          TextButton(
-            key: const ValueKey('noiseAuto'),
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-            onPressed: _resetNoiseToAuto,
-            child: Text(l10n.playerNoiseAuto),
+          Flexible(
+            child: Text(
+              l10n.playerNoiseFromSelection,
+              key: const ValueKey('noiseFromSelection'),
+              style: muted,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          // 양옆 독이 붙어 좁아져도 넘치지 않게 단추 글자도 줄어들 수 있게 한다.
+          Flexible(
+            child: TextButton(
+              key: const ValueKey('noiseAuto'),
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+              onPressed: _resetNoiseToAuto,
+              child: Text(l10n.playerNoiseAuto, overflow: TextOverflow.ellipsis),
+            ),
           ),
         ],
       );
     }
-    return const SizedBox.shrink();
+    return null;
   }
 
-  /// 노이즈 감소 스위치와 강도. 켜면 파일의 가장 조용한 구간을 노이즈로 재고, 재생 소리에만 건다.
-  Widget _noiseControl(AppLocalizations l10n, ThemeData theme, ColorScheme scheme) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Switch(
-                key: const ValueKey('noiseSwitch'),
-                value: _noiseOn,
-                onChanged: _noiseMeasuring ? null : _setNoiseReduction,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(l10n.playerNoiseReduction, style: theme.textTheme.titleMedium),
-              const SizedBox(width: AppSpacing.md),
-              // 상태는 한 칸에 번갈아 보인다: 줄이 늘고 줄어 화면이 출렁이지 않게 한다.
-              Expanded(child: Align(alignment: Alignment.centerLeft, child: _noiseStatus(l10n, theme, scheme))),
-              Text(l10n.playerNoiseStrength, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-              SizedBox(
-                width: 160,
-                child: Slider(
-                  key: const ValueKey('noiseStrength'),
-                  value: _noiseStrength,
-                  label: '${(_noiseStrength * 100).round()}%',
-                  semanticFormatterCallback: (v) => '${l10n.playerNoiseStrength} ${(v * 100).round()}%',
-                  onChanged: _noiseOn ? (v) => setState(() => _noiseStrength = v) : null,
-                  // 끄는 동안은 소리를 다시 채우지 않고 놓을 때 한 번만 건다.
-                  onChangeEnd: _noiseOn && !_noiseMeasuring ? (_) => _applyNoiseReduction() : null,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _body(
-    BuildContext context,
-    AppLocalizations l10n,
-    PlaybackSession session,
-  ) {
+  Widget _body(BuildContext context, AppLocalizations l10n, PlaybackSession session) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final info = session.info;
@@ -608,7 +1012,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     Widget fill(Widget w, int flex) => expand ? Expanded(flex: flex, child: w) : w;
     // 눈금 칸과 그림을 한 줄로: 낮은 창에서는 고정 높이를 준다 (stretch는 높이가 정해져야 한다).
     // 카드 테두리에 그림이 붙지 않도록 양옆을 비운다 (머리줄은 카드 폭을 다 쓴다).
-    Widget inset(Widget w) => Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md), child: w);
+    Widget inset(Widget w) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      child: w,
+    );
     Widget pane(Widget row, double height, int flex) => expand ? Expanded(flex: flex, child: row) : SizedBox(height: height, child: row);
     return Column(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
@@ -620,121 +1027,122 @@ class _PlayerScreenState extends State<PlayerScreen> {
         if (_status.error != null)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-            child: Text(
-              l10n.playerError(_status.error!),
-              style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error),
-            ),
+            child: Text(l10n.playerError(_status.error!), style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error)),
           ),
         // 파형을 못 만들었어도 탐색은 막대로 할 수 있어야 한다.
         if (!hasWave && !_waveformPending && hasSpec) seekSlider,
         if (hasWave || hasSpec)
           fill(
-            AnalysisCard(
-              child: Column(
-                mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (hasWave) ...[
-                    PaneHeader(
-                      icon: AppIcons.waveform,
-                      title: l10n.playerWaveformTitle,
-                      actions: [
-                        TimeZoomGroup(view: view),
-                        FollowToggle(follow: _follow, onChanged: (v) => setState(() => _follow = v)),
-                      ],
-                    ),
-                    inset(TimeRuler(view: view)),
-                    pane(
-                      inset(Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const AmplitudeGutter(),
-                          Expanded(
-                            child: WaveformView(
-                              key: const ValueKey('waveform'),
-                              waveform: _waveform!,
-                              view: view,
-                              fraction: (positionMs / maxMs).clamp(0.0, 1.0),
-                              semanticLabel: l10n.playerWaveform,
-                              hint: l10n.playerHintTime,
-                              selection: _selection,
-                              onScrub: (f) => setState(() => _dragMs = f * maxMs),
-                              onSeek: seekFraction,
-                              loadDetail: (start, span, cols) =>
-                                  widget.engine.waveformRange(widget.path, startSec: start, spanSec: span, columns: cols),
-                            ),
-                          ),
+            KeyedSubtree(
+              key: ValueKey('analysis_$_workPath'),
+              child: AnalysisCard(
+                child: Column(
+                  mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (hasWave) ...[
+                      PaneHeader(
+                        icon: AppIcons.waveform,
+                        title: l10n.playerWaveformTitle,
+                        actions: [
+                          TimeZoomGroup(view: view),
+                          FollowToggle(follow: _follow, onChanged: (v) => setState(() => _follow = v)),
                         ],
-                      )),
-                      110,
-                      2,
-                    ),
-                  ] else if (_waveformPending)
-                    fill(WaveformPlaceholder(height: expand ? null : 110), 2),
-                  if (hasSpec) ...[
-                    PaneHeader(
-                      icon: AppIcons.spectrogram,
-                      title: l10n.playerSpectrogramTitle,
-                      actions: [
-                        if (!hasWave) TimeZoomGroup(view: view),
-                        FreqZoomGroup(view: view),
-                        if (!hasWave) FollowToggle(follow: _follow, onChanged: (v) => setState(() => _follow = v)),
-                      ],
-                    ),
-                    if (!hasWave) inset(TimeRuler(view: view)),
-                    pane(
-                      inset(Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          FreqGutter(view: view, nyquist: _spectrogram!.nyquist),
-                          Expanded(
-                            child: SpectrogramView(
-                              key: const ValueKey('spectrogram'),
-                              spectrogram: _spectrogram!,
-                              view: view,
-                              fraction: (positionMs / maxMs).clamp(0.0, 1.0),
-                              semanticLabel: l10n.playerSpectrogram,
-                              hint: l10n.playerHintFreq,
-                              selection: _selection,
-                              onScrub: (f) => setState(() => _dragMs = f * maxMs),
-                              onSeek: seekFraction,
-                              loadDetail: (start, span, cols, fft, lo, hi) => widget.engine.spectrogramRange(
-                                widget.path,
-                                startSec: start,
-                                spanSec: span,
-                                columns: cols,
-                                fftSize: fft,
-                                loHz: lo,
-                                hiHz: hi,
+                      ),
+                      inset(TimeRuler(view: view)),
+                      pane(
+                        inset(
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const AmplitudeGutter(),
+                              Expanded(
+                                child: WaveformView(
+                                  key: const ValueKey('waveform'),
+                                  waveform: _waveform!,
+                                  view: view,
+                                  fraction: (positionMs / maxMs).clamp(0.0, 1.0),
+                                  semanticLabel: l10n.playerWaveform,
+                                  hint: l10n.playerHintTime,
+                                  selection: _selection,
+                                  onScrub: (f) => setState(() => _dragMs = f * maxMs),
+                                  onSeek: seekFraction,
+                                  loadDetail: (start, span, cols) =>
+                                      widget.engine.waveformRange(_workPath, startSec: start, spanSec: span, columns: cols),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
+                        ),
+                        110,
+                        2,
+                      ),
+                    ] else if (_waveformPending)
+                      fill(WaveformPlaceholder(height: expand ? null : 110), 2),
+                    if (hasSpec) ...[
+                      PaneHeader(
+                        icon: AppIcons.spectrogram,
+                        title: l10n.playerSpectrogramTitle,
+                        actions: [
+                          if (!hasWave) TimeZoomGroup(view: view),
+                          FreqZoomGroup(view: view),
+                          if (!hasWave) FollowToggle(follow: _follow, onChanged: (v) => setState(() => _follow = v)),
                         ],
-                      )),
-                      150,
-                      3,
+                      ),
+                      if (!hasWave) inset(TimeRuler(view: view)),
+                      pane(
+                        inset(
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              FreqGutter(view: view, nyquist: _spectrogram!.nyquist),
+                              Expanded(
+                                child: SpectrogramView(
+                                  key: const ValueKey('spectrogram'),
+                                  spectrogram: _spectrogram!,
+                                  view: view,
+                                  fraction: (positionMs / maxMs).clamp(0.0, 1.0),
+                                  semanticLabel: l10n.playerSpectrogram,
+                                  hint: l10n.playerHintFreq,
+                                  selection: _selection,
+                                  onScrub: (f) => setState(() => _dragMs = f * maxMs),
+                                  onSeek: seekFraction,
+                                  loadDetail: (start, span, cols, fft, lo, hi) => widget.engine.spectrogramRange(
+                                    _workPath,
+                                    startSec: start,
+                                    spanSec: span,
+                                    columns: cols,
+                                    fftSize: fft,
+                                    loHz: lo,
+                                    hiHz: hi,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        150,
+                        3,
+                      ),
+                    ] else if (_spectrogramPending)
+                      fill(SpectrogramPlaceholder(key: const ValueKey('spectrogramPending'), height: expand ? null : 150), 3),
+                    inset(TimeScrollbar(view: view)),
+                    const SizedBox(height: AppSpacing.sm),
+                    SelectionBar(
+                      selection: _selection,
+                      durationSec: maxMs / 1000,
+                      noiseBusy: _noiseMeasuring,
+                      onPlay: _playSelection,
+                      onUseAsNoise: _useSelectionAsNoise,
                     ),
-                  ] else if (_spectrogramPending)
-                    fill(SpectrogramPlaceholder(key: const ValueKey('spectrogramPending'), height: expand ? null : 150), 3),
-                  inset(TimeScrollbar(view: view)),
-                  const SizedBox(height: AppSpacing.sm),
-                  SelectionBar(
-                    selection: _selection,
-                    durationSec: maxMs / 1000,
-                    noiseBusy: _noiseMeasuring,
-                    onPlay: _playSelection,
-                    onUseAsNoise: _useSelectionAsNoise,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             5,
           )
         else ...[
-          if (_waveformPending)
-            fill(WaveformPlaceholder(height: expand ? null : 110), 2)
-          else
-            seekSlider,
+          if (_waveformPending) fill(WaveformPlaceholder(height: expand ? null : 110), 2) else seekSlider,
           if (_spectrogramPending) ...[
             const SizedBox(height: AppSpacing.sm),
             fill(SpectrogramPlaceholder(key: const ValueKey('spectrogramPending'), height: expand ? null : 150), 3),
@@ -759,8 +1167,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        _noiseControl(l10n, theme, scheme),
-        const SizedBox(height: AppSpacing.lg),
         Row(
           children: [
             Expanded(
@@ -776,11 +1182,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     : _exportProgress(l10n, _exportTask!),
               ),
             ),
-            IconButton(
-              tooltip: l10n.playerRestart,
-              icon: const AppIcon(AppIcons.skipBack),
-              onPressed: () => _seek(Duration.zero),
-            ),
+            IconButton(tooltip: l10n.playerRestart, icon: const AppIcon(AppIcons.skipBack), onPressed: () => _seek(Duration.zero)),
             const SizedBox(width: AppSpacing.sm),
             SizedBox.square(
               dimension: 56,
@@ -793,11 +1195,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
-            IconButton(
-              tooltip: l10n.playerStop,
-              icon: const AppIcon(AppIcons.stop),
-              onPressed: _stop,
-            ),
+            IconButton(tooltip: l10n.playerStop, icon: const AppIcon(AppIcons.stop), onPressed: _stop),
             Expanded(
               child: Align(
                 alignment: Alignment.centerRight,
@@ -830,11 +1228,7 @@ class _FileHeader extends StatelessWidget {
     final scheme = theme.colorScheme;
     final facts = [
       info.codec,
-      l10n.playerSampleRate(
-        (info.sampleRate / 1000).toStringAsFixed(
-          info.sampleRate % 1000 == 0 ? 0 : 1,
-        ),
-      ),
+      l10n.playerSampleRate((info.sampleRate / 1000).toStringAsFixed(info.sampleRate % 1000 == 0 ? 0 : 1)),
       switch (info.channels) {
         1 => l10n.playerMono,
         2 => l10n.playerStereo,
@@ -847,13 +1241,8 @@ class _FileHeader extends StatelessWidget {
         Container(
           width: 64,
           height: 64,
-          decoration: BoxDecoration(
-            color: scheme.primary.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(AppRadius.tile),
-          ),
-          child: Center(
-            child: AppIcon(AppIcons.audioFile, size: 32, color: scheme.primary),
-          ),
+          decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.tile)),
+          child: Center(child: AppIcon(AppIcons.audioFile, size: 32, color: scheme.primary)),
         ),
         const SizedBox(width: AppSpacing.lg),
         Expanded(
@@ -890,25 +1279,18 @@ class _VolumeControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final icon = volume == 0
-        ? AppIcons.speakerMute
-        : (volume < 0.5 ? AppIcons.speakerLow : AppIcons.speakerHigh);
+    final icon = volume == 0 ? AppIcons.speakerMute : (volume < 0.5 ? AppIcons.speakerLow : AppIcons.speakerHigh);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppIcon(
-          icon,
-          size: 20,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        AppIcon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
         SizedBox(
           width: 140,
           child: Slider(
             key: const ValueKey('volume'),
             value: volume,
             label: l10n.playerVolume,
-            semanticFormatterCallback: (v) =>
-                '${l10n.playerVolume} ${(v * 100).round()}%',
+            semanticFormatterCallback: (v) => '${l10n.playerVolume} ${(v * 100).round()}%',
             onChanged: onChanged,
           ),
         ),
@@ -933,22 +1315,11 @@ class _OpenError extends StatelessWidget {
         children: [
           AppIcon(AppIcons.missing, size: 48, color: theme.colorScheme.error),
           const SizedBox(height: AppSpacing.lg),
-          Text(
-            l10n.playerOpenFailed(p.basename(path)),
-            style: theme.textTheme.titleMedium,
-            textAlign: TextAlign.center,
-          ),
+          Text(l10n.playerOpenFailed(p.basename(path)), style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
           const SizedBox(height: AppSpacing.xs),
-          SelectableText(
-            message,
-            style: theme.textTheme.bodyMedium,
-            textAlign: TextAlign.center,
-          ),
+          SelectableText(message, style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
           const SizedBox(height: AppSpacing.lg),
-          FilledButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            child: Text(l10n.playerBack),
-          ),
+          FilledButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(l10n.playerBack)),
         ],
       ),
     );

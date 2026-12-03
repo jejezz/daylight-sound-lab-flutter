@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'filter_model.dart';
 import 'spectrogram.dart';
 import 'waveform.dart';
 
@@ -190,7 +191,7 @@ abstract interface class AudioEngine {
 
   /// [path]의 소리(또는 [startSec]부터 [spanSec]초, [spanSec] <= 0이면 끝까지)를 [dest]에 [format]으로 쓴다.
   /// [bits]는 WAV 16·24(정수 PCM)·32(float), FLAC 16·24. [sampleRate]가 0이면 원본 그대로, 아니면 그 값으로 바꾼다.
-  /// [noise]가 있으면 재생과 같은 노이즈 감소를 [strength]로 건다.
+  /// [noise]가 있으면 재생과 같은 노이즈 감소를 [strength]로 건다. 그 뒤에 [filters]를 차례로 건다.
   /// 끝나기 전에는 [dest]에 아무것도 쓰지 않는다 (취소·실패해도 반쯤 쓴 파일이 남지 않는다).
   /// 곧바로 [ExportTask]를 돌려주고 일은 따로 돈다. 쓸 수 없으면 `result`가 [AudioOpenException]으로 실패한다.
   ExportTask exportAudio(
@@ -203,7 +204,11 @@ abstract interface class AudioEngine {
     int sampleRate = 0,
     NoiseProfile? noise,
     double strength = 0.5,
+    List<FilterStage> filters = const [],
   });
+
+  /// [path]가 있는 디스크의 남은 공간(바이트). 알 수 없으면 0.
+  int freeDiskBytes(String path);
 }
 
 class AudioOpenException implements Exception {

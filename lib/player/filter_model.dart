@@ -1,0 +1,251 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+
+/// 필터 단계의 종류. 순서가 곧 거는 순서다 (게인 → EQ → 컴프레서 → 리미터; 노이즈 억제는 따로 맨 앞).
+enum FilterKind { gain, highPass, lowPass, bandPass, notch, peak, compressor, limiter }
+
+/// 값의 단위. 화면 표기와 슬라이더 모양을 정한다.
+enum ParamUnit { hz, db, ms, ratio, q, order }
+
+/// 필터 값 하나의 범위와 기본값.
+@immutable
+class ParamSpec {
+  const ParamSpec(this.key, this.unit, this.min, this.max, this.initial, {this.log = false});
+
+  final String key;
+  final ParamUnit unit;
+  final double min, max, initial;
+
+  /// 슬라이더를 로그 눈금으로 (주파수·시간처럼 배수로 느끼는 값).
+  final bool log;
+
+  double clamp(double v) => v.clamp(min, max).toDouble();
+
+  /// 값 → 슬라이더 위치(0..1).
+  double toUnit(double v) {
+    final c = clamp(v);
+    if (log) return math.log(c / min) / math.log(max / min);
+    return (c - min) / (max - min);
+  }
+
+  /// 슬라이더 위치(0..1) → 값 (차수는 2의 배수로, 나머지는 보기 좋게 반올림).
+  double fromUnit(double t) {
+    final x = t.clamp(0.0, 1.0);
+    final v = log ? min * math.pow(max / min, x) : min + (max - min) * x;
+    return _tidy(v);
+  }
+
+  double _tidy(double v) {
+    switch (unit) {
+      case ParamUnit.order:
+        return (v / 2).round() * 2.0;
+      case ParamUnit.hz:
+        return v >= 1000 ? (v / 10).round() * 10.0 : v.roundToDouble();
+      case ParamUnit.ms:
+        return v >= 100 ? v.roundToDouble() : (v * 10).round() / 10;
+      case ParamUnit.q:
+      case ParamUnit.ratio:
+        return (v * 10).round() / 10;
+      case ParamUnit.db:
+        return (v * 10).round() / 10;
+    }
+  }
+
+  /// 화면에 보일 값: "80 Hz", "1.2 kHz", "−18 dB", "3:1", "24 dB/oct".
+  String format(double v) {
+    switch (unit) {
+      case ParamUnit.hz:
+        return v >= 1000 ? '${_trim(v / 1000)} kHz' : '${v.round()} Hz';
+      case ParamUnit.db:
+        return '${_trim(v).replaceFirst('-', '−')} dB';
+      case ParamUnit.ms:
+        return '${_trim(v)} ms';
+      case ParamUnit.ratio:
+        return '${_trim(v)}:1';
+      case ParamUnit.q:
+        return 'Q ${_trim(v)}';
+      case ParamUnit.order:
+        return '${(v / 2 * 12).round()} dB/oct';
+    }
+  }
+
+  static String _trim(double v) {
+    final s = v.toStringAsFixed(1);
+    return s.endsWith('.0') ? s.substring(0, s.length - 2) : s;
+  }
+}
+
+/// 단계별 값 목록 (화면의 슬라이더 순서).
+const Map<FilterKind, List<ParamSpec>> filterParams = {
+  FilterKind.gain: [ParamSpec('gain', ParamUnit.db, -24, 24, 3)],
+  FilterKind.highPass: [
+    ParamSpec('freq', ParamUnit.hz, 20, 2000, 80, log: true),
+    ParamSpec('order', ParamUnit.order, 2, 8, 4),
+  ],
+  FilterKind.lowPass: [
+    ParamSpec('freq', ParamUnit.hz, 1000, 20000, 12000, log: true),
+    ParamSpec('order', ParamUnit.order, 2, 8, 4),
+  ],
+  FilterKind.bandPass: [
+    ParamSpec('freq', ParamUnit.hz, 100, 8000, 1000, log: true),
+    ParamSpec('q', ParamUnit.q, 0.3, 20, 1, log: true),
+  ],
+  FilterKind.notch: [
+    ParamSpec('freq', ParamUnit.hz, 20, 2000, 50, log: true),
+    ParamSpec('q', ParamUnit.q, 2, 60, 20, log: true),
+  ],
+  FilterKind.peak: [
+    ParamSpec('freq', ParamUnit.hz, 50, 12000, 1000, log: true),
+    ParamSpec('q', ParamUnit.q, 0.3, 10, 1, log: true),
+    ParamSpec('gain', ParamUnit.db, -12, 12, 3),
+  ],
+  FilterKind.compressor: [
+    ParamSpec('threshold', ParamUnit.db, -60, 0, -18),
+    ParamSpec('ratio', ParamUnit.ratio, 1, 20, 3, log: true),
+    ParamSpec('attack', ParamUnit.ms, 1, 100, 10, log: true),
+    ParamSpec('release', ParamUnit.ms, 20, 1000, 120, log: true),
+    ParamSpec('knee', ParamUnit.db, 0, 24, 6),
+    ParamSpec('makeup', ParamUnit.db, 0, 24, 0),
+  ],
+  FilterKind.limiter: [
+    ParamSpec('ceiling', ParamUnit.db, -12, 0, -1),
+    ParamSpec('release', ParamUnit.ms, 10, 500, 100, log: true),
+  ],
+};
+
+/// 엔진에 넘기는 필터 한 단계.
+@immutable
+class FilterStage {
+  const FilterStage(this.kind, this.values);
+
+  final FilterKind kind;
+
+  /// [filterParams]의 key → 값.
+  final Map<String, double> values;
+
+  double operator [](String key) => values[key] ?? filterParams[kind]!.firstWhere((p) => p.key == key).initial;
+
+  /// 기록에 적을 짧은 설명: "하이패스 80 Hz" 같은 값 요약 (이름은 화면이 붙인다).
+  String get summary {
+    final specs = filterParams[kind]!;
+    String f(String key) => specs.firstWhere((p) => p.key == key).format(this[key]);
+    switch (kind) {
+      case FilterKind.gain:
+        return f('gain');
+      case FilterKind.highPass:
+      case FilterKind.lowPass:
+        return '${f('freq')} · ${f('order')}';
+      case FilterKind.bandPass:
+      case FilterKind.notch:
+        return '${f('freq')} · ${f('q')}';
+      case FilterKind.peak:
+        return '${f('freq')} · ${f('gain')}';
+      case FilterKind.compressor:
+        return '${f('threshold')} · ${f('ratio')}';
+      case FilterKind.limiter:
+        return f('ceiling');
+    }
+  }
+}
+
+class _StageState {
+  _StageState(this.kind) : values = {for (final p in filterParams[kind]!) p.key: p.initial};
+
+  final FilterKind kind;
+  bool enabled = false;
+  final Map<String, double> values;
+}
+
+/// 프리셋: 어떤 단계를 어떤 값으로 켜는가 (나머지는 꺼진다). 노이즈 억제는 [noise]로 켠다.
+@immutable
+class FilterPreset {
+  const FilterPreset(this.id, {this.noise = false, this.stages = const {}});
+
+  final String id;
+  final bool noise;
+  final Map<FilterKind, Map<String, double>> stages;
+}
+
+const filterPresets = <FilterPreset>[
+  FilterPreset('voice', noise: true, stages: {
+    FilterKind.highPass: {'freq': 80, 'order': 4},
+    FilterKind.compressor: {'threshold': -18, 'ratio': 3, 'attack': 10, 'release': 120, 'knee': 6, 'makeup': 3},
+    FilterKind.limiter: {'ceiling': -1, 'release': 100},
+  }),
+  FilterPreset('hum50', stages: {
+    FilterKind.notch: {'freq': 50, 'q': 20},
+    FilterKind.highPass: {'freq': 50, 'order': 2},
+  }),
+  FilterPreset('hum60', stages: {
+    FilterKind.notch: {'freq': 60, 'q': 20},
+    FilterKind.highPass: {'freq': 50, 'order': 2},
+  }),
+  FilterPreset('radio', stages: {
+    FilterKind.highPass: {'freq': 300, 'order': 4},
+    FilterKind.lowPass: {'freq': 3400, 'order': 4},
+    FilterKind.compressor: {'threshold': -20, 'ratio': 4, 'attack': 5, 'release': 100, 'knee': 3, 'makeup': 4},
+    FilterKind.limiter: {'ceiling': -1, 'release': 100},
+  }),
+  FilterPreset('muffled', stages: {
+    FilterKind.lowPass: {'freq': 2000, 'order': 4},
+  }),
+  FilterPreset('level', stages: {
+    FilterKind.compressor: {'threshold': -24, 'ratio': 4, 'attack': 10, 'release': 200, 'knee': 6, 'makeup': 6},
+    FilterKind.limiter: {'ceiling': -1, 'release': 100},
+  }),
+];
+
+/// 필터 체인 설정: 단계마다 켬/끔과 값. 거는 순서는 [FilterKind] 순서로 고정이다.
+class FilterSettings extends ChangeNotifier {
+  final _stages = {for (final k in FilterKind.values) k: _StageState(k)};
+
+  bool isEnabled(FilterKind k) => _stages[k]!.enabled;
+
+  double value(FilterKind k, String key) => _stages[k]!.values[key]!;
+
+  /// 켜진 단계가 하나라도 있는가 (노이즈 억제는 따로 센다).
+  bool get anyEnabled => _stages.values.any((s) => s.enabled);
+
+  void setEnabled(FilterKind k, bool on) {
+    if (_stages[k]!.enabled == on) return;
+    _stages[k]!.enabled = on;
+    notifyListeners();
+  }
+
+  void setValue(FilterKind k, String key, double v) {
+    final spec = filterParams[k]!.firstWhere((p) => p.key == key);
+    final next = spec.clamp(v);
+    if (_stages[k]!.values[key] == next) return;
+    _stages[k]!.values[key] = next;
+    notifyListeners();
+  }
+
+  /// 켜진 단계를 거는 순서대로.
+  List<FilterStage> stages() => [
+        for (final k in FilterKind.values)
+          if (_stages[k]!.enabled) FilterStage(k, Map.unmodifiable(_stages[k]!.values)),
+      ];
+
+  /// 프리셋의 단계를 켜고 값을 넣는다 (나머지는 끈다). 노이즈 억제는 호출한 쪽이 [FilterPreset.noise]로 처리한다.
+  void applyPreset(FilterPreset preset) {
+    for (final k in FilterKind.values) {
+      final s = _stages[k]!;
+      final given = preset.stages[k];
+      s.enabled = given != null;
+      for (final p in filterParams[k]!) {
+        s.values[p.key] = given?[p.key] ?? p.initial;
+      }
+    }
+    notifyListeners();
+  }
+
+  /// 지금 켜진 단계와 값을 프리셋으로 찍어 둔다 ([noise]는 노이즈 억제를 켤지).
+  FilterPreset snapshot(String id, {required bool noise}) => FilterPreset(id, noise: noise, stages: {
+        for (final k in FilterKind.values)
+          if (_stages[k]!.enabled) k: Map.of(_stages[k]!.values),
+      });
+
+  /// 모두 끄고 기본값으로.
+  void reset() => applyPreset(const FilterPreset('none'));
+}

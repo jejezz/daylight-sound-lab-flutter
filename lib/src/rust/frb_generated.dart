@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1282163221;
+  int get rustContentHash => -999349979;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -130,6 +130,7 @@ abstract class RustLibApi extends BaseApi {
     required int rate,
     required List<double> noisePower,
     required double strength,
+    required List<EngineFilterStage> filters,
   });
 
   Future<EngineNoiseProfile> crateApiPlayerComputeNoiseProfile({
@@ -164,6 +165,8 @@ abstract class RustLibApi extends BaseApi {
     required double spanSec,
     required int columns,
   });
+
+  BigInt crateApiPlayerFreeDiskBytes({required String path});
 
   Future<void> crateApiPlayerInitApp();
 
@@ -551,6 +554,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required int rate,
     required List<double> noisePower,
     required double strength,
+    required List<EngineFilterStage> filters,
   }) {
     final events = RustStreamSink<EngineExportEvent>();
     unawaited(
@@ -571,6 +575,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             sse_encode_u_32(rate, serializer);
             sse_encode_list_prim_f_32_loose(noisePower, serializer);
             sse_encode_f_32(strength, serializer);
+            sse_encode_list_engine_filter_stage(filters, serializer);
             sse_encode_StreamSink_engine_export_event_Sse(events, serializer);
             pdeCallFfi(
               generalizedFrbRustBinding,
@@ -595,6 +600,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             rate,
             noisePower,
             strength,
+            filters,
             events,
           ],
           apiImpl: this,
@@ -617,6 +623,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       "rate",
       "noisePower",
       "strength",
+      "filters",
       "events",
     ],
   );
@@ -842,6 +849,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  BigInt crateApiPlayerFreeDiskBytes({required String path}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_64,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPlayerFreeDiskBytesConstMeta,
+        argValues: [path],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerFreeDiskBytesConstMeta =>
+      const TaskConstMeta(debugName: "free_disk_bytes", argNames: ["path"]);
+
+  @override
   Future<void> crateApiPlayerInitApp() {
     return handler.executeNormal(
       NormalTask(
@@ -850,7 +880,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 21,
             port: port_,
           );
         },
@@ -1031,6 +1061,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EngineFilterKind dco_decode_engine_filter_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return EngineFilterKind.values[raw as int];
+  }
+
+  @protected
+  EngineFilterStage dco_decode_engine_filter_stage(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    return EngineFilterStage(
+      kind: dco_decode_engine_filter_kind(arr[0]),
+      freq: dco_decode_f_32(arr[1]),
+      q: dco_decode_f_32(arr[2]),
+      order: dco_decode_u_32(arr[3]),
+      gainDb: dco_decode_f_32(arr[4]),
+      thresholdDb: dco_decode_f_32(arr[5]),
+      ratio: dco_decode_f_32(arr[6]),
+      attackMs: dco_decode_f_32(arr[7]),
+      releaseMs: dco_decode_f_32(arr[8]),
+      kneeDb: dco_decode_f_32(arr[9]),
+      makeupDb: dco_decode_f_32(arr[10]),
+      ceilingDb: dco_decode_f_32(arr[11]),
+    );
+  }
+
+  @protected
   EngineNoiseProfile dco_decode_engine_noise_profile(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -1132,6 +1190,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int dco_decode_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  List<EngineFilterStage> dco_decode_list_engine_filter_stage(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_engine_filter_stage).toList();
   }
 
   @protected
@@ -1395,6 +1459,46 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EngineFilterKind sse_decode_engine_filter_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return EngineFilterKind.values[inner];
+  }
+
+  @protected
+  EngineFilterStage sse_decode_engine_filter_stage(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_engine_filter_kind(deserializer);
+    var var_freq = sse_decode_f_32(deserializer);
+    var var_q = sse_decode_f_32(deserializer);
+    var var_order = sse_decode_u_32(deserializer);
+    var var_gainDb = sse_decode_f_32(deserializer);
+    var var_thresholdDb = sse_decode_f_32(deserializer);
+    var var_ratio = sse_decode_f_32(deserializer);
+    var var_attackMs = sse_decode_f_32(deserializer);
+    var var_releaseMs = sse_decode_f_32(deserializer);
+    var var_kneeDb = sse_decode_f_32(deserializer);
+    var var_makeupDb = sse_decode_f_32(deserializer);
+    var var_ceilingDb = sse_decode_f_32(deserializer);
+    return EngineFilterStage(
+      kind: var_kind,
+      freq: var_freq,
+      q: var_q,
+      order: var_order,
+      gainDb: var_gainDb,
+      thresholdDb: var_thresholdDb,
+      ratio: var_ratio,
+      attackMs: var_attackMs,
+      releaseMs: var_releaseMs,
+      kneeDb: var_kneeDb,
+      makeupDb: var_makeupDb,
+      ceilingDb: var_ceilingDb,
+    );
+  }
+
+  @protected
   EngineNoiseProfile sse_decode_engine_noise_profile(
     SseDeserializer deserializer,
   ) {
@@ -1512,6 +1616,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int sse_decode_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getInt32();
+  }
+
+  @protected
+  List<EngineFilterStage> sse_decode_list_engine_filter_stage(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <EngineFilterStage>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_engine_filter_stage(deserializer));
+    }
+    return ans_;
   }
 
   @protected
@@ -1792,6 +1910,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_engine_filter_kind(
+    EngineFilterKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_engine_filter_stage(
+    EngineFilterStage self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_engine_filter_kind(self.kind, serializer);
+    sse_encode_f_32(self.freq, serializer);
+    sse_encode_f_32(self.q, serializer);
+    sse_encode_u_32(self.order, serializer);
+    sse_encode_f_32(self.gainDb, serializer);
+    sse_encode_f_32(self.thresholdDb, serializer);
+    sse_encode_f_32(self.ratio, serializer);
+    sse_encode_f_32(self.attackMs, serializer);
+    sse_encode_f_32(self.releaseMs, serializer);
+    sse_encode_f_32(self.kneeDb, serializer);
+    sse_encode_f_32(self.makeupDb, serializer);
+    sse_encode_f_32(self.ceilingDb, serializer);
+  }
+
+  @protected
   void sse_encode_engine_noise_profile(
     EngineNoiseProfile self,
     SseSerializer serializer,
@@ -1877,6 +2024,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putInt32(self);
+  }
+
+  @protected
+  void sse_encode_list_engine_filter_stage(
+    List<EngineFilterStage> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_engine_filter_stage(item, serializer);
+    }
   }
 
   @protected
@@ -2065,7 +2224,7 @@ class ExportJobImpl extends RustOpaque implements ExportJob {
 
   /// 파일(또는 [start_sec]부터 [span_sec]초; [span_sec] <= 0이면 끝까지)을 [dest]에 쓴다.
   /// WAV는 [bits] 16·24(정수 PCM)·32(float), FLAC은 16·24. [rate]가 0이면 원본 샘플레이트, 아니면 그 값으로 바꾼다.
-  /// [noise_power]가 비어 있지 않으면 재생과 같은 노이즈 감소를 [strength]로 건다.
+  /// [noise_power]가 비어 있지 않으면 재생과 같은 노이즈 감소를 [strength]로 건다. 그 뒤에 [filters]를 차례로 건다.
   /// 끝나기 전에는 [dest]에 아무것도 쓰지 않는다 (`.partial`에 쓰고 이름을 바꾼다).
   /// 결과는 스트림의 마지막 소식(Done·Cancelled·Failed)으로 온다.
   Stream<EngineExportEvent> run({
@@ -2078,6 +2237,7 @@ class ExportJobImpl extends RustOpaque implements ExportJob {
     required int rate,
     required List<double> noisePower,
     required double strength,
+    required List<EngineFilterStage> filters,
   }) => RustLib.instance.api.crateApiPlayerExportJobRun(
     that: this,
     path: path,
@@ -2089,5 +2249,6 @@ class ExportJobImpl extends RustOpaque implements ExportJob {
     rate: rate,
     noisePower: noisePower,
     strength: strength,
+    filters: filters,
   );
 }

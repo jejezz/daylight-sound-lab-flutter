@@ -1,0 +1,295 @@
+import 'package:daylight_sound_lab/l10n/app_localizations.dart';
+import 'package:daylight_sound_lab/player/audio_engine.dart';
+import 'package:daylight_sound_lab/player/edit_history.dart';
+import 'package:daylight_sound_lab/player/filter_model.dart';
+import 'package:daylight_sound_lab/player/player_screen.dart';
+import 'package:daylight_sound_lab/player/user_presets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fake_audio_engine.dart';
+
+const _source = '/music/take 01.flac';
+
+/// 저장 위치 창 대신: 고른 이름을 기록하고 정해 둔 경로를 돌려준다.
+final _savedNames = <String>[];
+Future<String?> _pickSave(String name) async {
+  _savedNames.add(name);
+  return '/out/$name';
+}
+
+Future<void> _open(WidgetTester tester, FakeAudioEngine engine, {Size size = const Size(1400, 1100), UserPresets? presets}) async {
+  _savedNames.clear();
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: PlayerScreen(
+        path: _source,
+        engine: engine,
+        pollInterval: const Duration(milliseconds: 10),
+        userPresets: presets,
+        pickSavePath: _pickSave,
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump();
+}
+
+Future<void> _tap(WidgetTester tester, String key) async {
+  final f = find.byKey(ValueKey(key));
+  await tester.ensureVisible(f);
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
+/// 위젯 트리를 내려 화면을 떠난다 (임시 폴더 정리와 타이머 해제).
+Future<void> _close(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump();
+}
+
+void main() {
+  testWidgets('a wide window opens the filter dock; a narrow one keeps both docks as rails', (tester) async {
+    final engine = FakeAudioEngine();
+    await _open(tester, engine);
+    expect(find.byKey(const ValueKey('filterApply')), findsOneWidget);
+    expect(find.byKey(const ValueKey('historyCount')), findsNothing, reason: 'history opens on the first edit');
+    await _close(tester);
+
+    await _open(tester, FakeAudioEngine(), size: const Size(1000, 1100));
+    expect(find.byKey(const ValueKey('filterApply')), findsNothing);
+    await _tap(tester, 'dockToggleRight');
+    expect(find.byKey(const ValueKey('filterApply')), findsOneWidget);
+    await _close(tester);
+  });
+
+  testWidgets('the title bar shows memory use', (tester) async {
+    await _open(tester, FakeAudioEngine());
+    expect(find.descendant(of: find.byKey(const ValueKey('memoryInfo')), matching: find.textContaining('Memory')), findsOneWidget);
+    await _close(tester);
+  });
+
+  testWidgets('apply with nothing switched on says so and does not touch the engine', (tester) async {
+    final engine = FakeAudioEngine();
+    await _open(tester, engine);
+    await _tap(tester, 'filterApply');
+    expect(engine.exportRequests, isEmpty);
+    expect(find.byType(SnackBar), findsOneWidget);
+    await _close(tester);
+  });
+
+  testWidgets('apply renders the filters into a working copy, switches to it, and history can go back', (tester) async {
+    final engine = FakeAudioEngine();
+    await _open(tester, engine);
+    await _tap(tester, 'stage_highPass_switch');
+    await _tap(tester, 'filterApply');
+
+    final req = engine.exportRequests.single;
+    expect(req.path, _source);
+    expect(req.format, ExportFormat.wav);
+    expect(req.bits, 32);
+    expect((req.start, req.span), (0.0, 0.0));
+    expect(req.filters.single.kind, FilterKind.highPass);
+    expect(engine.opened.last, req.dest, reason: 'playback now uses the working copy');
+    expect(engine.waveformRequests.last, req.dest);
+    expect(engine.spectrogramRequests.last, req.dest);
+
+    // 기록이 열리고 "원본 / 변경1(하이패스 80 Hz …)"이 보인다.
+    expect(find.byKey(const ValueKey('historyEntry_0')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('historyEntry_1')), matching: find.textContaining('80 Hz')), findsOneWidget);
+    expect(find.text('1 / max ${EditHistory.hardMaxEdits}'), findsOneWidget);
+
+    // 두 번째 반영은 변경1에서 이어서 만든다.
+    await _tap(tester, 'filterApply');
+    expect(engine.exportRequests.last.path, req.dest);
+    final second = engine.exportRequests.last.dest;
+
+    // 원본으로 돌아가면 원본 파일로 다시 열고, 이미 잰 파형은 다시 재지 않는다.
+    final waveforms = engine.waveformRequests.length;
+    await _tap(tester, 'historyEntry_0');
+    expect(engine.opened.last, _source);
+    expect(engine.waveformRequests.length, waveforms);
+
+    // 원본을 고르면 필터도 모두 꺼진다. 다시 켜고 새로 반영하면 뒤의 두 칸은 버려진다.
+    expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_highPass_switch'))).value, isFalse);
+    await _tap(tester, 'stage_highPass_switch');
+    await _tap(tester, 'filterApply');
+    expect(engine.exportRequests.last.path, _source);
+    expect(engine.exportRequests.last.dest, isNot(second));
+    expect(find.byKey(const ValueKey('historyEntry_2')), findsNothing);
+    expect(find.text('1 / max ${EditHistory.hardMaxEdits}'), findsOneWidget);
+    await _close(tester);
+  });
+
+  testWidgets('noise reduction is baked in and then switched off for the new copy', (tester) async {
+    final engine = FakeAudioEngine();
+    await _open(tester, engine);
+    await _tap(tester, 'noiseSwitch');
+    expect(engine.noiseProfileRequests, [_source]);
+    await _tap(tester, 'filterApply');
+    expect(engine.exportRequests.single.denoise, isTrue);
+    expect(engine.exportRequests.single.filters, isEmpty);
+    expect(tester.widget<Switch>(find.byKey(const ValueKey('noiseSwitch'))).value, isFalse);
+    await _close(tester);
+  });
+
+  testWidgets('noise reduction stays on when moving through the history (measured again for that file)', (tester) async {
+    final engine = FakeAudioEngine();
+    await _open(tester, engine);
+    await _tap(tester, 'stage_gain_switch');
+    await _tap(tester, 'filterApply');
+    final copy = engine.exportRequests.single.dest;
+    await _tap(tester, 'noiseSwitch');
+    expect(engine.noiseProfileRequests, [copy]);
+
+    await _tap(tester, 'historyEntry_0');
+    expect(engine.opened.last, _source);
+    expect(tester.widget<Switch>(find.byKey(const ValueKey('noiseSwitch'))).value, isTrue);
+    expect(engine.noiseProfileRequests, [copy, _source]);
+    expect(engine.last!.noiseCalls.last.$1, isTrue, reason: 'applied to the new session');
+    await _close(tester);
+  });
+
+  testWidgets('each history entry can be saved like an export: the edit or the original', (tester) async {
+    final engine = FakeAudioEngine();
+    await _open(tester, engine);
+    await _tap(tester, 'stage_highPass_switch');
+    await _tap(tester, 'filterApply');
+    final copy = engine.exportRequests.single.dest;
+
+    await _tap(tester, 'historySave_1');
+    await _tap(tester, 'exportConfirm');
+    expect(_savedNames.last, 'take 01-edit1.wav');
+    expect(engine.exportRequests.last.path, copy);
+    expect(engine.exportRequests.last.dest, '/out/take 01-edit1.wav');
+
+    await _tap(tester, 'historySave_0');
+    await _tap(tester, 'exportConfirm');
+    expect(_savedNames.last, 'take 01.wav');
+    expect(engine.exportRequests.last.path, _source, reason: 'the original, even while the edit is playing');
+    expect(engine.opened.last, copy, reason: 'saving does not switch');
+    await _close(tester);
+  });
+
+  testWidgets('deleting the current edit asks first, removes it, and goes back to the one before', (tester) async {
+    final engine = FakeAudioEngine();
+    await _open(tester, engine);
+    await _tap(tester, 'stage_gain_switch');
+    await _tap(tester, 'filterApply');
+    final first = engine.exportRequests.last.dest;
+    await _tap(tester, 'filterApply');
+    expect(find.text('Edit 2'), findsOneWidget);
+    expect(find.byKey(const ValueKey('historyDelete_0')), findsNothing, reason: 'the original cannot be deleted');
+
+    // 취소하면 그대로다.
+    await _tap(tester, 'historyDelete_2');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit 2'), findsOneWidget);
+
+    await _tap(tester, 'historyDelete_2');
+    await _tap(tester, 'historyDeleteConfirm');
+    expect(find.text('Edit 2'), findsNothing);
+    expect(engine.opened.last, first);
+    expect(find.text('1 / max ${EditHistory.hardMaxEdits}'), findsOneWidget);
+
+    // 지운 뒤 새로 만들면 번호가 이어진다 (Edit 2).
+    await _tap(tester, 'filterApply');
+    expect(find.text('Edit 2'), findsOneWidget);
+
+    // 가운데 칸을 지워도 뒤 칸은 남고 이름도 그대로다.
+    await _tap(tester, 'historyDelete_1');
+    await _tap(tester, 'historyDeleteConfirm');
+    expect(find.text('Edit 1'), findsNothing);
+    expect(find.text('Edit 2'), findsOneWidget);
+    expect(engine.opened.last, isNot(first));
+    await _close(tester);
+  });
+
+  testWidgets('choosing an entry puts the settings that made it back into the filter dock', (tester) async {
+    final engine = FakeAudioEngine();
+    await _open(tester, engine);
+    bool on(String kind) => tester.widget<Switch>(find.byKey(ValueKey('stage_${kind}_switch'))).value;
+    await _tap(tester, 'stage_highPass_switch');
+    await _tap(tester, 'filterApply'); // Edit 1: HPF
+    await _tap(tester, 'stage_lowPass_switch');
+    await _tap(tester, 'filterApply'); // Edit 2: HPF + LPF
+    expect(engine.exportRequests.last.filters.map((f) => f.kind), [FilterKind.highPass, FilterKind.lowPass]);
+
+    await _tap(tester, 'historyEntry_1');
+    expect((on('highPass'), on('lowPass')), (true, false));
+    await _tap(tester, 'historyEntry_0');
+    expect((on('highPass'), on('lowPass')), (false, false));
+    await _tap(tester, 'historyEntry_2');
+    expect((on('highPass'), on('lowPass')), (true, true));
+    await _close(tester);
+  });
+
+  testWidgets('apply shows progress and can be stopped; nothing is added', (tester) async {
+    final engine = FakeAudioEngine()..holdExport = true;
+    await _open(tester, engine);
+    await _tap(tester, 'stage_gain_switch');
+    await tester.tap(find.byKey(const ValueKey('filterApply')));
+    await tester.pump();
+    engine.lastExport!.progress.value = 0.42;
+    await tester.pump();
+    expect(find.text('Applying… 42%'), findsOneWidget);
+    await _tap(tester, 'filterStop');
+    expect(engine.exportCancelRequested, isTrue);
+    expect(find.byKey(const ValueKey('filterApply')), findsOneWidget);
+    expect(engine.opened, [_source]);
+    await _close(tester);
+  });
+
+  testWidgets('not enough disk space blocks the edit before anything is written', (tester) async {
+    final engine = FakeAudioEngine()..freeDisk = 1000;
+    await _open(tester, engine);
+    await _tap(tester, 'stage_gain_switch');
+    await _tap(tester, 'filterApply');
+    expect(engine.exportRequests, isEmpty);
+    expect(find.byType(SnackBar), findsOneWidget);
+    await _close(tester);
+  });
+
+  testWidgets('a built-in preset fills the filters; the current settings can be saved as my preset', (tester) async {
+    final presets = UserPresets();
+    await _open(tester, FakeAudioEngine(), presets: presets);
+    await _tap(tester, 'accordion_presets');
+    expect(find.byKey(const ValueKey('presetsEmpty')), findsOneWidget);
+    await _tap(tester, 'preset_radio');
+    expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_lowPass_switch'))).value, isTrue);
+    expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_gain_switch'))).value, isFalse);
+
+    await _tap(tester, 'presetSave');
+    await tester.enterText(find.byKey(const ValueKey('presetName')), 'Phone call');
+    await _tap(tester, 'presetNameConfirm');
+    expect(presets.presets.single.id, 'Phone call');
+    expect(presets.presets.single.stages.keys, containsAll([FilterKind.highPass, FilterKind.lowPass]));
+    expect(find.byKey(const ValueKey('userPreset_Phone call')), findsOneWidget);
+
+    // 모두 끈 뒤 내 프리셋을 누르면 되살아난다.
+    await _tap(tester, 'filterReset');
+    expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_lowPass_switch'))).value, isFalse);
+    await _tap(tester, 'userPreset_Phone call');
+    expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_lowPass_switch'))).value, isTrue);
+    await _close(tester);
+  });
+
+  testWidgets('saving with nothing switched on is refused', (tester) async {
+    final presets = UserPresets();
+    await _open(tester, FakeAudioEngine(), presets: presets);
+    await _tap(tester, 'accordion_presets');
+    await _tap(tester, 'presetSave');
+    await tester.enterText(find.byKey(const ValueKey('presetName')), 'Empty');
+    await _tap(tester, 'presetNameConfirm');
+    expect(presets.presets, isEmpty);
+    expect(find.byType(SnackBar), findsOneWidget);
+    await _close(tester);
+  });
+}

@@ -12,6 +12,7 @@ import '../app_identity.dart';
 import '../l10n/app_localizations.dart';
 import '../player/audio_engine.dart';
 import '../player/player_screen.dart';
+import '../player/user_presets.dart';
 import '../settings/settings_dialog.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
@@ -23,10 +24,13 @@ bool get _isMac => defaultTargetPlatform == TargetPlatform.macOS;
 /// 메인 화면은 항상 위 Drop Zone + 아래 History 두 칸이다 (History가 비어 있어도 칸은 남는다).
 /// 창 어디에 놓아도 받는다 (ui-ux.md §7). 연 파일은 History 맨 위에 오르고, 첫 파일이 재생 화면으로 열린다.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.history, required this.engine, required this.onAbout});
+  const HomeScreen({super.key, required this.history, required this.engine, required this.onAbout, this.presets});
 
   final FileHistory history;
   final AudioEngine engine;
+
+  /// 재생 화면의 "내 프리셋". 없으면(테스트) 재생 화면이 메모리에만 둔다.
+  final UserPresets? presets;
   final VoidCallback onAbout;
 
   @override
@@ -54,7 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // 여러 개를 놓으면 모두 History에 넣고 첫 파일만 연다 (재생 목록은 아직 없다).
     if (audio.isNotEmpty) {
       await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => PlayerScreen(path: audio.first, engine: widget.engine)),
+        MaterialPageRoute<void>(builder: (_) => PlayerScreen(path: audio.first, engine: widget.engine, userPresets: widget.presets)),
       );
     }
   }

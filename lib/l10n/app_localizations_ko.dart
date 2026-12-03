@@ -510,4 +510,229 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get exportScopeNone => '선택 구간 없음';
+
+  @override
+  String get editHistoryTitle => '변경 기록';
+
+  @override
+  String get dockCollapse => '접기';
+
+  @override
+  String get dockExpand => '펼치기';
+
+  @override
+  String get dockPresets => '프리셋';
+
+  @override
+  String get dockFilters => '필터';
+
+  @override
+  String get historyOriginal => '원본';
+
+  @override
+  String historyEditName(int n) {
+    return '변경$n';
+  }
+
+  @override
+  String historyCount(int n, int max) {
+    return '$n / 최대 $max';
+  }
+
+  @override
+  String get historyHint => '고르면 그 상태의 소리로 돌아가요. 돌아간 뒤 새로 반영하면 뒤의 기록은 사라져요.';
+
+  @override
+  String historyBlockedCount(int max) {
+    return '변경 기록은 최대 $max개까지예요. 앞의 기록으로 돌아가 새로 반영하면 뒤가 지워져요.';
+  }
+
+  @override
+  String get historyBlockedDisk => '디스크 여유가 모자라 더 만들 수 없어요.';
+
+  @override
+  String historyDisk(String size) {
+    return '작업 사본 $size';
+  }
+
+  @override
+  String get presetVoice => '음성 정리';
+
+  @override
+  String get presetHum50 => '험 제거 50 Hz';
+
+  @override
+  String get presetHum60 => '험 제거 60 Hz';
+
+  @override
+  String get presetRadio => '라디오 목소리';
+
+  @override
+  String get presetMuffled => '먹먹하게';
+
+  @override
+  String get presetLevel => '볼륨 맞추기';
+
+  @override
+  String get presetsBuiltIn => '기본';
+
+  @override
+  String get presetsYours => '내 프리셋';
+
+  @override
+  String get presetsEmpty => '아직 없어요. 아래 필터를 맞춰 두고 저장해 보세요.';
+
+  @override
+  String get presetHint => '누르면 필터 값만 채워져요. 소리에는 [지금 반영]을 눌러야 적용돼요.';
+
+  @override
+  String get presetSave => '현재 설정을 프리셋으로 저장';
+
+  @override
+  String get presetNameLabel => '프리셋 이름';
+
+  @override
+  String get presetSaveAction => '저장';
+
+  @override
+  String get presetDelete => '프리셋 삭제';
+
+  @override
+  String get presetNothingToSave => '저장할 필터가 없어요. 필터를 하나 이상 켜 주세요.';
+
+  @override
+  String presetSaved(String name) {
+    return '$name 프리셋을 저장했어요';
+  }
+
+  @override
+  String presetFull(int max) {
+    return '프리셋은 최대 $max개까지 저장할 수 있어요.';
+  }
+
+  @override
+  String get filterNoise => '노이즈 억제';
+
+  @override
+  String get filterGain => '게인';
+
+  @override
+  String get filterHighPass => '하이패스 (저음 깎기)';
+
+  @override
+  String get filterLowPass => '로우패스 (고음 깎기)';
+
+  @override
+  String get filterBandPass => '밴드패스';
+
+  @override
+  String get filterNotch => '노치 (험 제거)';
+
+  @override
+  String get filterPeak => 'EQ 밴드';
+
+  @override
+  String get filterCompressor => '컴프레서';
+
+  @override
+  String get filterLimiter => '리미터';
+
+  @override
+  String get paramFreq => '주파수';
+
+  @override
+  String get paramOrder => '기울기';
+
+  @override
+  String get paramQ => 'Q';
+
+  @override
+  String get paramGain => '게인';
+
+  @override
+  String get paramThreshold => '문턱';
+
+  @override
+  String get paramRatio => '비율';
+
+  @override
+  String get paramAttack => '어택';
+
+  @override
+  String get paramRelease => '릴리스';
+
+  @override
+  String get paramKnee => '무릎';
+
+  @override
+  String get paramMakeup => '메이크업';
+
+  @override
+  String get paramCeiling => '천장';
+
+  @override
+  String get paramStrength => '강도';
+
+  @override
+  String get filterApply => '지금 반영';
+
+  @override
+  String get filterApplyHint => '재생하지 않고 소리에 바로 적용해요. 왼쪽 기록에서 되돌릴 수 있어요.';
+
+  @override
+  String filterApplying(int percent) {
+    return '반영하는 중… $percent%';
+  }
+
+  @override
+  String get filterApplyNone => '켜진 필터가 없어요. 필터를 켜거나 프리셋을 골라 주세요.';
+
+  @override
+  String filterApplied(int n) {
+    return '변경$n을 만들었어요';
+  }
+
+  @override
+  String filterApplyFailed(String message) {
+    return '반영하지 못했어요: $message';
+  }
+
+  @override
+  String get filterApplyCancelled => '반영을 중지했어요';
+
+  @override
+  String get filterReset => '모두 끄기';
+
+  @override
+  String memoryLabel(String size) {
+    return '메모리 $size';
+  }
+
+  @override
+  String memoryTooltip(String current, String peak) {
+    return '현재 $current · 최고 $peak';
+  }
+
+  @override
+  String get historySave => '저장';
+
+  @override
+  String get historyDelete => '삭제';
+
+  @override
+  String historyDeleteTitle(String name) {
+    return '$name을(를) 삭제할까요?';
+  }
+
+  @override
+  String get historyDeleteBody =>
+      '이 변경본의 소리 파일과 기록을 지웁니다. 되돌릴 수 없어요. 뒤의 변경은 그대로 남아요.';
+
+  @override
+  String get historyDeleteConfirm => '삭제';
+
+  @override
+  String historyDeleted(String name) {
+    return '$name을(를) 삭제했어요';
+  }
 }

@@ -973,6 +973,402 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'선택 구간 없음'**
   String get exportScopeNone;
+
+  /// No description provided for @editHistoryTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'변경 기록'**
+  String get editHistoryTitle;
+
+  /// No description provided for @dockCollapse.
+  ///
+  /// In ko, this message translates to:
+  /// **'접기'**
+  String get dockCollapse;
+
+  /// No description provided for @dockExpand.
+  ///
+  /// In ko, this message translates to:
+  /// **'펼치기'**
+  String get dockExpand;
+
+  /// No description provided for @dockPresets.
+  ///
+  /// In ko, this message translates to:
+  /// **'프리셋'**
+  String get dockPresets;
+
+  /// No description provided for @dockFilters.
+  ///
+  /// In ko, this message translates to:
+  /// **'필터'**
+  String get dockFilters;
+
+  /// No description provided for @historyOriginal.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본'**
+  String get historyOriginal;
+
+  /// No description provided for @historyEditName.
+  ///
+  /// In ko, this message translates to:
+  /// **'변경{n}'**
+  String historyEditName(int n);
+
+  /// No description provided for @historyCount.
+  ///
+  /// In ko, this message translates to:
+  /// **'{n} / 최대 {max}'**
+  String historyCount(int n, int max);
+
+  /// No description provided for @historyHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'고르면 그 상태의 소리로 돌아가요. 돌아간 뒤 새로 반영하면 뒤의 기록은 사라져요.'**
+  String get historyHint;
+
+  /// No description provided for @historyBlockedCount.
+  ///
+  /// In ko, this message translates to:
+  /// **'변경 기록은 최대 {max}개까지예요. 앞의 기록으로 돌아가 새로 반영하면 뒤가 지워져요.'**
+  String historyBlockedCount(int max);
+
+  /// No description provided for @historyBlockedDisk.
+  ///
+  /// In ko, this message translates to:
+  /// **'디스크 여유가 모자라 더 만들 수 없어요.'**
+  String get historyBlockedDisk;
+
+  /// No description provided for @historyDisk.
+  ///
+  /// In ko, this message translates to:
+  /// **'작업 사본 {size}'**
+  String historyDisk(String size);
+
+  /// No description provided for @presetVoice.
+  ///
+  /// In ko, this message translates to:
+  /// **'음성 정리'**
+  String get presetVoice;
+
+  /// No description provided for @presetHum50.
+  ///
+  /// In ko, this message translates to:
+  /// **'험 제거 50 Hz'**
+  String get presetHum50;
+
+  /// No description provided for @presetHum60.
+  ///
+  /// In ko, this message translates to:
+  /// **'험 제거 60 Hz'**
+  String get presetHum60;
+
+  /// No description provided for @presetRadio.
+  ///
+  /// In ko, this message translates to:
+  /// **'라디오 목소리'**
+  String get presetRadio;
+
+  /// No description provided for @presetMuffled.
+  ///
+  /// In ko, this message translates to:
+  /// **'먹먹하게'**
+  String get presetMuffled;
+
+  /// No description provided for @presetLevel.
+  ///
+  /// In ko, this message translates to:
+  /// **'볼륨 맞추기'**
+  String get presetLevel;
+
+  /// No description provided for @presetsBuiltIn.
+  ///
+  /// In ko, this message translates to:
+  /// **'기본'**
+  String get presetsBuiltIn;
+
+  /// No description provided for @presetsYours.
+  ///
+  /// In ko, this message translates to:
+  /// **'내 프리셋'**
+  String get presetsYours;
+
+  /// No description provided for @presetsEmpty.
+  ///
+  /// In ko, this message translates to:
+  /// **'아직 없어요. 아래 필터를 맞춰 두고 저장해 보세요.'**
+  String get presetsEmpty;
+
+  /// No description provided for @presetHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'누르면 필터 값만 채워져요. 소리에는 [지금 반영]을 눌러야 적용돼요.'**
+  String get presetHint;
+
+  /// No description provided for @presetSave.
+  ///
+  /// In ko, this message translates to:
+  /// **'현재 설정을 프리셋으로 저장'**
+  String get presetSave;
+
+  /// No description provided for @presetNameLabel.
+  ///
+  /// In ko, this message translates to:
+  /// **'프리셋 이름'**
+  String get presetNameLabel;
+
+  /// No description provided for @presetSaveAction.
+  ///
+  /// In ko, this message translates to:
+  /// **'저장'**
+  String get presetSaveAction;
+
+  /// No description provided for @presetDelete.
+  ///
+  /// In ko, this message translates to:
+  /// **'프리셋 삭제'**
+  String get presetDelete;
+
+  /// No description provided for @presetNothingToSave.
+  ///
+  /// In ko, this message translates to:
+  /// **'저장할 필터가 없어요. 필터를 하나 이상 켜 주세요.'**
+  String get presetNothingToSave;
+
+  /// No description provided for @presetSaved.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name} 프리셋을 저장했어요'**
+  String presetSaved(String name);
+
+  /// No description provided for @presetFull.
+  ///
+  /// In ko, this message translates to:
+  /// **'프리셋은 최대 {max}개까지 저장할 수 있어요.'**
+  String presetFull(int max);
+
+  /// No description provided for @filterNoise.
+  ///
+  /// In ko, this message translates to:
+  /// **'노이즈 억제'**
+  String get filterNoise;
+
+  /// No description provided for @filterGain.
+  ///
+  /// In ko, this message translates to:
+  /// **'게인'**
+  String get filterGain;
+
+  /// No description provided for @filterHighPass.
+  ///
+  /// In ko, this message translates to:
+  /// **'하이패스 (저음 깎기)'**
+  String get filterHighPass;
+
+  /// No description provided for @filterLowPass.
+  ///
+  /// In ko, this message translates to:
+  /// **'로우패스 (고음 깎기)'**
+  String get filterLowPass;
+
+  /// No description provided for @filterBandPass.
+  ///
+  /// In ko, this message translates to:
+  /// **'밴드패스'**
+  String get filterBandPass;
+
+  /// No description provided for @filterNotch.
+  ///
+  /// In ko, this message translates to:
+  /// **'노치 (험 제거)'**
+  String get filterNotch;
+
+  /// No description provided for @filterPeak.
+  ///
+  /// In ko, this message translates to:
+  /// **'EQ 밴드'**
+  String get filterPeak;
+
+  /// No description provided for @filterCompressor.
+  ///
+  /// In ko, this message translates to:
+  /// **'컴프레서'**
+  String get filterCompressor;
+
+  /// No description provided for @filterLimiter.
+  ///
+  /// In ko, this message translates to:
+  /// **'리미터'**
+  String get filterLimiter;
+
+  /// No description provided for @paramFreq.
+  ///
+  /// In ko, this message translates to:
+  /// **'주파수'**
+  String get paramFreq;
+
+  /// No description provided for @paramOrder.
+  ///
+  /// In ko, this message translates to:
+  /// **'기울기'**
+  String get paramOrder;
+
+  /// No description provided for @paramQ.
+  ///
+  /// In ko, this message translates to:
+  /// **'Q'**
+  String get paramQ;
+
+  /// No description provided for @paramGain.
+  ///
+  /// In ko, this message translates to:
+  /// **'게인'**
+  String get paramGain;
+
+  /// No description provided for @paramThreshold.
+  ///
+  /// In ko, this message translates to:
+  /// **'문턱'**
+  String get paramThreshold;
+
+  /// No description provided for @paramRatio.
+  ///
+  /// In ko, this message translates to:
+  /// **'비율'**
+  String get paramRatio;
+
+  /// No description provided for @paramAttack.
+  ///
+  /// In ko, this message translates to:
+  /// **'어택'**
+  String get paramAttack;
+
+  /// No description provided for @paramRelease.
+  ///
+  /// In ko, this message translates to:
+  /// **'릴리스'**
+  String get paramRelease;
+
+  /// No description provided for @paramKnee.
+  ///
+  /// In ko, this message translates to:
+  /// **'무릎'**
+  String get paramKnee;
+
+  /// No description provided for @paramMakeup.
+  ///
+  /// In ko, this message translates to:
+  /// **'메이크업'**
+  String get paramMakeup;
+
+  /// No description provided for @paramCeiling.
+  ///
+  /// In ko, this message translates to:
+  /// **'천장'**
+  String get paramCeiling;
+
+  /// No description provided for @paramStrength.
+  ///
+  /// In ko, this message translates to:
+  /// **'강도'**
+  String get paramStrength;
+
+  /// No description provided for @filterApply.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금 반영'**
+  String get filterApply;
+
+  /// No description provided for @filterApplyHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'재생하지 않고 소리에 바로 적용해요. 왼쪽 기록에서 되돌릴 수 있어요.'**
+  String get filterApplyHint;
+
+  /// No description provided for @filterApplying.
+  ///
+  /// In ko, this message translates to:
+  /// **'반영하는 중… {percent}%'**
+  String filterApplying(int percent);
+
+  /// No description provided for @filterApplyNone.
+  ///
+  /// In ko, this message translates to:
+  /// **'켜진 필터가 없어요. 필터를 켜거나 프리셋을 골라 주세요.'**
+  String get filterApplyNone;
+
+  /// No description provided for @filterApplied.
+  ///
+  /// In ko, this message translates to:
+  /// **'변경{n}을 만들었어요'**
+  String filterApplied(int n);
+
+  /// No description provided for @filterApplyFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'반영하지 못했어요: {message}'**
+  String filterApplyFailed(String message);
+
+  /// No description provided for @filterApplyCancelled.
+  ///
+  /// In ko, this message translates to:
+  /// **'반영을 중지했어요'**
+  String get filterApplyCancelled;
+
+  /// No description provided for @filterReset.
+  ///
+  /// In ko, this message translates to:
+  /// **'모두 끄기'**
+  String get filterReset;
+
+  /// No description provided for @memoryLabel.
+  ///
+  /// In ko, this message translates to:
+  /// **'메모리 {size}'**
+  String memoryLabel(String size);
+
+  /// No description provided for @memoryTooltip.
+  ///
+  /// In ko, this message translates to:
+  /// **'현재 {current} · 최고 {peak}'**
+  String memoryTooltip(String current, String peak);
+
+  /// No description provided for @historySave.
+  ///
+  /// In ko, this message translates to:
+  /// **'저장'**
+  String get historySave;
+
+  /// No description provided for @historyDelete.
+  ///
+  /// In ko, this message translates to:
+  /// **'삭제'**
+  String get historyDelete;
+
+  /// No description provided for @historyDeleteTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name}을(를) 삭제할까요?'**
+  String historyDeleteTitle(String name);
+
+  /// No description provided for @historyDeleteBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 변경본의 소리 파일과 기록을 지웁니다. 되돌릴 수 없어요. 뒤의 변경은 그대로 남아요.'**
+  String get historyDeleteBody;
+
+  /// No description provided for @historyDeleteConfirm.
+  ///
+  /// In ko, this message translates to:
+  /// **'삭제'**
+  String get historyDeleteConfirm;
+
+  /// No description provided for @historyDeleted.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name}을(를) 삭제했어요'**
+  String historyDeleted(String name);
 }
 
 class _AppLocalizationsDelegate

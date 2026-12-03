@@ -260,5 +260,156 @@
   "playerExportStop": "Stop",
   "playerExportCancelled": "Export stopped",
   "exportScopeHas": "Selection: yes",
-  "exportScopeNone": "Selection: none"
+  "exportScopeNone": "Selection: none",
+  "editHistoryTitle": "Edit history",
+  "dockCollapse": "Collapse",
+  "dockExpand": "Expand",
+  "dockPresets": "Presets",
+  "dockFilters": "Filters",
+  "historyOriginal": "Original",
+  "historyEditName": "Edit {n}",
+  "@historyEditName": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "historyCount": "{n} / max {max}",
+  "@historyCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "historyHint": "Pick one to go back to that sound. If you apply something new after going back, the later edits are dropped.",
+  "historyBlockedCount": "The history holds up to {max} edits. Go back to an earlier one and apply again to drop the later ones.",
+  "@historyBlockedCount": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBlockedDisk": "Not enough free disk space for another edit.",
+  "historyDisk": "Working copies {size}",
+  "@historyDisk": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "presetVoice": "Voice cleanup",
+  "presetHum50": "Hum removal 50 Hz",
+  "presetHum60": "Hum removal 60 Hz",
+  "presetRadio": "Radio voice",
+  "presetMuffled": "Muffled",
+  "presetLevel": "Even out volume",
+  "presetsBuiltIn": "Built in",
+  "presetsYours": "Your presets",
+  "presetsEmpty": "None yet. Set up the filters below and save them.",
+  "presetHint": "Picking one only fills in the filter values. Press Apply now to change the sound.",
+  "presetSave": "Save current settings as a preset",
+  "presetNameLabel": "Preset name",
+  "presetSaveAction": "Save",
+  "presetDelete": "Delete preset",
+  "presetNothingToSave": "No filters to save. Turn on at least one.",
+  "presetSaved": "Saved the {name} preset",
+  "@presetSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "presetFull": "You can save up to {max} presets.",
+  "@presetFull": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "filterNoise": "Noise suppression",
+  "filterGain": "Gain",
+  "filterHighPass": "High-pass (cut lows)",
+  "filterLowPass": "Low-pass (cut highs)",
+  "filterBandPass": "Band-pass",
+  "filterNotch": "Notch (hum removal)",
+  "filterPeak": "EQ band",
+  "filterCompressor": "Compressor",
+  "filterLimiter": "Limiter",
+  "paramFreq": "Frequency",
+  "paramOrder": "Slope",
+  "paramQ": "Q",
+  "paramGain": "Gain",
+  "paramThreshold": "Threshold",
+  "paramRatio": "Ratio",
+  "paramAttack": "Attack",
+  "paramRelease": "Release",
+  "paramKnee": "Knee",
+  "paramMakeup": "Makeup",
+  "paramCeiling": "Ceiling",
+  "paramStrength": "Strength",
+  "filterApply": "Apply now",
+  "filterApplyHint": "Changes the sound right away, without playing it. You can go back from the history on the left.",
+  "filterApplying": "Applying… {percent}%",
+  "@filterApplying": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "filterApplyNone": "No filters are on. Turn one on or pick a preset.",
+  "filterApplied": "Created edit {n}",
+  "@filterApplied": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "filterApplyFailed": "Couldn't apply: {message}",
+  "@filterApplyFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "filterApplyCancelled": "Apply stopped",
+  "filterReset": "Turn all off",
+  "memoryLabel": "Memory {size}",
+  "@memoryLabel": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryTooltip": "Now {current} · peak {peak}",
+  "@memoryTooltip": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "peak": {
+        "type": "String"
+      }
+    }
+  },
+  "historySave": "Save",
+  "historyDelete": "Delete",
+  "historyDeleteTitle": "Delete {name}?",
+  "@historyDeleteTitle": {"placeholders": {"name": {"type": "String"}}},
+  "historyDeleteBody": "This removes this edit's audio file and its history entry. It can't be undone. Later edits are kept.",
+  "historyDeleteConfirm": "Delete",
+  "historyDeleted": "Deleted {name}",
+  "@historyDeleted": {"placeholders": {"name": {"type": "String"}}}
 }

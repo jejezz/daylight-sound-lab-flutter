@@ -236,7 +236,7 @@ void main() {
       await _select(tester, 0.1, 0.2);
       await tester.tap(find.byKey(const ValueKey('selectionAsNoise')));
       await tester.pump();
-      await tester.pump();
+      await tester.pumpAndSettle(); // 필터 독이 펼쳐진다
 
       expect(engine.noiseProfileRequests, isEmpty, reason: 'the automatic measurement is not used');
       expect(engine.noiseProfileRangeRequests, hasLength(1));

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:daylight_sound_lab/player/audio_engine.dart';
+import 'package:daylight_sound_lab/player/filter_model.dart';
 import 'package:daylight_sound_lab/player/spectrogram.dart';
 import 'package:daylight_sound_lab/player/waveform.dart';
 
@@ -120,9 +121,16 @@ class FakeAudioEngine implements AudioEngine {
     int bits,
     int rate,
     bool denoise,
-    double strength
+    double strength,
+    List<FilterStage> filters
   })>[];
   String? exportError;
+
+  /// [freeDiskBytes]가 돌려줄 값 (기본: 넉넉하게 1 TB).
+  int freeDisk = 1 << 40;
+
+  @override
+  int freeDiskBytes(String path) => freeDisk;
 
   /// 마지막 내보내기. 테스트가 진행률을 올리거나 [ExportTask.cancel] 호출을 확인한다.
   ExportTask? lastExport;
@@ -144,6 +152,7 @@ class FakeAudioEngine implements AudioEngine {
     int sampleRate = 0,
     NoiseProfile? noise,
     double strength = 0.5,
+    List<FilterStage> filters = const [],
   }) {
     exportRequests.add((
       path: path,
@@ -155,6 +164,7 @@ class FakeAudioEngine implements AudioEngine {
       rate: sampleRate,
       denoise: noise != null,
       strength: strength,
+      filters: filters,
     ));
     exportCancelRequested = false;
     late final ExportTask task;

@@ -100,6 +100,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineExportState dco_decode_engine_export_state(dynamic raw);
 
   @protected
+  EngineFilterKind dco_decode_engine_filter_kind(dynamic raw);
+
+  @protected
+  EngineFilterStage dco_decode_engine_filter_stage(dynamic raw);
+
+  @protected
   EngineNoiseProfile dco_decode_engine_noise_profile(dynamic raw);
 
   @protected
@@ -125,6 +131,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_i_32(dynamic raw);
+
+  @protected
+  List<EngineFilterStage> dco_decode_list_engine_filter_stage(dynamic raw);
 
   @protected
   List<double> dco_decode_list_prim_f_32_loose(dynamic raw);
@@ -245,6 +254,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  EngineFilterKind sse_decode_engine_filter_kind(SseDeserializer deserializer);
+
+  @protected
+  EngineFilterStage sse_decode_engine_filter_stage(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   EngineNoiseProfile sse_decode_engine_noise_profile(
     SseDeserializer deserializer,
   );
@@ -274,6 +291,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_i_32(SseDeserializer deserializer);
+
+  @protected
+  List<EngineFilterStage> sse_decode_list_engine_filter_stage(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<double> sse_decode_list_prim_f_32_loose(SseDeserializer deserializer);
@@ -413,6 +435,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_engine_filter_kind(
+    EngineFilterKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_engine_filter_stage(
+    EngineFilterStage self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_engine_noise_profile(
     EngineNoiseProfile self,
     SseSerializer serializer,
@@ -450,6 +484,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_engine_filter_stage(
+    List<EngineFilterStage> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_f_32_loose(

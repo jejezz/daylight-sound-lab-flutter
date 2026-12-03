@@ -32,6 +32,16 @@ void _tallWindow(WidgetTester tester) {
 
 Text _text(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(ValueKey(key)));
 
+/// 노이즈 억제는 오른쪽 필터 독에 있다: 독을 펼친다 ([expand]면 강도 슬라이더가 있는 칸도 연다).
+Future<void> _openNoise(WidgetTester tester, {bool expand = false}) async {
+  await tester.tap(find.byKey(const ValueKey('dockToggleRight')));
+  await tester.pumpAndSettle();
+  if (expand) {
+    await tester.tap(find.byKey(const ValueKey('stage_noise_open')));
+    await tester.pumpAndSettle();
+  }
+}
+
 void main() {
   testWidgets('opens, starts playing and shows the file facts', (tester) async {
     final engine = FakeAudioEngine();
@@ -90,6 +100,7 @@ void main() {
       expect(s.noiseCalls, isEmpty);
       expect(engine.noiseProfileRequests, isEmpty);
 
+      await _openNoise(tester);
       await tester.tap(find.byKey(const ValueKey('noiseSwitch')));
       await tester.pump();
       await tester.pump();
@@ -114,12 +125,13 @@ void main() {
       await tester.pump();
       await tester.pump();
       final s = engine.last!;
+      await _openNoise(tester, expand: true);
       await tester.tap(find.byKey(const ValueKey('noiseSwitch')));
       await tester.pump();
       await tester.pump();
       s.noiseCalls.clear();
 
-      final slider = find.byKey(const ValueKey('noiseStrength'));
+      final slider = find.descendant(of: find.byKey(const ValueKey('noiseStrength')), matching: find.byType(Slider));
       final gesture = await tester.startGesture(tester.getCenter(slider));
       await gesture.moveBy(const Offset(60, 0));
       await tester.pump();
@@ -138,6 +150,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
+      await _openNoise(tester);
       await tester.tap(find.byKey(const ValueKey('noiseSwitch')));
       await tester.pump();
       await tester.pump();
