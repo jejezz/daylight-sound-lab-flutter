@@ -1018,4 +1018,113 @@ class AppLocalizationsKo extends AppLocalizations {
   String archiveFolder(String path) {
     return '보관 위치: $path';
   }
+
+  @override
+  String get archiveLimit => '용량 상한';
+
+  @override
+  String get archiveLimitNone => '없음';
+
+  @override
+  String get archiveLimitHint =>
+      '넘으면 가장 오래전에 반영한 원본의 기록부터 지웁니다 (지금 열어 둔 파일의 기록은 남깁니다).';
+
+  @override
+  String archiveLimitConfirmTitle(String limit) {
+    return '용량 상한을 $limit(으)로 줄일까요?';
+  }
+
+  @override
+  String archiveLimitConfirmBody(int count, String size) {
+    return '원본 $count개의 변경 기록($size)이 지금 지워집니다. 되돌릴 수 없어요.';
+  }
+
+  @override
+  String get archiveLimitApply => '줄이고 지우기';
+
+  @override
+  String archivePruned(int count) {
+    return '보관함 상한을 넘어 오래된 원본 $count개의 기록을 지웠어요';
+  }
+
+  @override
+  String get archiveImport => '가져오기…';
+
+  @override
+  String get archiveExport => '다른 컴퓨터로 옮기게 내보내기';
+
+  @override
+  String archiveExportTitle(String name) {
+    return '$name 변경 기록 내보내기';
+  }
+
+  @override
+  String archiveExportBody(String summary) {
+    return '$summary을(를) zip 파일 하나로 묶습니다. 다른 컴퓨터의 설정 → 변경 보관함 → [가져오기]로 들여오면 이어서 쓸 수 있어요.';
+  }
+
+  @override
+  String archiveIncludeSource(String size) {
+    return '원본 파일도 넣기 ($size)';
+  }
+
+  @override
+  String get archiveIncludeSourceMissing => '원본 파일도 넣기 (원본을 찾을 수 없음)';
+
+  @override
+  String get archiveIncludeSourceHint =>
+      '옮길 컴퓨터에 원본이 없으면 넣으세요. 가져올 때 zip 옆에 풀립니다.';
+
+  @override
+  String get archiveExportAction => '내보내기';
+
+  @override
+  String archiveBundleName(String name) {
+    return '$name 변경 기록.zip';
+  }
+
+  @override
+  String get archiveExporting => '내보내는 중…';
+
+  @override
+  String get archiveImporting => '가져오는 중…';
+
+  @override
+  String archiveExported(String path) {
+    return '내보냈어요: $path';
+  }
+
+  @override
+  String archiveExportFailed(String message) {
+    return '내보내지 못했어요: $message';
+  }
+
+  @override
+  String archiveImported(String name, int count) {
+    return '$name: 변경 $count개를 가져왔어요.';
+  }
+
+  @override
+  String archiveImportSkipped(int count) {
+    return '이미 있는 $count개는 건너뛰었어요.';
+  }
+
+  @override
+  String archiveImportExtracted(String path) {
+    return '원본을 $path에 풀었어요. 그 파일을 열면 이어서 쓸 수 있어요.';
+  }
+
+  @override
+  String archiveImportLinked(String path) {
+    return '이 컴퓨터의 원본($path)에 연결했어요.';
+  }
+
+  @override
+  String get archiveImportNoSource =>
+      '원본이 이 컴퓨터에 없어요. 같은 원본 파일을 열면 이 기록이 이어집니다.';
+
+  @override
+  String archiveImportFailed(String message) {
+    return '가져오지 못했어요: $message';
+  }
 }

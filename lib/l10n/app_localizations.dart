@@ -1849,6 +1849,162 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'보관 위치: {path}'**
   String archiveFolder(String path);
+
+  /// No description provided for @archiveLimit.
+  ///
+  /// In ko, this message translates to:
+  /// **'용량 상한'**
+  String get archiveLimit;
+
+  /// No description provided for @archiveLimitNone.
+  ///
+  /// In ko, this message translates to:
+  /// **'없음'**
+  String get archiveLimitNone;
+
+  /// No description provided for @archiveLimitHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'넘으면 가장 오래전에 반영한 원본의 기록부터 지웁니다 (지금 열어 둔 파일의 기록은 남깁니다).'**
+  String get archiveLimitHint;
+
+  /// No description provided for @archiveLimitConfirmTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'용량 상한을 {limit}(으)로 줄일까요?'**
+  String archiveLimitConfirmTitle(String limit);
+
+  /// No description provided for @archiveLimitConfirmBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본 {count}개의 변경 기록({size})이 지금 지워집니다. 되돌릴 수 없어요.'**
+  String archiveLimitConfirmBody(int count, String size);
+
+  /// No description provided for @archiveLimitApply.
+  ///
+  /// In ko, this message translates to:
+  /// **'줄이고 지우기'**
+  String get archiveLimitApply;
+
+  /// No description provided for @archivePruned.
+  ///
+  /// In ko, this message translates to:
+  /// **'보관함 상한을 넘어 오래된 원본 {count}개의 기록을 지웠어요'**
+  String archivePruned(int count);
+
+  /// No description provided for @archiveImport.
+  ///
+  /// In ko, this message translates to:
+  /// **'가져오기…'**
+  String get archiveImport;
+
+  /// No description provided for @archiveExport.
+  ///
+  /// In ko, this message translates to:
+  /// **'다른 컴퓨터로 옮기게 내보내기'**
+  String get archiveExport;
+
+  /// No description provided for @archiveExportTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name} 변경 기록 내보내기'**
+  String archiveExportTitle(String name);
+
+  /// No description provided for @archiveExportBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'{summary}을(를) zip 파일 하나로 묶습니다. 다른 컴퓨터의 설정 → 변경 보관함 → [가져오기]로 들여오면 이어서 쓸 수 있어요.'**
+  String archiveExportBody(String summary);
+
+  /// No description provided for @archiveIncludeSource.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본 파일도 넣기 ({size})'**
+  String archiveIncludeSource(String size);
+
+  /// No description provided for @archiveIncludeSourceMissing.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본 파일도 넣기 (원본을 찾을 수 없음)'**
+  String get archiveIncludeSourceMissing;
+
+  /// No description provided for @archiveIncludeSourceHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'옮길 컴퓨터에 원본이 없으면 넣으세요. 가져올 때 zip 옆에 풀립니다.'**
+  String get archiveIncludeSourceHint;
+
+  /// No description provided for @archiveExportAction.
+  ///
+  /// In ko, this message translates to:
+  /// **'내보내기'**
+  String get archiveExportAction;
+
+  /// No description provided for @archiveBundleName.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name} 변경 기록.zip'**
+  String archiveBundleName(String name);
+
+  /// No description provided for @archiveExporting.
+  ///
+  /// In ko, this message translates to:
+  /// **'내보내는 중…'**
+  String get archiveExporting;
+
+  /// No description provided for @archiveImporting.
+  ///
+  /// In ko, this message translates to:
+  /// **'가져오는 중…'**
+  String get archiveImporting;
+
+  /// No description provided for @archiveExported.
+  ///
+  /// In ko, this message translates to:
+  /// **'내보냈어요: {path}'**
+  String archiveExported(String path);
+
+  /// No description provided for @archiveExportFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'내보내지 못했어요: {message}'**
+  String archiveExportFailed(String message);
+
+  /// No description provided for @archiveImported.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name}: 변경 {count}개를 가져왔어요.'**
+  String archiveImported(String name, int count);
+
+  /// No description provided for @archiveImportSkipped.
+  ///
+  /// In ko, this message translates to:
+  /// **'이미 있는 {count}개는 건너뛰었어요.'**
+  String archiveImportSkipped(int count);
+
+  /// No description provided for @archiveImportExtracted.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본을 {path}에 풀었어요. 그 파일을 열면 이어서 쓸 수 있어요.'**
+  String archiveImportExtracted(String path);
+
+  /// No description provided for @archiveImportLinked.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 컴퓨터의 원본({path})에 연결했어요.'**
+  String archiveImportLinked(String path);
+
+  /// No description provided for @archiveImportNoSource.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본이 이 컴퓨터에 없어요. 같은 원본 파일을 열면 이 기록이 이어집니다.'**
+  String get archiveImportNoSource;
+
+  /// No description provided for @archiveImportFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'가져오지 못했어요: {message}'**
+  String archiveImportFailed(String message);
 }
 
 class _AppLocalizationsDelegate

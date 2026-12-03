@@ -137,7 +137,16 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     바뀐 경우는 지문이 못 잡는다). 반영하면 `newEditPath`에 쓰고 `addEdit`, 지우거나 실행 취소로 버리면 `removeEdit`(파일로 찾는다 —
     번호는 다시 쓰인다). 앱을 열 때 `sweepOrphans`가 기록에 없는 파일·`.partial`을 지운다. 설정 창의 "변경 보관함" 구역
     (`archive_section.dart`, `EditArchiveScope`)에서 크기·원본별 목록·지우기·원본 없는 기록 지우기. 보관함을 열지 못하면(또는
-    테스트) 변경본은 임시 폴더에 두고 화면을 떠날 때 지운다. 다른 컴퓨터로 옮기는 내보내기(프로젝트 zip)는 아직 없다.
+    테스트) 변경본은 임시 폴더에 두고 화면을 떠날 때 지운다.
+    다른 컴퓨터로 옮기기: 보관함 구역의 원본 줄 [내보내기] → 원본 포함 여부 → 저장 창 → `EditArchive.exportSource`가
+    `lib/archive/edit_bundle.dart`의 묶음 zip(`archive` 패키지, 압축 없이 담고 4 GB 넘으면 zip64)을 쓴다: `manifest.json`
+    (형식 `daylight-sound-lab-edits` 판 1, 원본 이름·경로·크기·지문, 칸마다 번호·설명·설정 JSON·노이즈 강도·만든 때·크기) +
+    `edits/edit-N.wav` (+ `source/<이름>`). [가져오기…] → `importBundle`: 같은 크기·지문의 원본 기록이 있으면 그 뒤에 붙이고
+    (만든 때+크기가 같은 칸은 건너뛰어 두 번 가져와도 겹치지 않는다), 없으면 떼어 둔(`#imported:`) 원본으로 적어 두었다가 같은
+    파일을 열면 지문으로 잇는다. 묶음에 원본이 있고 이 컴퓨터에 없으면 zip 옆에 풀어 연결한다. 쓰기·풀기는 `Isolate.run`
+    (isolate로 보내는 클로저가 화면 상태·DB를 잡지 않게 `_runIsolated`를 따로 둔다), `.partial`에 쓰고 이름을 바꾼다.
+    용량 상한: 같은 구역의 드롭다운(없음·2–50 GB, `meta` 표 `limit_bytes`, 스키마 2). 넘으면 마지막 반영이 오래된 원본의 기록부터
+    지운다(`enforceLimit`) — 앱을 열 때, [지금 반영] 뒤(지금 연 파일은 남기고 알림), 상한을 줄일 때(지워질 것을 보이고 확인).
     홈 화면 기록 줄에는 그 파일의 변경 수·크기 합을 칩으로 보인다(`summaryFor`: DB만 읽는 한 번의 질의, 크기는 반영 때 적어 둔 값.
     경로로만 찾으므로 옮겨진 원본은 한 번 열어 다시 연결된 뒤에 보인다).
   - 녹음: `rust/src/engine/record.rs`. 입력 장치(cpal) 콜백이 앞 두 채널을 스테레오 인터리브로 rtrb 링 버퍼(2초)에 넣고

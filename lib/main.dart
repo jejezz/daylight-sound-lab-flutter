@@ -92,6 +92,8 @@ Future<EditArchive?> _openArchive() async {
     final dir = await getApplicationSupportDirectory();
     final archive = EditArchive.open(Directory(p.join(dir.path, 'edits')));
     archive.sweepOrphans();
+    // 상한을 넘은 채로 남아 있으면(지난번 반영 뒤 상한을 줄였는데 꺼졌다 등) 여기서 맞춘다.
+    archive.enforceLimit();
     return archive;
   } on Object catch (e) {
     debugPrint('edit archive unavailable: $e');

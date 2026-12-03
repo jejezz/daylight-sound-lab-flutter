@@ -230,6 +230,12 @@ abstract final class AppIcons {
     IconData(0xeaf0, fontFamily: _family),
   );
 
+  /// `downloadSimple`
+  static const archiveImport = AppIconData(
+    IconData(0xe20d, fontFamily: _family),
+    IconData(0xe20c, fontFamily: _family),
+  );
+
   /// `caretLeft`
   static const chevronLeft = AppIconData(
     IconData(0xe139, fontFamily: _family),
