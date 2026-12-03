@@ -177,6 +177,36 @@ void main() {
     await _close(tester);
   });
 
+  testWidgets('effects are applied with the filters (not previewed) and the history shows the gain used', (tester) async {
+    final engine = FakeAudioEngine()..exportGainDb = 4.24;
+    await _open(tester, engine);
+    final first = engine.last!;
+    await _tap(tester, 'filterPreview');
+    await _tap(tester, 'accordion_effects');
+    expect(find.text('Not heard in the preview. Press Apply now to apply them.'), findsOneWidget);
+    await _tap(tester, 'stage_normalizeLoudness_switch');
+    await _tap(tester, 'stage_fade_switch');
+    expect(first.filters, isEmpty, reason: 'effects are not put on playback');
+
+    // 이펙트만 켜도 반영할 것이 있다.
+    await _tap(tester, 'filterApply');
+    final req = engine.exportRequests.single;
+    expect(req.filters, isEmpty);
+    expect(req.effects.map((e) => e.kind), [FilterKind.normalizeLoudness, FilterKind.fade]);
+    expect(req.effects.first['target'], -16);
+    expect(
+      find.descendant(of: find.byKey(const ValueKey('historyEntry_1')), matching: find.textContaining('−16 LUFS (+4.2 dB)')),
+      findsOneWidget,
+    );
+
+    // 칸을 고르면 이펙트 설정도 돌아온다.
+    await _tap(tester, 'historyEntry_0');
+    expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_fade_switch'))).value, isFalse);
+    await _tap(tester, 'historyEntry_1');
+    expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_fade_switch'))).value, isTrue);
+    await _close(tester);
+  });
+
   testWidgets('a value the engine refuses turns preview off and says why', (tester) async {
     final engine = FakeAudioEngine();
     await _open(tester, engine);

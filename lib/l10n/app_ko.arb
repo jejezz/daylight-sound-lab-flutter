@@ -436,6 +436,32 @@
     }
   },
   "dockTitle": "소리 다듬기",
+  "dockEffects": "이펙트",
+  "effectsHint": "파일 전체를 재서 거는 효과예요. [지금 반영]이나 내보내기를 할 때 적용돼요.",
+  "effectsPreviewHint": "미리듣기로는 들리지 않아요. [지금 반영]을 누르면 적용돼요.",
+  "filterNormalizePeak": "피크 정규화",
+  "filterNormalizeLoudness": "음량 정규화 (LUFS)",
+  "filterFade": "페이드 인·아웃",
+  "paramTarget": "목표",
+  "paramFadeIn": "페이드 인",
+  "paramFadeOut": "페이드 아웃",
+  "presetPodcast": "팟캐스트",
+  "normalizeGain": "{db} dB",
+  "@normalizeGain": {
+    "placeholders": {
+      "db": {
+        "type": "String"
+      }
+    }
+  },
+  "normalizeGainLimited": "{db} dB, 피크 한도",
+  "@normalizeGainLimited": {
+    "placeholders": {
+      "db": {
+        "type": "String"
+      }
+    }
+  },
   "filterApplying": "반영하는 중… {percent}%",
   "@filterApplying": {
     "placeholders": {

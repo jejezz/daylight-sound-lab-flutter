@@ -17,6 +17,7 @@ use flacenc::source::{Context as FlacContext, Fill, FrameBuf};
 
 use super::denoise::Denoiser;
 use super::filters::{Chain, Stage};
+use super::loudness::{normalize_gain, Fade, Meter, Normalize, Post};
 use super::resample::Resampler;
 use super::source::Source;
 
@@ -44,6 +45,10 @@ pub struct ExportSpec {
     pub noise: Option<(Vec<f32>, f32)>,
     /// 노이즈 감소 뒤, 리샘플 앞에 거는 필터 (게인·EQ·컴프레서·리미터 등). 비면 안 건다.
     pub filters: Vec<Stage>,
+    /// 필터 뒤에 맞추는 음량. 있으면 먼저 한 번 끝까지 처리해 재고(진행률 앞 절반), 그 이득으로 다시 처리해 쓴다.
+    pub normalize: Option<Normalize>,
+    /// 맨 끝의 페이드 인·아웃 (내보내는 범위 기준).
+    pub fade: Fade,
 }
 
 pub struct ExportDone {
@@ -51,6 +56,10 @@ pub struct ExportDone {
     pub sample_rate: u32,
     pub channels: u16,
     pub bytes: u64,
+    /// 정규화로 건 이득 (dB, 정규화가 없으면 0).
+    pub gain_db: f32,
+    /// 피크 천장·상한 때문에 목표까지 올리지 못했다.
+    pub gain_limited: bool,
 }
 
 /// 사용자가 취소했을 때의 오류. 부분 파일은 지워진다.
@@ -116,15 +125,45 @@ fn run(
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(f32),
 ) -> Result<ExportDone> {
-    let mut source = Source::open(src)?;
+    let mut source = open_at(src, spec)?;
     let in_rate = source.info.sample_rate;
     let out_rate = spec.rate.unwrap_or(in_rate);
     // 모노는 모노로, 그 밖은 스테레오로 (디코더가 앞의 두 채널만 준다).
-    let channels: u16 = if source.info.channels == 1 { 1 } else { 2 };
-    if spec.start_frame > 0 {
-        source.seek_frame(spec.start_frame)?;
+    let mono = source.info.channels == 1;
+    let channels: u16 = if mono { 1 } else { 2 };
+    let total_in = spec
+        .frames
+        .or_else(|| {
+            let all = source.info.duration_ms.map(|ms| ms * in_rate as u64 / 1000)?;
+            Some(all.saturating_sub(spec.start_frame))
+        })
+        .filter(|&t| t > 0);
+
+    // 정규화(또는 길이를 모르는데 페이드 아웃)면 먼저 한 번 끝까지 처리해 잰다. 진행률은 앞 절반.
+    let measure = spec.normalize.is_some() || (spec.fade.out_sec > 0.0 && total_in.is_none());
+    let (mut gain_db, mut gain_limited, mut fade_total) = (0.0, false, total_in);
+    if measure {
+        let mut meter = Meter::new(in_rate, mono);
+        let mut pre = Pre::new(spec, in_rate, None)?;
+        let mut first = open_at(src, spec)?;
+        let mut half = |p: f32| progress(p * 0.5);
+        let mut frames = 0u64;
+        read_range(&mut first, spec.frames, total_in, cancel, &mut half, |chunk| {
+            let out = pre.process(chunk);
+            frames += (out.len() / 2) as u64;
+            meter.push(out);
+            Ok(())
+        })?;
+        let tail = pre.finish();
+        frames += (tail.len() / 2) as u64;
+        meter.push(&tail);
+        fade_total = Some(frames);
+        if let Some(mode) = spec.normalize {
+            (gain_db, gain_limited) = normalize_gain(mode, &meter);
+        }
     }
-    let mut pre = Pre::new(spec, in_rate)?;
+    let post = Post::new(in_rate, gain_db, spec.fade, fade_total);
+    let mut pre = Pre::new(spec, in_rate, (!post.is_identity()).then_some(post))?;
     let mut resampler = Resampler::new(in_rate, out_rate)?;
     // 리샘플러의 앞쪽 지연을 잘라 시작이 어긋나지 않게 한다.
     let mut skip = resampler.delay() as u64;
@@ -135,52 +174,16 @@ fn run(
         Format::Flac => Box::new(FlacSink::new(file, spec.bits, channels, out_rate)?),
     };
 
-    let total_in = spec
-        .frames
-        .or_else(|| {
-            let all = source.info.duration_ms.map(|ms| ms * in_rate as u64 / 1000)?;
-            Some(all.saturating_sub(spec.start_frame))
-        })
-        .filter(|&t| t > 0);
-    let mut left = spec.frames.unwrap_or(u64::MAX);
-    let mut in_frames: u64 = 0;
-    let mut last_pct: i32 = -1;
-    let mut buf = Vec::new();
     let mut stage_b = Vec::new();
     let mut produced: u64 = 0; // 리샘플러가 내놓은 프레임 (지연 포함)
-
-    // 한 덩어리를 노이즈 감소 → 필터 → 리샘플 → 출력 순으로 흘린다.
-    let mut push = |chunk: &[f32], pre: &mut Pre, resampler: &mut Resampler, sink: &mut Box<dyn Sink>, skip: &mut u64| -> Result<()> {
+    let mut rest = |p: f32| progress(if measure { 0.5 + p * 0.5 } else { p });
+    // 한 덩어리를 노이즈 감소 → 필터 → 정규화·페이드 → 리샘플 → 출력 순으로 흘린다.
+    let in_frames = read_range(&mut source, spec.frames, total_in, cancel, &mut rest, |chunk| {
         let processed = pre.process(chunk);
         stage_b.clear();
         resampler.process(processed, &mut stage_b)?;
-        drain(&mut stage_b, &mut produced, skip, None, sink)
-    };
-
-    while left > 0 {
-        if cancel.load(Ordering::Relaxed) {
-            return Err(Cancelled.into());
-        }
-        buf.clear();
-        if !source.read_stereo(&mut buf)? {
-            break;
-        }
-        let available = (buf.len() / 2) as u64;
-        let take = left.min(available) as usize;
-        left = left.saturating_sub(available);
-        in_frames += take as u64;
-        push(&buf[..take * 2], &mut pre, &mut resampler, &mut sink, &mut skip)?;
-        if let Some(t) = total_in {
-            let pct = ((in_frames.min(t) * 100) / t) as i32;
-            if pct != last_pct {
-                last_pct = pct;
-                progress(pct as f32 / 100.0);
-            }
-        }
-    }
-    if cancel.load(Ordering::Relaxed) {
-        return Err(Cancelled.into());
-    }
+        drain(&mut stage_b, &mut produced, &mut skip, None, &mut sink)
+    })?;
 
     // 꼬리: 노이즈 감소·필터가 쥐고 있는 프레임을 내보내고, 리샘플러에 무음을 먹여 지연된 끝까지 뽑는다.
     let expected = (in_frames as f64 * out_rate as f64 / in_rate as f64).round() as u64;
@@ -194,20 +197,71 @@ fn run(
 
     let (frames, bytes) = sink.finish()?;
     progress(1.0);
-    Ok(ExportDone { frames, sample_rate: out_rate, channels, bytes })
+    Ok(ExportDone { frames, sample_rate: out_rate, channels, bytes, gain_db, gain_limited })
 }
 
-/// 리샘플 앞 단계: 노이즈 감소 → 필터 체인. 체인의 지연(리미터의 미리 보기)은 앞을 잘라 길이를 맞춘다.
+/// 파일을 열어 내보낼 첫 프레임으로 옮긴다.
+fn open_at(src: &Path, spec: &ExportSpec) -> Result<Source> {
+    let mut source = Source::open(src)?;
+    if spec.start_frame > 0 {
+        source.seek_frame(spec.start_frame)?;
+    }
+    Ok(source)
+}
+
+/// [source]에서 [frames]프레임(None이면 끝까지)을 덩어리로 읽어 [each]에 넘긴다. 읽은 프레임 수를 돌려준다.
+/// [total]을 알면 [progress]에 0..1을 1% 간격으로 알린다. [cancel]이 서면 [Cancelled].
+fn read_range(
+    source: &mut Source,
+    frames: Option<u64>,
+    total: Option<u64>,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(f32),
+    mut each: impl FnMut(&[f32]) -> Result<()>,
+) -> Result<u64> {
+    let mut left = frames.unwrap_or(u64::MAX);
+    let mut in_frames: u64 = 0;
+    let mut last_pct: i32 = -1;
+    let mut buf = Vec::new();
+    while left > 0 {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(Cancelled.into());
+        }
+        buf.clear();
+        if !source.read_stereo(&mut buf)? {
+            break;
+        }
+        let available = (buf.len() / 2) as u64;
+        let take = left.min(available) as usize;
+        left = left.saturating_sub(available);
+        in_frames += take as u64;
+        each(&buf[..take * 2])?;
+        if let Some(t) = total {
+            let pct = ((in_frames.min(t) * 100) / t) as i32;
+            if pct != last_pct {
+                last_pct = pct;
+                progress(pct as f32 / 100.0);
+            }
+        }
+    }
+    if cancel.load(Ordering::Relaxed) {
+        return Err(Cancelled.into());
+    }
+    Ok(in_frames)
+}
+
+/// 리샘플 앞 단계: 노이즈 감소 → 필터 체인 → (정규화 이득·페이드). 체인의 지연(리미터의 미리 보기)은 앞을 잘라 길이를 맞춘다.
 struct Pre {
     denoiser: Option<Denoiser>,
     chain: Option<Chain>,
+    post: Option<Post>,
     /// 아직 잘라 내지 못한 체인 지연 프레임.
     skip: usize,
     out: Vec<f32>,
 }
 
 impl Pre {
-    fn new(spec: &ExportSpec, rate: u32) -> Result<Self> {
+    fn new(spec: &ExportSpec, rate: u32, post: Option<Post>) -> Result<Self> {
         let denoiser = match &spec.noise {
             Some((power, strength)) => Some(
                 Denoiser::new(power.clone(), *strength).context("the noise profile does not fit the denoiser")?,
@@ -216,7 +270,7 @@ impl Pre {
         };
         let chain = if spec.filters.is_empty() { None } else { Some(Chain::new(rate, &spec.filters)?) };
         let skip = chain.as_ref().map_or(0, |c| c.latency());
-        Ok(Self { denoiser, chain, skip, out: Vec::new() })
+        Ok(Self { denoiser, chain, post, skip, out: Vec::new() })
     }
 
     fn process(&mut self, chunk: &[f32]) -> &[f32] {
@@ -230,6 +284,9 @@ impl Pre {
             let cut = self.skip.min(self.out.len() / 2);
             self.skip -= cut;
             self.out.drain(..cut * 2);
+        }
+        if let Some(p) = self.post.as_mut() {
+            p.process(&mut self.out);
         }
         &self.out
     }
@@ -248,6 +305,9 @@ impl Pre {
             let cut = self.skip.min(tail.len() / 2);
             self.skip -= cut;
             tail.drain(..cut * 2);
+        }
+        if let Some(p) = self.post.as_mut() {
+            p.process(&mut tail);
         }
         tail
     }

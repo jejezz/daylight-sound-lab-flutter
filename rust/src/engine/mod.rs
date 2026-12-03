@@ -7,6 +7,7 @@ pub mod denoise;
 pub mod export;
 pub mod filters;
 mod live;
+pub mod loudness;
 mod output;
 mod resample;
 mod source;

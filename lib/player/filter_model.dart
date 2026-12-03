@@ -2,11 +2,31 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
-/// 필터 단계의 종류. 순서가 곧 거는 순서다 (게인 → EQ → 컴프레서 → 리미터; 노이즈 억제는 따로 맨 앞).
-enum FilterKind { gain, highPass, lowPass, bandPass, notch, peak, compressor, limiter }
+/// 필터 단계의 종류. 순서가 곧 거는 순서다 (게인 → EQ → 컴프레서 → 리미터 → 정규화 → 페이드; 노이즈 억제는 따로 맨 앞).
+///
+/// 정규화·페이드는 **이펙트**([isEffect])다: 파일 전체를 보고 걸므로 재생 미리듣기에는 넣지 않고 [지금 반영]으로만 들어간다.
+/// 저장(프리셋·보관함)은 다른 단계와 같이 이름으로 한다.
+enum FilterKind {
+  gain,
+  highPass,
+  lowPass,
+  bandPass,
+  notch,
+  peak,
+  compressor,
+  limiter,
+  normalizePeak,
+  normalizeLoudness,
+  fade;
+
+  bool get isEffect => index >= FilterKind.normalizePeak.index;
+
+  /// 두 정규화는 함께 켜지 않는다.
+  bool get isNormalize => this == normalizePeak || this == normalizeLoudness;
+}
 
 /// 값의 단위. 화면 표기와 슬라이더 모양을 정한다.
-enum ParamUnit { hz, db, ms, ratio, q, order }
+enum ParamUnit { hz, db, ms, ratio, q, order, sec, lufs }
 
 /// 필터 값 하나의 범위와 기본값.
 @immutable
@@ -46,9 +66,12 @@ class ParamSpec {
         return v >= 100 ? v.roundToDouble() : (v * 10).round() / 10;
       case ParamUnit.q:
       case ParamUnit.ratio:
+      case ParamUnit.sec:
         return (v * 10).round() / 10;
       case ParamUnit.db:
         return (v * 10).round() / 10;
+      case ParamUnit.lufs:
+        return (v * 2).round() / 2;
     }
   }
 
@@ -67,6 +90,10 @@ class ParamSpec {
         return 'Q ${_trim(v)}';
       case ParamUnit.order:
         return '${(v / 2 * 12).round()} dB/oct';
+      case ParamUnit.sec:
+        return '${_trim(v)} s';
+      case ParamUnit.lufs:
+        return '${_trim(v).replaceFirst('-', '−')} LUFS';
     }
   }
 
@@ -79,22 +106,10 @@ class ParamSpec {
 /// 단계별 값 목록 (화면의 슬라이더 순서).
 const Map<FilterKind, List<ParamSpec>> filterParams = {
   FilterKind.gain: [ParamSpec('gain', ParamUnit.db, -24, 24, 3)],
-  FilterKind.highPass: [
-    ParamSpec('freq', ParamUnit.hz, 20, 2000, 80, log: true),
-    ParamSpec('order', ParamUnit.order, 2, 8, 4),
-  ],
-  FilterKind.lowPass: [
-    ParamSpec('freq', ParamUnit.hz, 1000, 20000, 12000, log: true),
-    ParamSpec('order', ParamUnit.order, 2, 8, 4),
-  ],
-  FilterKind.bandPass: [
-    ParamSpec('freq', ParamUnit.hz, 100, 8000, 1000, log: true),
-    ParamSpec('q', ParamUnit.q, 0.3, 20, 1, log: true),
-  ],
-  FilterKind.notch: [
-    ParamSpec('freq', ParamUnit.hz, 20, 2000, 50, log: true),
-    ParamSpec('q', ParamUnit.q, 2, 60, 20, log: true),
-  ],
+  FilterKind.highPass: [ParamSpec('freq', ParamUnit.hz, 20, 2000, 80, log: true), ParamSpec('order', ParamUnit.order, 2, 8, 4)],
+  FilterKind.lowPass: [ParamSpec('freq', ParamUnit.hz, 1000, 20000, 12000, log: true), ParamSpec('order', ParamUnit.order, 2, 8, 4)],
+  FilterKind.bandPass: [ParamSpec('freq', ParamUnit.hz, 100, 8000, 1000, log: true), ParamSpec('q', ParamUnit.q, 0.3, 20, 1, log: true)],
+  FilterKind.notch: [ParamSpec('freq', ParamUnit.hz, 20, 2000, 50, log: true), ParamSpec('q', ParamUnit.q, 2, 60, 20, log: true)],
   FilterKind.peak: [
     ParamSpec('freq', ParamUnit.hz, 50, 12000, 1000, log: true),
     ParamSpec('q', ParamUnit.q, 0.3, 10, 1, log: true),
@@ -108,10 +123,12 @@ const Map<FilterKind, List<ParamSpec>> filterParams = {
     ParamSpec('knee', ParamUnit.db, 0, 24, 6),
     ParamSpec('makeup', ParamUnit.db, 0, 24, 0),
   ],
-  FilterKind.limiter: [
-    ParamSpec('ceiling', ParamUnit.db, -12, 0, -1),
-    ParamSpec('release', ParamUnit.ms, 10, 500, 100, log: true),
-  ],
+  FilterKind.limiter: [ParamSpec('ceiling', ParamUnit.db, -12, 0, -1), ParamSpec('release', ParamUnit.ms, 10, 500, 100, log: true)],
+  // 가장 큰 표본을 목표 dBFS로.
+  FilterKind.normalizePeak: [ParamSpec('target', ParamUnit.db, -12, 0, -1)],
+  // 통합 음량(BS.1770)을 목표 LUFS로: −16 팟캐스트·스트리밍, −23 방송(EBU R128). 엔진이 피크를 −1 dBFS 아래로 묶는다.
+  FilterKind.normalizeLoudness: [ParamSpec('target', ParamUnit.lufs, -36, -6, -16)],
+  FilterKind.fade: [ParamSpec('in', ParamUnit.sec, 0, 10, 0.5), ParamSpec('out', ParamUnit.sec, 0, 10, 1)],
 };
 
 /// 엔진에 넘기는 필터 한 단계.
@@ -144,7 +161,11 @@ class FilterStage {
       case FilterKind.compressor:
         return '${f('threshold')} · ${f('ratio')}';
       case FilterKind.limiter:
-        return f('ceiling');
+      case FilterKind.normalizePeak:
+      case FilterKind.normalizeLoudness:
+        return f(kind == FilterKind.limiter ? 'ceiling' : 'target');
+      case FilterKind.fade:
+        return '${f('in')} / ${f('out')}';
     }
   }
 }
@@ -168,32 +189,62 @@ class FilterPreset {
 }
 
 const filterPresets = <FilterPreset>[
-  FilterPreset('voice', noise: true, stages: {
-    FilterKind.highPass: {'freq': 80, 'order': 4},
-    FilterKind.compressor: {'threshold': -18, 'ratio': 3, 'attack': 10, 'release': 120, 'knee': 6, 'makeup': 3},
-    FilterKind.limiter: {'ceiling': -1, 'release': 100},
-  }),
-  FilterPreset('hum50', stages: {
-    FilterKind.notch: {'freq': 50, 'q': 20},
-    FilterKind.highPass: {'freq': 50, 'order': 2},
-  }),
-  FilterPreset('hum60', stages: {
-    FilterKind.notch: {'freq': 60, 'q': 20},
-    FilterKind.highPass: {'freq': 50, 'order': 2},
-  }),
-  FilterPreset('radio', stages: {
-    FilterKind.highPass: {'freq': 300, 'order': 4},
-    FilterKind.lowPass: {'freq': 3400, 'order': 4},
-    FilterKind.compressor: {'threshold': -20, 'ratio': 4, 'attack': 5, 'release': 100, 'knee': 3, 'makeup': 4},
-    FilterKind.limiter: {'ceiling': -1, 'release': 100},
-  }),
-  FilterPreset('muffled', stages: {
-    FilterKind.lowPass: {'freq': 2000, 'order': 4},
-  }),
-  FilterPreset('level', stages: {
-    FilterKind.compressor: {'threshold': -24, 'ratio': 4, 'attack': 10, 'release': 200, 'knee': 6, 'makeup': 6},
-    FilterKind.limiter: {'ceiling': -1, 'release': 100},
-  }),
+  FilterPreset(
+    'voice',
+    noise: true,
+    stages: {
+      FilterKind.highPass: {'freq': 80, 'order': 4},
+      FilterKind.compressor: {'threshold': -18, 'ratio': 3, 'attack': 10, 'release': 120, 'knee': 6, 'makeup': 3},
+      FilterKind.limiter: {'ceiling': -1, 'release': 100},
+    },
+  ),
+  FilterPreset(
+    'hum50',
+    stages: {
+      FilterKind.notch: {'freq': 50, 'q': 20},
+      FilterKind.highPass: {'freq': 50, 'order': 2},
+    },
+  ),
+  FilterPreset(
+    'hum60',
+    stages: {
+      FilterKind.notch: {'freq': 60, 'q': 20},
+      FilterKind.highPass: {'freq': 50, 'order': 2},
+    },
+  ),
+  FilterPreset(
+    'radio',
+    stages: {
+      FilterKind.highPass: {'freq': 300, 'order': 4},
+      FilterKind.lowPass: {'freq': 3400, 'order': 4},
+      FilterKind.compressor: {'threshold': -20, 'ratio': 4, 'attack': 5, 'release': 100, 'knee': 3, 'makeup': 4},
+      FilterKind.limiter: {'ceiling': -1, 'release': 100},
+    },
+  ),
+  FilterPreset(
+    'muffled',
+    stages: {
+      FilterKind.lowPass: {'freq': 2000, 'order': 4},
+    },
+  ),
+  FilterPreset(
+    'level',
+    stages: {
+      FilterKind.compressor: {'threshold': -24, 'ratio': 4, 'attack': 10, 'release': 200, 'knee': 6, 'makeup': 6},
+      FilterKind.limiter: {'ceiling': -1, 'release': 100},
+    },
+  ),
+  // 말소리 녹음을 팟캐스트·스트리밍 음량(−16 LUFS)으로 맞추고 앞뒤를 부드럽게.
+  FilterPreset(
+    'podcast',
+    noise: true,
+    stages: {
+      FilterKind.highPass: {'freq': 80, 'order': 4},
+      FilterKind.compressor: {'threshold': -20, 'ratio': 3, 'attack': 10, 'release': 150, 'knee': 6, 'makeup': 0},
+      FilterKind.normalizeLoudness: {'target': -16},
+      FilterKind.fade: {'in': 0.3, 'out': 0.5},
+    },
+  ),
 ];
 
 /// 필터 체인 설정: 단계마다 켬/끔과 값. 거는 순서는 [FilterKind] 순서로 고정이다.
@@ -210,6 +261,12 @@ class FilterSettings extends ChangeNotifier {
   void setEnabled(FilterKind k, bool on) {
     if (_stages[k]!.enabled == on) return;
     _stages[k]!.enabled = on;
+    // 정규화는 하나만: 다른 쪽을 끈다.
+    if (on && k.isNormalize) {
+      for (final other in FilterKind.values) {
+        if (other != k && other.isNormalize) _stages[other]!.enabled = false;
+      }
+    }
     notifyListeners();
   }
 
@@ -221,18 +278,26 @@ class FilterSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 켜진 단계를 거는 순서대로.
+  /// 켜진 필터 단계(이펙트 제외)를 거는 순서대로. 엔진의 필터 체인·미리듣기에 넘긴다.
   List<FilterStage> stages() => [
-        for (final k in FilterKind.values)
-          if (_stages[k]!.enabled) FilterStage(k, Map.unmodifiable(_stages[k]!.values)),
-      ];
+    for (final k in FilterKind.values)
+      if (!k.isEffect && _stages[k]!.enabled) FilterStage(k, Map.unmodifiable(_stages[k]!.values)),
+  ];
+
+  /// 켜진 이펙트(정규화·페이드). [지금 반영]에서만 건다.
+  List<FilterStage> effects() => [
+    for (final k in FilterKind.values)
+      if (k.isEffect && _stages[k]!.enabled) FilterStage(k, Map.unmodifiable(_stages[k]!.values)),
+  ];
 
   /// 프리셋의 단계를 켜고 값을 넣는다 (나머지는 끈다). 노이즈 억제는 호출한 쪽이 [FilterPreset.noise]로 처리한다.
+  /// 정규화가 둘 다 들어 있으면 음량 정규화만 켠다.
   void applyPreset(FilterPreset preset) {
+    final both = preset.stages.containsKey(FilterKind.normalizePeak) && preset.stages.containsKey(FilterKind.normalizeLoudness);
     for (final k in FilterKind.values) {
       final s = _stages[k]!;
       final given = preset.stages[k];
-      s.enabled = given != null;
+      s.enabled = given != null && !(both && k == FilterKind.normalizePeak);
       for (final p in filterParams[k]!) {
         s.values[p.key] = given?[p.key] ?? p.initial;
       }
@@ -241,10 +306,14 @@ class FilterSettings extends ChangeNotifier {
   }
 
   /// 지금 켜진 단계와 값을 프리셋으로 찍어 둔다 ([noise]는 노이즈 억제를 켤지).
-  FilterPreset snapshot(String id, {required bool noise}) => FilterPreset(id, noise: noise, stages: {
-        for (final k in FilterKind.values)
-          if (_stages[k]!.enabled) k: Map.of(_stages[k]!.values),
-      });
+  FilterPreset snapshot(String id, {required bool noise}) => FilterPreset(
+    id,
+    noise: noise,
+    stages: {
+      for (final k in FilterKind.values)
+        if (_stages[k]!.enabled) k: Map.of(_stages[k]!.values),
+    },
+  );
 
   /// 모두 끄고 기본값으로.
   void reset() => applyPreset(const FilterPreset('none'));

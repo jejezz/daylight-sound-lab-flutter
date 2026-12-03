@@ -694,6 +694,7 @@ fn wire__crate__api__player__ExportJob_run_impl(
             let api_strength = <f32>::sse_decode(&mut deserializer);
             let api_filters =
                 <Vec<crate::api::player::EngineFilterStage>>::sse_decode(&mut deserializer);
+            let api_effects = <crate::api::player::EngineEffects>::sse_decode(&mut deserializer);
             let api_events = <StreamSink<
                 crate::api::player::EngineExportEvent,
                 flutter_rust_bridge::for_generated::SseCodec,
@@ -728,6 +729,7 @@ fn wire__crate__api__player__ExportJob_run_impl(
                             api_noise_power,
                             api_strength,
                             api_filters,
+                            api_effects,
                             api_events,
                         );
                     })?;
@@ -1145,6 +1147,22 @@ impl SseDecode for crate::api::player::EngineAudioInfo {
     }
 }
 
+impl SseDecode for crate::api::player::EngineEffects {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_normalize = <crate::api::player::EngineNormalize>::sse_decode(deserializer);
+        let mut var_targetDb = <f32>::sse_decode(deserializer);
+        let mut var_fadeInSec = <f64>::sse_decode(deserializer);
+        let mut var_fadeOutSec = <f64>::sse_decode(deserializer);
+        return crate::api::player::EngineEffects {
+            normalize: var_normalize,
+            target_db: var_targetDb,
+            fade_in_sec: var_fadeInSec,
+            fade_out_sec: var_fadeOutSec,
+        };
+    }
+}
+
 impl SseDecode for crate::api::player::EngineExportEvent {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1181,11 +1199,15 @@ impl SseDecode for crate::api::player::EngineExportResult {
         let mut var_sampleRate = <u32>::sse_decode(deserializer);
         let mut var_channels = <u16>::sse_decode(deserializer);
         let mut var_bytes = <u64>::sse_decode(deserializer);
+        let mut var_gainDb = <f32>::sse_decode(deserializer);
+        let mut var_gainLimited = <bool>::sse_decode(deserializer);
         return crate::api::player::EngineExportResult {
             duration_ms: var_durationMs,
             sample_rate: var_sampleRate,
             channels: var_channels,
             bytes: var_bytes,
+            gain_db: var_gainDb,
+            gain_limited: var_gainLimited,
         };
     }
 }
@@ -1259,6 +1281,19 @@ impl SseDecode for crate::api::player::EngineNoiseProfile {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_power = <Vec<f32>>::sse_decode(deserializer);
         return crate::api::player::EngineNoiseProfile { power: var_power };
+    }
+}
+
+impl SseDecode for crate::api::player::EngineNormalize {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::player::EngineNormalize::Off,
+            1 => crate::api::player::EngineNormalize::Peak,
+            2 => crate::api::player::EngineNormalize::Loudness,
+            _ => unreachable!("Invalid variant for EngineNormalize: {}", inner),
+        };
     }
 }
 
@@ -1612,6 +1647,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineAudioInfo>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::EngineEffects {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.normalize.into_into_dart().into_dart(),
+            self.target_db.into_into_dart().into_dart(),
+            self.fade_in_sec.into_into_dart().into_dart(),
+            self.fade_out_sec.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::player::EngineEffects
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineEffects>
+    for crate::api::player::EngineEffects
+{
+    fn into_into_dart(self) -> crate::api::player::EngineEffects {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::player::EngineExportEvent {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -1663,6 +1721,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::player::EngineExportResult {
             self.sample_rate.into_into_dart().into_dart(),
             self.channels.into_into_dart().into_dart(),
             self.bytes.into_into_dart().into_dart(),
+            self.gain_db.into_into_dart().into_dart(),
+            self.gain_limited.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1773,6 +1833,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineNoiseProfile>
     for crate::api::player::EngineNoiseProfile
 {
     fn into_into_dart(self) -> crate::api::player::EngineNoiseProfile {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::EngineNormalize {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Off => 0.into_dart(),
+            Self::Peak => 1.into_dart(),
+            Self::Loudness => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::player::EngineNormalize
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineNormalize>
+    for crate::api::player::EngineNormalize
+{
+    fn into_into_dart(self) -> crate::api::player::EngineNormalize {
         self
     }
 }
@@ -1979,6 +2061,16 @@ impl SseEncode for crate::api::player::EngineAudioInfo {
     }
 }
 
+impl SseEncode for crate::api::player::EngineEffects {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::player::EngineNormalize>::sse_encode(self.normalize, serializer);
+        <f32>::sse_encode(self.target_db, serializer);
+        <f64>::sse_encode(self.fade_in_sec, serializer);
+        <f64>::sse_encode(self.fade_out_sec, serializer);
+    }
+}
+
 impl SseEncode for crate::api::player::EngineExportEvent {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2012,6 +2104,8 @@ impl SseEncode for crate::api::player::EngineExportResult {
         <u32>::sse_encode(self.sample_rate, serializer);
         <u16>::sse_encode(self.channels, serializer);
         <u64>::sse_encode(self.bytes, serializer);
+        <f32>::sse_encode(self.gain_db, serializer);
+        <bool>::sse_encode(self.gain_limited, serializer);
     }
 }
 
@@ -2077,6 +2171,23 @@ impl SseEncode for crate::api::player::EngineNoiseProfile {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <Vec<f32>>::sse_encode(self.power, serializer);
+    }
+}
+
+impl SseEncode for crate::api::player::EngineNormalize {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::player::EngineNormalize::Off => 0,
+                crate::api::player::EngineNormalize::Peak => 1,
+                crate::api::player::EngineNormalize::Loudness => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 

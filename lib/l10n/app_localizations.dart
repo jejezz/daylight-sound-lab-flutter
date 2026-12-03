@@ -1316,6 +1316,78 @@ abstract class AppLocalizations {
   /// **'소리 다듬기'**
   String get dockTitle;
 
+  /// No description provided for @dockEffects.
+  ///
+  /// In ko, this message translates to:
+  /// **'이펙트'**
+  String get dockEffects;
+
+  /// No description provided for @effectsHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일 전체를 재서 거는 효과예요. [지금 반영]이나 내보내기를 할 때 적용돼요.'**
+  String get effectsHint;
+
+  /// No description provided for @effectsPreviewHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'미리듣기로는 들리지 않아요. [지금 반영]을 누르면 적용돼요.'**
+  String get effectsPreviewHint;
+
+  /// No description provided for @filterNormalizePeak.
+  ///
+  /// In ko, this message translates to:
+  /// **'피크 정규화'**
+  String get filterNormalizePeak;
+
+  /// No description provided for @filterNormalizeLoudness.
+  ///
+  /// In ko, this message translates to:
+  /// **'음량 정규화 (LUFS)'**
+  String get filterNormalizeLoudness;
+
+  /// No description provided for @filterFade.
+  ///
+  /// In ko, this message translates to:
+  /// **'페이드 인·아웃'**
+  String get filterFade;
+
+  /// No description provided for @paramTarget.
+  ///
+  /// In ko, this message translates to:
+  /// **'목표'**
+  String get paramTarget;
+
+  /// No description provided for @paramFadeIn.
+  ///
+  /// In ko, this message translates to:
+  /// **'페이드 인'**
+  String get paramFadeIn;
+
+  /// No description provided for @paramFadeOut.
+  ///
+  /// In ko, this message translates to:
+  /// **'페이드 아웃'**
+  String get paramFadeOut;
+
+  /// No description provided for @presetPodcast.
+  ///
+  /// In ko, this message translates to:
+  /// **'팟캐스트'**
+  String get presetPodcast;
+
+  /// No description provided for @normalizeGain.
+  ///
+  /// In ko, this message translates to:
+  /// **'{db} dB'**
+  String normalizeGain(String db);
+
+  /// No description provided for @normalizeGainLimited.
+  ///
+  /// In ko, this message translates to:
+  /// **'{db} dB, 피크 한도'**
+  String normalizeGainLimited(String db);
+
   /// No description provided for @filterApplying.
   ///
   /// In ko, this message translates to:

@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use flutter_rust_bridge::frb;
 
 use crate::engine::filters::{CompressorSpec, Stage};
+use crate::engine::loudness::{Fade, Normalize};
 use crate::engine::{denoise, export, spectrogram};
 use crate::engine::waveform::{self, FRAMES_PER_PEAK};
 use crate::engine::Player;
@@ -257,6 +258,27 @@ pub struct EngineExportResult {
     pub sample_rate: u32,
     pub channels: u16,
     pub bytes: u64,
+    /// 정규화로 건 이득 (dB). 정규화가 없거나 무음이면 0.
+    pub gain_db: f32,
+    /// 피크 천장(음량 정규화는 −1 dBFS)·상한(+60 dB) 때문에 목표까지 올리지 못했다.
+    pub gain_limited: bool,
+}
+
+/// 정규화 방식.
+pub enum EngineNormalize {
+    Off,
+    /// 가장 큰 표본을 `target_db` dBFS로.
+    Peak,
+    /// 통합 음량(BS.1770)을 `target_db` LUFS로. 피크는 −1 dBFS를 넘기지 않는다.
+    Loudness,
+}
+
+/// 필터 뒤에 거는 이펙트: 정규화와 페이드 (파일 전체를 봐야 해서 미리듣기에는 없다).
+pub struct EngineEffects {
+    pub normalize: EngineNormalize,
+    pub target_db: f32,
+    pub fade_in_sec: f64,
+    pub fade_out_sec: f64,
 }
 
 /// 출력 형식.
@@ -386,6 +408,7 @@ impl ExportJob {
         noise_power: Vec<f32>,
         strength: f32,
         filters: Vec<EngineFilterStage>,
+        effects: EngineEffects,
         events: crate::frb_generated::StreamSink<EngineExportEvent>,
     ) {
         let outcome = (|| -> anyhow::Result<EngineExportResult> {
@@ -404,6 +427,12 @@ impl ExportJob {
                 rate: (rate > 0).then_some(rate),
                 noise,
                 filters: filters.into_iter().map(Stage::from).collect(),
+                normalize: match effects.normalize {
+                    EngineNormalize::Off => None,
+                    EngineNormalize::Peak => Some(Normalize::Peak { target_db: effects.target_db }),
+                    EngineNormalize::Loudness => Some(Normalize::Loudness { target_lufs: effects.target_db }),
+                },
+                fade: Fade { in_sec: effects.fade_in_sec.max(0.0), out_sec: effects.fade_out_sec.max(0.0) },
             };
             let mut progress = |p: f32| {
                 let _ = events.add(EngineExportEvent { progress: p, ..EngineExportEvent::new(EngineExportState::Progress) });
@@ -420,6 +449,8 @@ impl ExportJob {
                 sample_rate: done.sample_rate,
                 channels: done.channels,
                 bytes: done.bytes,
+                gain_db: done.gain_db,
+                gain_limited: done.gain_limited,
             })
         })();
         let last = match outcome {

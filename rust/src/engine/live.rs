@@ -106,7 +106,7 @@ impl LiveFilters {
 
     /// 인터리브 스테레오 [buf]([BLOCK_FRAMES] 프레임 이하)를 제자리에서 처리한다.
     pub fn process(&mut self, buf: &mut [f32]) {
-        debug_assert!(buf.len() <= self.old.len() && buf.len() % 2 == 0);
+        debug_assert!(buf.len() <= self.old.len() && buf.len().is_multiple_of(2));
         let Some((mut prev, mut left)) = self.fading.take() else {
             if let Some(c) = self.current.as_mut() {
                 c.process(buf);

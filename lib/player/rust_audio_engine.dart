@@ -139,6 +139,7 @@ class RustAudioEngine implements AudioEngine {
     NoiseProfile? noise,
     double strength = 0.5,
     List<FilterStage> filters = const [],
+    List<FilterStage> effects = const [],
   }) {
     final job = rust.ExportJob();
     final task = ExportTask(onCancel: job.cancel);
@@ -157,6 +158,7 @@ class RustAudioEngine implements AudioEngine {
           noisePower: noise?.power ?? Float32List(0),
           strength: strength,
           filters: [for (final f in filters) _toEngineStage(f)],
+          effects: _toEngineEffects(effects),
         )
         .listen(
           (e) {
@@ -171,6 +173,8 @@ class RustAudioEngine implements AudioEngine {
                     sampleRate: r.sampleRate,
                     channels: r.channels,
                     bytes: r.bytes.toInt(),
+                    gainDb: r.gainDb,
+                    gainLimited: r.gainLimited,
                   ),
                 );
               case rust.EngineExportState.cancelled:
@@ -198,6 +202,9 @@ rust.EngineFilterStage _toEngineStage(FilterStage f) {
       FilterKind.peak => rust.EngineFilterKind.peak,
       FilterKind.compressor => rust.EngineFilterKind.compressor,
       FilterKind.limiter => rust.EngineFilterKind.limiter,
+      FilterKind.normalizePeak ||
+      FilterKind.normalizeLoudness ||
+      FilterKind.fade => throw ArgumentError.value(f.kind, 'kind', 'effects go through EngineEffects'),
     },
     freq: has('freq'),
     q: has('q'),
@@ -210,6 +217,24 @@ rust.EngineFilterStage _toEngineStage(FilterStage f) {
     kneeDb: has('knee'),
     makeupDb: has('makeup'),
     ceilingDb: has('ceiling'),
+  );
+}
+
+/// 정규화(음량이 우선, 둘은 함께 켜지지 않는다)와 페이드를 엔진의 한 구조체로 묶는다.
+rust.EngineEffects _toEngineEffects(List<FilterStage> effects) {
+  FilterStage? of(FilterKind k) => effects.where((e) => e.kind == k).firstOrNull;
+  final loud = of(FilterKind.normalizeLoudness);
+  final peak = of(FilterKind.normalizePeak);
+  final fade = of(FilterKind.fade);
+  return rust.EngineEffects(
+    normalize: loud != null
+        ? rust.EngineNormalize.loudness
+        : peak != null
+        ? rust.EngineNormalize.peak
+        : rust.EngineNormalize.off,
+    targetDb: (loud ?? peak)?['target'] ?? 0,
+    fadeInSec: fade?['in'] ?? 0,
+    fadeOutSec: fade?['out'] ?? 0,
   );
 }
 

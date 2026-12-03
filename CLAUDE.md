@@ -57,7 +57,9 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     진행률 → Done/Cancelled/Failed 중 하나) → `export::export`(`rust/src/engine/export.rs`). Dart는 `AudioEngine.exportAudio`가
     곧바로 돌려주는 `ExportTask`(`progress`·`result`·`cancel()`)로 받는다. 진행 중에는 도구 줄의 단추가 "내보내는 중… N% [중지]"로
     바뀌고, 화면을 떠나면 자동으로 취소한다. 재생은 계속된다.
-    파이프라인: `Source` 디코드 → (노이즈 감소 `Denoiser`) → (샘플레이트 변환 `Resampler`) → 싱크(`WavSink`·`FlacSink`). 모노는
+    파이프라인: `Source` 디코드 → (노이즈 감소 `Denoiser`) → (필터 `Chain`) → (이펙트 `Post`: 정규화 이득 + 페이드) →
+    (샘플레이트 변환 `Resampler`) → 싱크(`WavSink`·`FlacSink`). 정규화하거나 길이를 모르는데 페이드 아웃이 있으면 먼저 한 번
+    끝까지 재고(진행률 0..0.5) 다시 읽어 쓴다(0.5..1). 모노는
     모노로, 그 밖은 스테레오(앞 두 채널). 16비트는 TPDF 디더, 24비트는 16비트 원본이 그대로 보존되고, WAV 32비트는 float(fmt 18 +
     fact). 샘플레이트 변환은 재생과 같은 rubato sinc이고 앞머리 지연(`Resampler::delay`)을 잘라 시작을 맞추고 끝은 무음을 먹여
     뽑은 뒤 `입력프레임×비율`로 자른다(1프레임 안팎 오차가 남는다). FLAC은 flacenc(Apache-2.0)로 4096프레임 블록씩 인코딩해 메모리에는
@@ -74,6 +76,15 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     내보내기 파이프라인(`export.rs`의 `Pre`: `Denoiser` → `Chain`, 리샘플 앞, 지연은 앞을 버리고 끝을 흘려 맞춘다)에 연결했고
     Dart에는 `EngineFilterStage`(평평한 구조체 + `EngineFilterKind`)로 `ExportJob.run(filters)`에 넘긴다. 파일을 바꾸는 것은
     [지금 반영]뿐이다.
+  - 이펙트(정규화·페이드): `rust/src/engine/loudness.rs`. 파일 전체를 재야 하므로 미리듣기에는 없고 [지금 반영]으로만 건다
+    (내보내기 창은 아직 이펙트를 넘기지 않는다). `Meter`는 ITU-R BS.1770-4 음량계(K 가중은 libebur128식 쌍일차 변환 — RBJ
+    셸프로는 0.26 dB 어긋난다; 400 ms 블록·100 ms 간격, 절대 −70·상대 −10 LU 게이트, 모노는 한 채널)와 샘플 피크.
+    `Normalize::Peak`(목표 dBFS)·`Loudness`(목표 LUFS, 피크는 −1 dBFS를 넘지 않게 줄이고 `limited`로 알린다, 이득 상한
+    60 dB, 무음은 0). `Fade`는 sin² 곡선이고 겹치면 비율대로 줄인다. API는 `ExportJob.run(..., effects: EngineEffects)`,
+    결과 `EngineExportResult.gain_db`·`gain_limited`. Dart는 `FilterKind.normalizePeak`·`normalizeLoudness`·`fade`
+    (`isEffect`; 두 정규화는 함께 켜지지 않는다), `FilterSettings.stages()`는 필터만, `effects()`는 이펙트만 돌려준다.
+    필터 독의 아코디언 "이펙트" 칸(`EffectsSection`), 기록 설명에는 건 이득("−16 LUFS (+4.2 dB)")을 적는다.
+    프리셋·보관함 JSON은 종류 이름으로 저장하므로 그대로 담긴다(기본 프리셋 `podcast`).
   - 필터 미리듣기: `rust/src/engine/live.rs`. 같은 `Chain`을 **출력 콜백에서**(리샘플 뒤, 출력 샘플레이트로) 건다 — 디코더 스레드에
     걸면 링 버퍼 0.5초만큼 늦게 들리기 때문이다. `AudioPlayer.set_filters(stages)`(빈 목록이면 끔)가 Dart 스레드에서 체인을 만들어
     잠금 없는 큐(rtrb)로 보내고, 콜백은 옛 체인을 되돌림 큐로 돌려보내 해제는 제어 쪽이 한다(콜백 안 할당·해제 없음 — 그래서

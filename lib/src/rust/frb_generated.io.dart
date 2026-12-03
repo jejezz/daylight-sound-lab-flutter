@@ -79,6 +79,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  EngineEffects dco_decode_box_autoadd_engine_effects(dynamic raw);
+
+  @protected
   EngineExportResult dco_decode_box_autoadd_engine_export_result(dynamic raw);
 
   @protected
@@ -86,6 +89,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EngineAudioInfo dco_decode_engine_audio_info(dynamic raw);
+
+  @protected
+  EngineEffects dco_decode_engine_effects(dynamic raw);
 
   @protected
   EngineExportEvent dco_decode_engine_export_event(dynamic raw);
@@ -107,6 +113,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EngineNoiseProfile dco_decode_engine_noise_profile(dynamic raw);
+
+  @protected
+  EngineNormalize dco_decode_engine_normalize(dynamic raw);
 
   @protected
   EnginePeaks dco_decode_engine_peaks(dynamic raw);
@@ -223,6 +232,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  EngineEffects sse_decode_box_autoadd_engine_effects(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   EngineExportResult sse_decode_box_autoadd_engine_export_result(
     SseDeserializer deserializer,
   );
@@ -232,6 +246,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EngineAudioInfo sse_decode_engine_audio_info(SseDeserializer deserializer);
+
+  @protected
+  EngineEffects sse_decode_engine_effects(SseDeserializer deserializer);
 
   @protected
   EngineExportEvent sse_decode_engine_export_event(
@@ -265,6 +282,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineNoiseProfile sse_decode_engine_noise_profile(
     SseDeserializer deserializer,
   );
+
+  @protected
+  EngineNormalize sse_decode_engine_normalize(SseDeserializer deserializer);
 
   @protected
   EnginePeaks sse_decode_engine_peaks(SseDeserializer deserializer);
@@ -396,6 +416,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_engine_effects(
+    EngineEffects self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_engine_export_result(
     EngineExportResult self,
     SseSerializer serializer,
@@ -409,6 +435,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     EngineAudioInfo self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_engine_effects(EngineEffects self, SseSerializer serializer);
 
   @protected
   void sse_encode_engine_export_event(
@@ -449,6 +478,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_engine_noise_profile(
     EngineNoiseProfile self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_engine_normalize(
+    EngineNormalize self,
     SseSerializer serializer,
   );
 

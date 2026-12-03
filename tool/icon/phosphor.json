@@ -42,5 +42,6 @@
   "add": "plus",
   "original": "fileAudio",
   "edited": "pencilSimple",
-  "listen": "headphones"
+  "listen": "headphones",
+  "effects": "magicWand"
 }

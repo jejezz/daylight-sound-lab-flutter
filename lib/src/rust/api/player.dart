@@ -130,6 +130,7 @@ abstract class ExportJob implements RustOpaqueInterface {
     required List<double> noisePower,
     required double strength,
     required List<EngineFilterStage> filters,
+    required EngineEffects effects,
   });
 }
 
@@ -167,6 +168,38 @@ class EngineAudioInfo {
           channels == other.channels &&
           bitsPerSample == other.bitsPerSample &&
           durationMs == other.durationMs;
+}
+
+/// 필터 뒤에 거는 이펙트: 정규화와 페이드 (파일 전체를 봐야 해서 미리듣기에는 없다).
+class EngineEffects {
+  final EngineNormalize normalize;
+  final double targetDb;
+  final double fadeInSec;
+  final double fadeOutSec;
+
+  const EngineEffects({
+    required this.normalize,
+    required this.targetDb,
+    required this.fadeInSec,
+    required this.fadeOutSec,
+  });
+
+  @override
+  int get hashCode =>
+      normalize.hashCode ^
+      targetDb.hashCode ^
+      fadeInSec.hashCode ^
+      fadeOutSec.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineEffects &&
+          runtimeType == other.runtimeType &&
+          normalize == other.normalize &&
+          targetDb == other.targetDb &&
+          fadeInSec == other.fadeInSec &&
+          fadeOutSec == other.fadeOutSec;
 }
 
 /// 내보내기 중 흘러오는 소식. [state]에 따라 [progress](0..1)·[result]·[message]가 채워진다.
@@ -208,11 +241,19 @@ class EngineExportResult {
   final int channels;
   final BigInt bytes;
 
+  /// 정규화로 건 이득 (dB). 정규화가 없거나 무음이면 0.
+  final double gainDb;
+
+  /// 피크 천장(음량 정규화는 −1 dBFS)·상한(+60 dB) 때문에 목표까지 올리지 못했다.
+  final bool gainLimited;
+
   const EngineExportResult({
     required this.durationMs,
     required this.sampleRate,
     required this.channels,
     required this.bytes,
+    required this.gainDb,
+    required this.gainLimited,
   });
 
   @override
@@ -220,7 +261,9 @@ class EngineExportResult {
       durationMs.hashCode ^
       sampleRate.hashCode ^
       channels.hashCode ^
-      bytes.hashCode;
+      bytes.hashCode ^
+      gainDb.hashCode ^
+      gainLimited.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -230,7 +273,9 @@ class EngineExportResult {
           durationMs == other.durationMs &&
           sampleRate == other.sampleRate &&
           channels == other.channels &&
-          bytes == other.bytes;
+          bytes == other.bytes &&
+          gainDb == other.gainDb &&
+          gainLimited == other.gainLimited;
 }
 
 /// 내보내기 소식의 종류. [Progress] 뒤에 Done·Cancelled·Failed 중 하나가 마지막으로 온다.
@@ -334,6 +379,17 @@ class EngineNoiseProfile {
       other is EngineNoiseProfile &&
           runtimeType == other.runtimeType &&
           power == other.power;
+}
+
+/// 정규화 방식.
+enum EngineNormalize {
+  off,
+
+  /// 가장 큰 표본을 `target_db` dBFS로.
+  peak,
+
+  /// 통합 음량(BS.1770)을 `target_db` LUFS로. 피크는 −1 dBFS를 넘기지 않는다.
+  loudness,
 }
 
 /// 파일 전체의 파형 개요. 피크 i는 프레임 [i*frames_per_peak, (i+1)*frames_per_peak)의 최솟값·최댓값이다.

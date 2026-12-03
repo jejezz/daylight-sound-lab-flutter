@@ -126,9 +126,14 @@ class FakeAudioEngine implements AudioEngine {
           bool denoise,
           double strength,
           List<FilterStage> filters,
+          List<FilterStage> effects,
         })
       >[];
   String? exportError;
+
+  /// 내보내기 결과에 넣을 정규화 이득.
+  double exportGainDb = 0;
+  bool exportGainLimited = false;
 
   /// [freeDiskBytes]가 돌려줄 값 (기본: 넉넉하게 1 TB).
   int freeDisk = 1 << 40;
@@ -149,7 +154,16 @@ class FakeAudioEngine implements AudioEngine {
 
   void finishExport() {
     if (writeExportFiles && _lastDest != null) File(_lastDest!).writeAsBytesSync(List.filled(100, 0));
-    lastExport!.complete(const ExportResult(duration: Duration(seconds: 1), sampleRate: 44100, channels: 2, bytes: 100));
+    lastExport!.complete(
+      ExportResult(
+        duration: const Duration(seconds: 1),
+        sampleRate: 44100,
+        channels: 2,
+        bytes: 100,
+        gainDb: exportGainDb,
+        gainLimited: exportGainLimited,
+      ),
+    );
   }
 
   @override
@@ -164,6 +178,7 @@ class FakeAudioEngine implements AudioEngine {
     NoiseProfile? noise,
     double strength = 0.5,
     List<FilterStage> filters = const [],
+    List<FilterStage> effects = const [],
   }) {
     exportRequests.add((
       path: path,
@@ -176,6 +191,7 @@ class FakeAudioEngine implements AudioEngine {
       denoise: noise != null,
       strength: strength,
       filters: filters,
+      effects: effects,
     ));
     exportCancelRequested = false;
     _lastDest = dest;
