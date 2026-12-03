@@ -536,5 +536,6 @@
   "@archiveImportLinked": {"placeholders": {"path": {"type": "String"}}},
   "archiveImportNoSource": "The original isn't on this computer. Open the same original file and this history continues.",
   "archiveImportFailed": "Could not import: {message}",
-  "@archiveImportFailed": {"placeholders": {"message": {"type": "String"}}}
+  "@archiveImportFailed": {"placeholders": {"message": {"type": "String"}}},
+  "archiveImportCancelled": "Import stopped"
 }

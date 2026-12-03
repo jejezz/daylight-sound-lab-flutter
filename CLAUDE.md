@@ -146,6 +146,9 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     (만든 때+크기가 같은 칸은 건너뛰어 두 번 가져와도 겹치지 않는다), 없으면 떼어 둔(`#imported:`) 원본으로 적어 두었다가 같은
     파일을 열면 지문으로 잇는다. 묶음에 원본이 있고 이 컴퓨터에 없으면 zip 옆에 풀어 연결한다. 쓰기·풀기는 `Isolate.run`
     (isolate로 보내는 클로저가 화면 상태·DB를 잡지 않게 `_runIsolated`를 따로 둔다), `.partial`에 쓰고 이름을 바꾼다.
+    진행 막대 옆 [중지](설정 창을 닫아도)는 `BundleCancel`: isolate는 쉬지 않고 돌아 메시지를 못 받으므로 `calloc`한 1바이트를
+    깃발로 함께 보고, 쓰기 핸들(`_WatchedHandle`, 1 MB마다)이 깃발을 보면 `BundleCancelled`를 던져 `.partial`을 지운다. 진행률도
+    이 핸들이 쓴 바이트로 센다. 가져오기를 멈추면 풀던 원본과 빈 기록도 걷어 낸다.
     용량 상한: 같은 구역의 드롭다운(없음·2–50 GB, `meta` 표 `limit_bytes`, 스키마 2). 넘으면 마지막 반영이 오래된 원본의 기록부터
     지운다(`enforceLimit`) — 앱을 열 때, [지금 반영] 뒤(지금 연 파일은 남기고 알림), 상한을 줄일 때(지워질 것을 보이고 확인).
     홈 화면 기록 줄에는 그 파일의 변경 수·크기 합을 칩으로 보인다(`summaryFor`: DB만 읽는 한 번의 질의, 크기는 반영 때 적어 둔 값.

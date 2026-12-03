@@ -2005,6 +2005,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'가져오지 못했어요: {message}'**
   String archiveImportFailed(String message);
+
+  /// No description provided for @archiveImportCancelled.
+  ///
+  /// In ko, this message translates to:
+  /// **'가져오기를 중지했어요'**
+  String get archiveImportCancelled;
 }
 
 class _AppLocalizationsDelegate

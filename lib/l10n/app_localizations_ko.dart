@@ -1127,4 +1127,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String archiveImportFailed(String message) {
     return '가져오지 못했어요: $message';
   }
+
+  @override
+  String get archiveImportCancelled => '가져오기를 중지했어요';
 }
