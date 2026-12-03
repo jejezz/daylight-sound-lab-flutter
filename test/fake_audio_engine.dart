@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:daylight_sound_lab/player/audio_engine.dart';
@@ -110,22 +111,64 @@ class FakeAudioEngine implements AudioEngine {
   }
 
   /// 내보내기 요청 기록과 결과. 오류는 [exportError]로 낸다.
-  final exportRequests = <({String path, String dest, double start, double span, int bits, bool denoise, double strength})>[];
+  final exportRequests = <({
+    String path,
+    String dest,
+    ExportFormat format,
+    double start,
+    double span,
+    int bits,
+    int rate,
+    bool denoise,
+    double strength
+  })>[];
   String? exportError;
 
+  /// 마지막 내보내기. 테스트가 진행률을 올리거나 [ExportTask.cancel] 호출을 확인한다.
+  ExportTask? lastExport;
+
+  /// 켜 두면 내보내기가 스스로 끝나지 않고 [finishExport]·취소를 기다린다.
+  bool holdExport = false;
+  bool exportCancelRequested = false;
+
+  void finishExport() => lastExport!.complete(const ExportResult(duration: Duration(seconds: 1), sampleRate: 44100, channels: 2, bytes: 100));
+
   @override
-  Future<ExportResult> exportWav(
+  ExportTask exportAudio(
     String path,
     String dest, {
+    required ExportFormat format,
     required double startSec,
     required double spanSec,
     required int bits,
+    int sampleRate = 0,
     NoiseProfile? noise,
     double strength = 0.5,
-  }) async {
-    exportRequests.add((path: path, dest: dest, start: startSec, span: spanSec, bits: bits, denoise: noise != null, strength: strength));
-    if (exportError != null) throw AudioOpenException(exportError!);
-    return const ExportResult(duration: Duration(seconds: 1), sampleRate: 44100, channels: 2, bytes: 100);
+  }) {
+    exportRequests.add((
+      path: path,
+      dest: dest,
+      format: format,
+      start: startSec,
+      span: spanSec,
+      bits: bits,
+      rate: sampleRate,
+      denoise: noise != null,
+      strength: strength,
+    ));
+    exportCancelRequested = false;
+    late final ExportTask task;
+    task = ExportTask(onCancel: () {
+      exportCancelRequested = true;
+      task.fail(const ExportCancelled());
+    });
+    lastExport = task;
+    if (exportError != null) {
+      scheduleMicrotask(() => task.fail(AudioOpenException(exportError!)));
+    } else if (!holdExport) {
+      scheduleMicrotask(finishExport);
+    }
+    return task;
   }
 
   Spectrogram _grid() {

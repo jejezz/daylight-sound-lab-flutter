@@ -16,7 +16,7 @@ void main() {
 
   test('every direct dependency of the engine is listed', () {
     final toml = File('rust/Cargo.toml').readAsStringSync();
-    final deps = RegExp(r'^\[dependencies\]\n((?:.+\n?)+)', multiLine: true).firstMatch(toml)!.group(1)!;
+    final deps = RegExp(r'^\[dependencies\]\r?\n((?:[^\[\r\n].*\r?\n?)+)', multiLine: true).firstMatch(toml)!.group(1)!;
     final names = [for (final m in RegExp(r'^([a-z0-9_-]+)\s*=', multiLine: true).allMatches(deps)) m.group(1)!];
     expect(names, containsAll(['symphonia', 'cpal', 'rubato', 'rtrb', 'flutter_rust_bridge']));
     for (final n in names) {

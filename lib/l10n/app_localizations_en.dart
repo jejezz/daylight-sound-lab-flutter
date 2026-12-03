@@ -423,7 +423,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerExporting => 'Exporting…';
 
   @override
-  String get exportTitle => 'Export as WAV';
+  String get exportTitle => 'Export';
 
   @override
   String get exportScope => 'Range';
@@ -479,4 +479,49 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get playerExportSameFile =>
       'You can\'t overwrite the original. Choose another name.';
+
+  @override
+  String get exportFormatWav => 'WAV';
+
+  @override
+  String get exportFormatFlac => 'FLAC';
+
+  @override
+  String get exportFlacHint =>
+      'Choosing FLAC saves with lossless compression: it sounds identical to WAV and is usually about half the size.';
+
+  @override
+  String get exportBitDepth => 'Bit depth';
+
+  @override
+  String get exportRate => 'Sample rate';
+
+  @override
+  String get exportRateOriginal => 'Original';
+
+  @override
+  String exportRateCurrent(String rate) {
+    return 'Current: $rate kHz';
+  }
+
+  @override
+  String get exportRateHint =>
+      'Choosing a rate other than the original recalculates the audio. Going up loses nothing but adds no new detail.';
+
+  @override
+  String playerExportProgress(int percent) {
+    return 'Exporting… $percent%';
+  }
+
+  @override
+  String get playerExportStop => 'Stop';
+
+  @override
+  String get playerExportCancelled => 'Export stopped';
+
+  @override
+  String get exportScopeHas => 'Selection: yes';
+
+  @override
+  String get exportScopeNone => 'Selection: none';
 }

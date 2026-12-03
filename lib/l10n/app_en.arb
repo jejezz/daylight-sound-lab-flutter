@@ -203,7 +203,7 @@
   "playerNoiseRangeFailed": "The selection is too short or silent. Pick a longer stretch that has only noise.",
   "playerExport": "Export",
   "playerExporting": "Exporting…",
-  "exportTitle": "Export as WAV",
+  "exportTitle": "Export",
   "exportScope": "Range",
   "exportScopeAll": "Whole file",
   "exportScopeSelection": "Selection",
@@ -233,5 +233,32 @@
       }
     }
   },
-  "playerExportSameFile": "You can't overwrite the original. Choose another name."
+  "playerExportSameFile": "You can't overwrite the original. Choose another name.",
+  "exportFormatWav": "WAV",
+  "exportFormatFlac": "FLAC",
+  "exportFlacHint": "Choosing FLAC saves with lossless compression: it sounds identical to WAV and is usually about half the size.",
+  "exportBitDepth": "Bit depth",
+  "exportRate": "Sample rate",
+  "exportRateOriginal": "Original",
+  "exportRateCurrent": "Current: {rate} kHz",
+  "@exportRateCurrent": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "exportRateHint": "Choosing a rate other than the original recalculates the audio. Going up loses nothing but adds no new detail.",
+  "playerExportProgress": "Exporting… {percent}%",
+  "@playerExportProgress": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "playerExportStop": "Stop",
+  "playerExportCancelled": "Export stopped",
+  "exportScopeHas": "Selection: yes",
+  "exportScopeNone": "Selection: none"
 }
