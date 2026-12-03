@@ -735,4 +735,56 @@ class AppLocalizationsKo extends AppLocalizations {
   String historyDeleted(String name) {
     return '$name을(를) 삭제했어요';
   }
+
+  @override
+  String historyRestored(int n) {
+    return '보관함에서 변경 기록 $n개를 불러왔어요. 마지막 변경에서 이어 가요.';
+  }
+
+  @override
+  String get settingsSectionArchive => '변경 보관함';
+
+  @override
+  String get archiveHint =>
+      '[지금 반영]으로 만든 변경본은 여기에 보관돼요. 원본을 다시 열면 변경 기록이 되살아나요.';
+
+  @override
+  String archiveUsage(String size, int n) {
+    return '$size · 원본 $n개';
+  }
+
+  @override
+  String get archiveEmpty => '보관된 변경본이 없어요.';
+
+  @override
+  String archiveSourceEdits(int n, String size) {
+    return '변경 $n개 · $size';
+  }
+
+  @override
+  String get archiveMissing => '원본 없음';
+
+  @override
+  String get archiveDeleteSource => '이 파일의 변경본 지우기';
+
+  @override
+  String get archiveDeleteMissing => '원본 없는 기록 모두 지우기';
+
+  @override
+  String archiveDeleteTitle(String name, int n) {
+    return '$name의 변경본 $n개를 지울까요?';
+  }
+
+  @override
+  String archiveDeleteMissingTitle(int n) {
+    return '원본을 찾을 수 없는 기록 $n개를 지울까요?';
+  }
+
+  @override
+  String get archiveDeleteBody => '보관함의 소리 파일과 기록을 지웁니다. 되돌릴 수 없어요.';
+
+  @override
+  String archiveFolder(String path) {
+    return '보관 위치: $path';
+  }
 }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
+import '../archive/edit_archive.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
@@ -56,10 +57,15 @@ class PlayerScreen extends StatefulWidget {
     this.pickSavePath = pickExportSavePath,
     this.userPresets,
     this.memoryInterval = const Duration(seconds: 2),
+    this.archive,
   });
 
   /// 내가 만든 필터 프리셋. 없으면 이 화면이 메모리에만 둔다 (테스트).
   final UserPresets? userPresets;
+
+  /// 변경본 보관함. 있으면 변경본을 그곳에 두고 다음에 원본을 열 때 기록을 되살린다.
+  /// 없으면(테스트) 임시 폴더에 두고 화면을 떠날 때 지운다.
+  final EditArchive? archive;
 
   /// 제목줄의 메모리 사용량을 다시 읽는 간격.
   final Duration memoryInterval;
@@ -160,7 +166,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _readMemory() {
     final rss = ProcessInfo.currentRss, peak = ProcessInfo.maxRss;
-    final free = widget.engine.freeDiskBytes(_workDir?.path ?? Directory.systemTemp.path);
+    final free = widget.engine.freeDiskBytes(widget.archive?.root.path ?? _workDir?.path ?? Directory.systemTemp.path);
     if (!mounted || (rss == _rss && peak == _peakRss && free == _freeDisk)) return;
     setState(() {
       _rss = rss;
@@ -193,14 +199,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final stages = _filters.stages();
     final noise = _noiseOn ? _noiseProfile : null;
     if (stages.isEmpty && noise == null) return say(l10n.filterApplyNone);
-    final Directory dir;
+    final String dest;
     try {
-      dir = _workDir ??= Directory.systemTemp.createTempSync('daylight-sound-lab-');
+      dest = _newEditPath();
     } on FileSystemException catch (e) {
       return say(l10n.filterApplyFailed(e.message));
     }
     final bytes = _entryBytes;
-    _freeDisk = widget.engine.freeDiskBytes(dir.path);
+    _freeDisk = widget.engine.freeDiskBytes(p.dirname(dest));
     switch (_history.blockFor(bytes, _freeDisk)) {
       case HistoryBlock.count:
         return say(l10n.historyBlockedCount(EditHistory.hardMaxEdits));
@@ -208,7 +214,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
         return say(l10n.historyBlockedDisk);
       case null:
     }
-    final dest = p.join(dir.path, 'edit-${++_editSerial}.wav');
     final label = _editLabel(l10n, stages, noise != null);
     // 칸을 다시 고르면 필터 독에 되살릴 설정.
     final settings = _filters.snapshot('', noise: noise != null);
@@ -250,8 +255,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
         noiseStrength: noise != null ? _noiseStrength : null,
       ),
     );
+    // 새 칸을 먼저 적고 나서 버려진 칸을 지운다 (번호가 같아도 파일로 구분한다).
+    widget.archive?.addEdit(
+      widget.path,
+      number: _history.current.number,
+      label: label,
+      file: dest,
+      bytes: _history.current.bytes,
+      settings: settings,
+      noiseStrength: _history.current.noiseStrength,
+    );
     for (final e in dropped) {
-      _deleteQuietly(e.path);
+      _removeEditFile(e);
     }
     setState(() {
       _applyTask = null;
@@ -260,6 +275,42 @@ class _PlayerScreenState extends State<PlayerScreen> {
     say(l10n.filterApplied(_history.current.number));
     // 노이즈 억제를 구워 넣었으면 새 사본에는 다시 걸지 않는다.
     await _switchSession(keepNoise: noise == null);
+  }
+
+  /// 새 변경본을 쓸 경로: 보관함이 있으면 그 안, 없으면 이 화면의 임시 폴더.
+  String _newEditPath() {
+    final archived = widget.archive?.newEditPath(widget.path);
+    if (archived != null) return archived;
+    final dir = _workDir ??= Directory.systemTemp.createTempSync('daylight-sound-lab-');
+    return p.join(dir.path, 'edit-${++_editSerial}.wav');
+  }
+
+  /// 버리거나 지운 변경본의 파일과 보관함 기록을 지운다.
+  void _removeEditFile(EditEntry e) {
+    final archive = widget.archive;
+    final inTemp = _workDir != null && p.isWithin(_workDir!.path, e.path);
+    if (archive != null && !inTemp) {
+      archive.removeEdit(widget.path, e.path);
+    } else {
+      _deleteQuietly(e.path);
+    }
+  }
+
+  /// 보관함에 남은 이 원본의 변경본들을 기록에 되살리고 마지막 칸에서 이어 간다. 되살린 칸 수.
+  /// initState에서 부르므로 setState 없이 값만 채운다.
+  int _restoreFromArchive() {
+    final archived = widget.archive?.lookup(widget.path) ?? const <ArchivedEdit>[];
+    if (archived.isEmpty) return 0;
+    _history.restore([
+      for (final a in archived)
+        EditEntry(path: a.path, bytes: a.bytes, label: a.label, settings: a.settings, noiseStrength: a.noiseStrength)
+          ..number = a.number,
+    ]);
+    final last = _history.current;
+    if (last.settings != null) _filters.applyPreset(last.settings!);
+    if (last.noiseStrength != null) _noiseStrength = last.noiseStrength!;
+    _leftOpen = true;
+    return archived.length;
   }
 
   void _deleteQuietly(String path) {
@@ -320,7 +371,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _loadEntrySettings(_history.current);
       await _switchSession();
     }
-    _deleteQuietly(entry.path);
+    _removeEditFile(entry);
     if (!mounted) return;
     setState(() {});
     messenger.showSnackBar(SnackBar(content: Text(l10n.historyDeleted(name))));
@@ -389,6 +440,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Future<void> _open() async {
+    final restored = _restoreFromArchive();
     try {
       final session = await widget.engine.open(_workPath);
       if (!mounted) {
@@ -396,6 +448,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
         return;
       }
       setState(() => _session = session);
+      if (restored > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).historyRestored(restored))));
+      }
       session.setVolume(_volume);
       session.play();
       _poll = Timer.periodic(widget.pollInterval, (_) => _refresh());

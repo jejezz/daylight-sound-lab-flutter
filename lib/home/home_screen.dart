@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import '../app_identity.dart';
 import '../l10n/app_localizations.dart';
+import '../archive/edit_archive.dart';
 import '../player/audio_engine.dart';
 import '../player/player_screen.dart';
 import '../player/user_presets.dart';
@@ -24,13 +25,16 @@ bool get _isMac => defaultTargetPlatform == TargetPlatform.macOS;
 /// 메인 화면은 항상 위 Drop Zone + 아래 History 두 칸이다 (History가 비어 있어도 칸은 남는다).
 /// 창 어디에 놓아도 받는다 (ui-ux.md §7). 연 파일은 History 맨 위에 오르고, 첫 파일이 재생 화면으로 열린다.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.history, required this.engine, required this.onAbout, this.presets});
+  const HomeScreen({super.key, required this.history, required this.engine, required this.onAbout, this.presets, this.archive});
 
   final FileHistory history;
   final AudioEngine engine;
 
   /// 재생 화면의 "내 프리셋". 없으면(테스트) 재생 화면이 메모리에만 둔다.
   final UserPresets? presets;
+
+  /// 변경본 보관함. 재생 화면에 넘긴다.
+  final EditArchive? archive;
   final VoidCallback onAbout;
 
   @override
@@ -58,7 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // 여러 개를 놓으면 모두 History에 넣고 첫 파일만 연다 (재생 목록은 아직 없다).
     if (audio.isNotEmpty) {
       await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => PlayerScreen(path: audio.first, engine: widget.engine, userPresets: widget.presets)),
+        MaterialPageRoute<void>(builder: (_) => PlayerScreen(path: audio.first, engine: widget.engine, userPresets: widget.presets, archive: widget.archive)),
       );
     }
   }
@@ -132,9 +136,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: AppSpacing.xl),
                       Expanded(
                         child: ListenableBuilder(
-                          listenable: widget.history,
+                          // 보관함이 바뀌면(재생 화면에서 반영·삭제) 줄의 변경 기록 표시도 다시 그린다.
+                          listenable: Listenable.merge([widget.history, widget.archive]),
                           builder: (context, _) => _HistoryView(
                             entries: widget.history.entries,
+                            archive: widget.archive,
                             onOpen: _openEntry,
                             onRemove: (e) => widget.history.remove(e.path),
                             onClear: _clear,
@@ -234,9 +240,12 @@ class _DashedBorderPainter extends CustomPainter {
 
 /// 제목 줄(지우기 버튼) + 목록. 비어 있어도 제목 줄과 칸은 남기고 안내 문구를 둔다.
 class _HistoryView extends StatelessWidget {
-  const _HistoryView({required this.entries, required this.onOpen, required this.onRemove, required this.onClear});
+  const _HistoryView({required this.entries, required this.onOpen, required this.onRemove, required this.onClear, this.archive});
 
   final List<HistoryEntry> entries;
+
+  /// 줄마다 변경 기록 수·크기를 보이려고 읽는다.
+  final EditArchive? archive;
   final void Function(HistoryEntry) onOpen;
   final void Function(HistoryEntry) onRemove;
   final VoidCallback onClear;
@@ -289,6 +298,7 @@ class _HistoryView extends StatelessWidget {
                       separatorBuilder: (_, _) => Divider(height: 1, indent: AppSpacing.lg, endIndent: AppSpacing.lg, color: scheme.outlineVariant),
                       itemBuilder: (context, i) => _HistoryRow(
                         entry: entries[i],
+                        edits: archive?.summaryFor(entries[i].path),
                         onOpen: () => onOpen(entries[i]),
                         onRemove: () => onRemove(entries[i]),
                       ),
@@ -302,9 +312,12 @@ class _HistoryView extends StatelessWidget {
 }
 
 class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({required this.entry, required this.onOpen, required this.onRemove});
+  const _HistoryRow({required this.entry, required this.onOpen, required this.onRemove, this.edits});
 
   final HistoryEntry entry;
+
+  /// 이 파일의 보관된 변경 기록 (없으면 null).
+  final ({int count, int bytes})? edits;
   final VoidCallback onOpen;
   final VoidCallback onRemove;
 
@@ -352,6 +365,28 @@ class _HistoryRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
+              if (edits != null) ...[
+                Container(
+                  key: ValueKey('homeEdits_${entry.path}'),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(AppRadius.tile),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppIcon(AppIcons.edited, size: 14, color: scheme.onSecondaryContainer),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        l10n.archiveSourceEdits(edits!.count, formatFileSize(edits!.bytes)),
+                        style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSecondaryContainer),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+              ],
               Text(meta, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
               IconButton(
                 tooltip: l10n.historyRemove,

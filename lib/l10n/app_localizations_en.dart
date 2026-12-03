@@ -755,4 +755,63 @@ class AppLocalizationsEn extends AppLocalizations {
   String historyDeleted(String name) {
     return 'Deleted $name';
   }
+
+  @override
+  String historyRestored(int n) {
+    return 'Restored $n edits from the archive. Continuing from the latest one.';
+  }
+
+  @override
+  String get settingsSectionArchive => 'Edit archive';
+
+  @override
+  String get archiveHint =>
+      'Edits made with Apply now are kept here. Opening the original again brings its edit history back.';
+
+  @override
+  String archiveUsage(String size, int n) {
+    return '$size · $n originals';
+  }
+
+  @override
+  String get archiveEmpty => 'No archived edits.';
+
+  @override
+  String archiveSourceEdits(int n, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n edits',
+      one: '1 edit',
+    );
+    return '$_temp0 · $size';
+  }
+
+  @override
+  String get archiveMissing => 'Original missing';
+
+  @override
+  String get archiveDeleteSource => 'Delete this file\'s edits';
+
+  @override
+  String get archiveDeleteMissing => 'Delete all with a missing original';
+
+  @override
+  String archiveDeleteTitle(String name, int n) {
+    return 'Delete $n edits of $name?';
+  }
+
+  @override
+  String archiveDeleteMissingTitle(int n) {
+    return 'Delete $n histories whose original is missing?';
+  }
+
+  @override
+  String get archiveDeleteBody =>
+      'This removes the archived audio files and their history. It can\'t be undone.';
+
+  @override
+  String archiveFolder(String path) {
+    return 'Location: $path';
+  }
 }

@@ -98,6 +98,13 @@ class EditHistory extends ChangeNotifier {
     return dropped;
   }
 
+  /// 보관함에서 되살린 변경본들을 원본 뒤에 붙이고 마지막 칸으로 간다 (번호는 [EditEntry.number]에 들어 있다).
+  void restore(Iterable<EditEntry> edits) {
+    _entries.addAll(edits);
+    _index = _entries.length - 1;
+    notifyListeners();
+  }
+
   /// [i]번째 변경본을 기록에서 뺀다 (원본은 뺄 수 없다). 뺀 칸을 돌려주며, 그 파일은 호출한 쪽이 지운다.
   /// 지금 칸을 빼면 바로 앞 칸이 지금 칸이 된다. 뒤의 칸들은 그대로 남는다 (각각 독립된 파일이다).
   EditEntry? remove(int i) {
