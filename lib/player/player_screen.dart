@@ -305,6 +305,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     for (final e in dropped) {
       _removeEditFile(e);
     }
+    // 보관함 용량 상한을 넘으면 오래된 다른 원본의 기록부터 지운다 (지금 파일의 기록은 남긴다).
+    final pruned = widget.archive?.enforceLimit(keepPath: widget.path) ?? 0;
+    if (pruned > 0 && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).archivePruned(pruned))));
+    }
     setState(() {
       _applyTask = null;
       _setDock(left: true, open: true); // 반영하면 기록을 보인다

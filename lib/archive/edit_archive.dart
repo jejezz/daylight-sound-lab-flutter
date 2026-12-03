@@ -7,6 +7,9 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../player/filter_model.dart';
+import 'edit_bundle.dart';
+
+export 'edit_bundle.dart' show BundleException;
 
 /// 보관함에 남은 변경본 하나.
 @immutable
@@ -28,6 +31,23 @@ class ArchivedEdit {
   final int bytes;
   final FilterPreset? settings;
   final double? noiseStrength;
+}
+
+/// 묶음을 들여온 결과.
+@immutable
+class BundleImport {
+  const BundleImport({required this.sourceName, required this.added, required this.skipped, this.sourcePath, this.extractedSource});
+
+  final String sourceName;
+
+  /// 새로 붙인 변경본 수와 이미 있어 건너뛴 수.
+  final int added, skipped;
+
+  /// 이 컴퓨터에서 연결된 원본 경로 (없으면 그 파일을 열 때 이어진다).
+  final String? sourcePath;
+
+  /// 묶음에서 새로 푼 원본 (풀지 않았으면 null).
+  final String? extractedSource;
 }
 
 /// 보관함이 기억하는 원본 하나 (설정 창의 목록).
@@ -63,7 +83,8 @@ class EditArchive extends ChangeNotifier {
     return EditArchive._(db, root);
   }
 
-  static const _schemaVersion = 1;
+  /// 2: 설정을 두는 `meta` 표 (용량 상한).
+  static const _schemaVersion = 2;
 
   /// 지문을 만들 때 읽는 앞뒤 길이.
   static const _fingerprintChunk = 1 << 20;
@@ -94,6 +115,10 @@ class EditArchive extends ChangeNotifier {
         bytes INTEGER NOT NULL,
         created INTEGER NOT NULL,
         PRIMARY KEY (source_id, number)
+      );
+      CREATE TABLE IF NOT EXISTS meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
       );
     ''');
     db.userVersion = _schemaVersion;
@@ -278,6 +303,176 @@ class EditArchive extends ChangeNotifier {
       // 재생 중인 파일 등 — 다음 정리 때 다시 지운다.
     }
     notifyListeners();
+  }
+
+  // ── 용량 상한 ──
+
+  /// 보관함 용량 상한 (바이트, null = 없음). 넘으면 [enforceLimit]이 오래 쓰지 않은 원본의 기록부터 지운다.
+  int? get limitBytes {
+    final r = _db.select("SELECT value FROM meta WHERE key = 'limit_bytes'");
+    return r.isEmpty ? null : int.tryParse(r.first['value'] as String);
+  }
+
+  set limitBytes(int? v) {
+    if (v == null) {
+      _db.execute("DELETE FROM meta WHERE key = 'limit_bytes'");
+    } else {
+      _db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('limit_bytes', ?)", ['$v']);
+    }
+    notifyListeners();
+  }
+
+  /// 상한이 [limit]이면 지워질 원본들 (마지막으로 반영한 때가 오래된 것부터). [keepPath]의 원본은 지우지 않는다.
+  List<ArchivedSource> overLimit(int limit, {String? keepPath}) {
+    var used = usedBytes;
+    if (used <= limit) return const [];
+    final keep = keepPath == null ? null : sourceId(keepPath);
+    final bySize = {for (final s in sources()) s.id: s};
+    final out = <ArchivedSource>[];
+    for (final r in _db.select('SELECT source_id AS id, MAX(created) AS last FROM edits GROUP BY source_id ORDER BY last ASC')) {
+      if (used <= limit) break;
+      final s = bySize[r['id'] as int];
+      if (s == null || s.id == keep) continue;
+      out.add(s);
+      used -= s.bytes;
+    }
+    return out;
+  }
+
+  /// 상한을 넘었으면 오래된 원본의 기록부터 지운다 (지금 열려 있는 [keepPath]는 남긴다). 지운 원본 수.
+  int enforceLimit({String? keepPath}) {
+    final limit = limitBytes;
+    if (limit == null) return 0;
+    final gone = overLimit(limit, keepPath: keepPath);
+    for (final s in gone) {
+      deleteSource(s.id);
+    }
+    return gone.length;
+  }
+
+  // ── 다른 컴퓨터로 옮기기 (zip 묶음, edit_bundle.dart) ──
+
+  /// 원본 [sourceId]의 변경 기록을 [dest]에 zip으로 묶는다. [includeSource]면 원본 파일도 담는다 (원본이 그 자리에 있을 때).
+  Future<void> exportSource(int sourceId, String dest, {bool includeSource = false, void Function(double)? onProgress}) async {
+    final s = _db.select('SELECT path, path_key, size, fingerprint FROM sources WHERE id = ?', [sourceId]);
+    if (s.isEmpty) throw const BundleException('nothing to export');
+    final src = s.first;
+    final path = src['path'] as String;
+    final files = <String, String>{};
+    final edits = <BundleEdit>[];
+    for (final r in _db.select('SELECT * FROM edits WHERE source_id = ? ORDER BY number', [sourceId])) {
+      final file = p.join(_dir(sourceId).path, r['file'] as String);
+      if (!File(file).existsSync()) continue;
+      final entry = 'edits/edit-${r['number']}.wav';
+      files[entry] = file;
+      edits.add(
+        BundleEdit(
+          number: r['number'] as int,
+          label: r['label'] as String,
+          settings: r['settings'] as String?,
+          noiseStrength: (r['noise_strength'] as num?)?.toDouble(),
+          created: r['created'] as int,
+          bytes: r['bytes'] as int,
+          entry: entry,
+        ),
+      );
+    }
+    if (edits.isEmpty) throw const BundleException('nothing to export');
+    String? sourceEntry;
+    final hasSource = !(src['path_key'] as String).startsWith('#') && File(path).existsSync();
+    if (includeSource && hasSource) {
+      sourceEntry = 'source/${p.basename(path)}';
+      files[sourceEntry] = path;
+    }
+    final manifest = BundleManifest(
+      sourceName: p.basename(path),
+      sourcePath: path,
+      size: src['size'] as int,
+      fingerprint: src['fingerprint'] as String,
+      sourceEntry: sourceEntry,
+      edits: edits,
+    );
+    return writeBundle(dest, manifest, files, onProgress: onProgress);
+  }
+
+  /// [zip] 묶음을 들여온다. 같은 원본(크기·지문)이 이미 있으면 그 기록 뒤에 붙이고(같은 칸은 건너뛴다), 없으면 새로 적는다.
+  /// 묶음에 원본이 들어 있고 이 컴퓨터에 그 원본이 없으면 zip 옆 폴더에 풀어 연결한다.
+  /// 원본이 없으면 기록만 들여오고, 나중에 같은 파일을 열면 지문으로 찾아 이어진다.
+  Future<BundleImport> importBundle(String zip, {void Function(double)? onProgress}) async {
+    final m = await readBundleManifest(zip);
+    // 이미 아는 원본인가 (경로가 있든 없든 지문으로).
+    final known = _db.select('SELECT id, path, path_key FROM sources WHERE size = ? AND fingerprint = ?', [m.size, m.fingerprint]);
+    String? localPath;
+    for (final r in known) {
+      final path = r['path'] as String;
+      if (!(r['path_key'] as String).startsWith('#') && File(path).existsSync()) localPath = path;
+    }
+    // 원본 풀기: 이 컴퓨터에 없고 묶음에 있으면.
+    String? extracted;
+    if (localPath == null && m.sourceEntry != null) {
+      final dir = p.dirname(zip);
+      final same = File(p.join(dir, m.sourceName));
+      if (same.existsSync() && same.lengthSync() == m.size && fingerprint(same, m.size) == m.fingerprint) {
+        localPath = same.path;
+      } else {
+        extracted = _uniquePath(dir, m.sourceName);
+        await extractBundle(zip, {m.sourceEntry!: extracted}, onProgress: (f) => onProgress?.call(f * 0.5));
+        localPath = extracted;
+      }
+    }
+    // 원본 id: 파일이 있으면 그 경로로 찾거나(옛 기록을 다시 잇는다) 만들고, 없으면 아는 기록에 붙이거나 떼어 둔 채 새로 적는다.
+    int id;
+    if (localPath != null) {
+      final found = sourceId(localPath, create: true);
+      if (found == null) throw BundleException('cannot read ${p.basename(localPath)}');
+      id = found;
+    } else if (known.isNotEmpty) {
+      id = known.first['id'] as int;
+    } else {
+      _db.execute('INSERT INTO sources (path_key, path, size, mtime, fingerprint) VALUES (?, ?, ?, 0, ?)', [
+        '#imported:${DateTime.now().microsecondsSinceEpoch}',
+        m.sourcePath,
+        m.size,
+        m.fingerprint,
+      ]);
+      id = _db.lastInsertRowId;
+    }
+    // 이미 있는 칸(만든 때·크기가 같다)은 건너뛰고, 새 칸은 지금 번호 뒤에 순서대로 붙인다.
+    final have = {
+      for (final r in _db.select('SELECT created, bytes FROM edits WHERE source_id = ?', [id])) '${r['created']}:${r['bytes']}',
+    };
+    var next = (_db.select('SELECT COALESCE(MAX(number), 0) AS n FROM edits WHERE source_id = ?', [id]).first['n'] as int) + 1;
+    final fresh = [for (final e in m.edits) if (!have.contains('${e.created}:${e.bytes}')) e];
+    final dir = _dir(id)..createSync(recursive: true);
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final targets = {for (final (i, e) in fresh.indexed) e.entry: p.join(dir.path, 'edit-$stamp-$i.wav')};
+    if (fresh.isNotEmpty) {
+      await extractBundle(zip, targets, onProgress: (f) => onProgress?.call(extracted == null ? f : 0.5 + f * 0.5));
+    }
+    for (final e in fresh) {
+      _db.execute(
+        'INSERT INTO edits (source_id, number, label, settings, noise_strength, file, bytes, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [id, next++, e.label, e.settings, e.noiseStrength, p.basename(targets[e.entry]!), e.bytes, e.created],
+      );
+    }
+    _dropIfEmpty(id);
+    notifyListeners();
+    return BundleImport(
+      sourceName: m.sourceName,
+      added: fresh.length,
+      skipped: m.edits.length - fresh.length,
+      sourcePath: localPath,
+      extractedSource: extracted,
+    );
+  }
+
+  static String _uniquePath(String dir, String name) {
+    final stem = p.basenameWithoutExtension(name), ext = p.extension(name);
+    var path = p.join(dir, name);
+    for (var n = 2; File(path).existsSync() || File('$path.partial').existsSync(); n++) {
+      path = p.join(dir, '$stem ($n)$ext');
+    }
+    return path;
   }
 
   /// 원본을 찾을 수 없는 기록을 모두 지운다. 지운 원본 수.

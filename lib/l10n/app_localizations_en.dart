@@ -1054,4 +1054,114 @@ class AppLocalizationsEn extends AppLocalizations {
   String archiveFolder(String path) {
     return 'Location: $path';
   }
+
+  @override
+  String get archiveLimit => 'Size limit';
+
+  @override
+  String get archiveLimitNone => 'None';
+
+  @override
+  String get archiveLimitHint =>
+      'Above it, the histories of the originals edited longest ago are deleted first (the file open now is kept).';
+
+  @override
+  String archiveLimitConfirmTitle(String limit) {
+    return 'Lower the size limit to $limit?';
+  }
+
+  @override
+  String archiveLimitConfirmBody(int count, String size) {
+    return 'The edit histories of $count originals ($size) will be deleted now. This can\'t be undone.';
+  }
+
+  @override
+  String get archiveLimitApply => 'Lower and delete';
+
+  @override
+  String archivePruned(int count) {
+    return 'The archive went over its limit; deleted the histories of $count older originals';
+  }
+
+  @override
+  String get archiveImport => 'Import…';
+
+  @override
+  String get archiveExport => 'Export to move to another computer';
+
+  @override
+  String archiveExportTitle(String name) {
+    return 'Export the edit history of $name';
+  }
+
+  @override
+  String archiveExportBody(String summary) {
+    return 'Packs $summary into one zip file. Import it on another computer from Settings → Edit archive → Import to carry on there.';
+  }
+
+  @override
+  String archiveIncludeSource(String size) {
+    return 'Include the original file ($size)';
+  }
+
+  @override
+  String get archiveIncludeSourceMissing =>
+      'Include the original file (original not found)';
+
+  @override
+  String get archiveIncludeSourceHint =>
+      'Include it if the other computer doesn\'t have the original. It is unpacked next to the zip on import.';
+
+  @override
+  String get archiveExportAction => 'Export';
+
+  @override
+  String archiveBundleName(String name) {
+    return '$name edits.zip';
+  }
+
+  @override
+  String get archiveExporting => 'Exporting…';
+
+  @override
+  String get archiveImporting => 'Importing…';
+
+  @override
+  String archiveExported(String path) {
+    return 'Exported: $path';
+  }
+
+  @override
+  String archiveExportFailed(String message) {
+    return 'Could not export: $message';
+  }
+
+  @override
+  String archiveImported(String name, int count) {
+    return '$name: imported $count edits.';
+  }
+
+  @override
+  String archiveImportSkipped(int count) {
+    return 'Skipped $count already here.';
+  }
+
+  @override
+  String archiveImportExtracted(String path) {
+    return 'Unpacked the original to $path. Open that file to carry on.';
+  }
+
+  @override
+  String archiveImportLinked(String path) {
+    return 'Linked to the original on this computer ($path).';
+  }
+
+  @override
+  String get archiveImportNoSource =>
+      'The original isn\'t on this computer. Open the same original file and this history continues.';
+
+  @override
+  String archiveImportFailed(String message) {
+    return 'Could not import: $message';
+  }
 }
