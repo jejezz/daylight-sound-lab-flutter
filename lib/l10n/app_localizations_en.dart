@@ -1187,4 +1187,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String noiseRebuilt(int number) {
     return 'Rebuilt edit $number from the original';
   }
+
+  @override
+  String get tabList => 'Open tabs';
 }

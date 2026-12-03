@@ -213,8 +213,13 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   파일을 놓거나 열면 재생 화면을 경로(route)로 덮지 않고 탭을 더한다(이미 열린 파일이면 그 탭으로 간다; 여러 개면 모두 탭이 되고
   첫 파일만 재생 — `PlayerScreen.autoPlay`). 탭은 `IndexedStack`이라 안 보이는 탭도 살아서 재생이 이어진다. 재생 중인 탭은 주색
   바탕·스피커 표시(`PlayerHandle.playing`, 화면이 상태를 읽을 때마다 고친다)이고 표시를 누르면 그 탭만 일시정지(`PlayerHandle.pause`).
-  파일 탭이 없으면 탭 줄을 숨긴다. 재생 화면의 [돌아가기]·Esc(`onBack`)는 홈 탭으로 갈 뿐 탭을 닫지 않는다; 닫기는 탭의 ×·가운데
-  클릭·Ctrl/⌘+W(닫으면 재생·내보내기도 멈춘다). Ctrl+Tab·Ctrl+Shift+Tab으로 옮긴다. 드롭은 홈 탭이면 홈 화면(`dropEnabled`),
+  **탭 줄이 앱의 제목줄이다**: 홈·재생 화면은 작업 탭 안에서 제목줄을 그리지 않고(`showAppBar: false`), 탭 줄(`_TabBar`, 40 px,
+  늘 보인다)이 왼쪽에 고정된 [홈](스크롤 밖) + 파일 탭들, 오른쪽 끝에 앱 메모리(`memoryInfo`, RSS 2초마다; 툴팁에 최고치와
+  보고 있는 탭의 작업 사본 크기 `PlayerHandle.workBytes`) · [설정] · [정보]를 둔다. 파일 탭은 같은 폭으로 나눠 최대 220 px에서
+  최소 110 px까지 좁아지고, 그래도 넘치면 가로 스크롤(세로 휠도 가로로 민다) + [▾ 탭 목록](`tabOverflow`, 재생 중이면 스피커)이
+  생긴다. 보고 있는 탭은 늘 화면 안으로 끌어오고, 가려진 탭이 재생 중이면 목록 단추에 점(`tabHiddenPlaying`)을 붙인다.
+  [← 재생] 단추는 없고 Esc(`onBack`)가 홈 탭으로 간다(탭은 닫지 않는다); 닫기는 탭의 ×·가운데 클릭·Ctrl/⌘+W(닫으면 재생·
+  내보내기도 멈춘다). Ctrl+Tab·Ctrl+Shift+Tab으로 옮기고 Ctrl/⌘+,는 어느 탭에서나 설정이다. 드롭은 홈 탭이면 홈 화면(`dropEnabled`),
   재생 탭이면 `Workspace`의 `DropTarget`이 받는다 — 겹친 화면이 둘 다 받지 않게 하나만 켠다. 녹음하러 가면 모든 탭을 멈춘다
   (`HomeScreen.onRecordStart`). `HomeScreen.onOpenFiles`가 없으면(테스트) 예전처럼 재생 화면을 경로로 띄운다.
 - 렌더링은 Impeller를 끄고 Skia를 쓴다: Windows `windows/runner/main.cpp`의

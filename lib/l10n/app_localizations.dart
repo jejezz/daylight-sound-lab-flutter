@@ -2041,6 +2041,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'변경{number}을 원본에서 다시 만들었어요'**
   String noiseRebuilt(int number);
+
+  /// No description provided for @tabList.
+  ///
+  /// In ko, this message translates to:
+  /// **'열린 탭 목록'**
+  String get tabList;
 }
 
 class _AppLocalizationsDelegate

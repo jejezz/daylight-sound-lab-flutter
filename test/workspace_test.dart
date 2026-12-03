@@ -15,8 +15,13 @@ import 'fake_audio_engine.dart';
 late Directory _dir;
 
 /// 작업 탭을 열고 [names] 파일을 기록에 넣는다. 기록의 경로를 돌려준다 (마지막 것이 맨 위).
-Future<List<String>> _openWorkspace(WidgetTester tester, FakeAudioEngine engine, {List<String> names = const ['a.wav', 'b.wav']}) async {
-  tester.view.physicalSize = const Size(1400, 1000);
+Future<List<String>> _openWorkspace(
+  WidgetTester tester,
+  FakeAudioEngine engine, {
+  List<String> names = const ['a.wav', 'b.wav'],
+  Size size = const Size(1400, 1000),
+}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({});
@@ -70,9 +75,13 @@ void main() {
     }
   });
 
-  testWidgets('home has no tab strip until a file is opened', (tester) async {
+  testWidgets('the tab bar is the title bar: home tab, memory, settings and about; no app bars below', (tester) async {
     await _openWorkspace(tester, FakeAudioEngine());
-    expect(find.byKey(const ValueKey('workspaceTabs')), findsNothing);
+    expect(find.byKey(const ValueKey('workspaceTabs')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tabHome')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('workspaceTabs')), matching: find.byKey(const ValueKey('memoryInfo'))), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
     expect(find.byKey(const ValueKey('dropZone')), findsOneWidget);
   });
 
@@ -87,8 +96,10 @@ void main() {
     expect(first.playing, isTrue);
     expect(_key('tabPlaying', a), findsOneWidget);
 
-    // [돌아가기]는 탭을 닫지 않고 홈 탭으로 간다.
-    await tester.tap(find.byKey(const ValueKey('playerBack')));
+    expect(find.byType(AppBar, skipOffstage: false), findsNothing, reason: 'the player draws no title bar of its own');
+    // Esc는 탭을 닫지 않고 홈 탭으로 간다.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
     await tester.pump();
     expect(find.byKey(const ValueKey('dropZone')).hitTestable(), findsOneWidget);
     expect(first.disposed, isFalse);
@@ -146,7 +157,48 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(sa.disposed, isTrue);
-    expect(find.byKey(const ValueKey('workspaceTabs')), findsNothing);
+    expect(find.byKey(const ValueKey('tabHome')), findsOneWidget, reason: 'the bar stays with just the home tab');
     expect(find.byKey(const ValueKey('dropZone')).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('many tabs shrink, then scroll with a tab list; home stays pinned; hidden playing tabs are flagged', (tester) async {
+    final engine = FakeAudioEngine();
+    final names = [for (var i = 0; i < 14; i++) 'track $i.wav'];
+    final paths = (await _openWorkspace(tester, engine, names: names, size: const Size(1400, 2200))).reversed.toList();
+    for (final path in paths.take(3)) {
+      await _openFromHome(tester, path);
+    }
+    // 셋이면 넉넉하다: 넘치지 않아 목록 단추가 없고, 탭은 최대 폭이다.
+    expect(find.byKey(const ValueKey('tabOverflow')), findsNothing);
+    expect(tester.getSize(_key('tab', p.normalize(paths[0]))).width, closeTo(220, 1));
+
+    for (final path in paths.skip(3)) {
+      await _openFromHome(tester, path);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tabOverflow')), findsOneWidget);
+    expect(tester.getSize(_key('tab', p.normalize(paths[0]))).width, closeTo(110, 1));
+    expect(find.byKey(const ValueKey('tabHome')).hitTestable(), findsOneWidget, reason: 'home is pinned outside the scroll');
+    // 마지막에 연 탭(보고 있는 탭)은 화면 안에 있고, 첫 탭은 왼쪽으로 밀려 가려졌다. 둘 다 재생 중이다.
+    expect(_key('tab', p.normalize(paths.last)).hitTestable(), findsOneWidget);
+    expect(_key('tab', p.normalize(paths.first)).hitTestable(), findsNothing);
+    expect(find.byKey(const ValueKey('tabHiddenPlaying')), findsOneWidget);
+
+    // 목록에서 첫 파일을 고르면 그 탭으로 가고 화면 안으로 끌려 온다.
+    await tester.tap(find.byKey(const ValueKey('tabOverflow')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('tabListItem_${p.normalize(paths.first)}')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<PlayerScreen>(find.byType(PlayerScreen)).path, p.normalize(paths.first));
+    expect(_key('tab', p.normalize(paths.first)).hitTestable(), findsOneWidget);
+
+    // 가려진 탭을 모두 멈추면 목록 단추의 점이 사라진다.
+    for (final s in engine.sessions) {
+      s.pause();
+    }
+    await tester.pump(const Duration(milliseconds: 30));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('tabHiddenPlaying')), findsNothing);
+    await _closeAll(tester);
   });
 }

@@ -44,7 +44,11 @@ class HomeScreen extends StatefulWidget {
     this.onOpenFiles,
     this.onRecordStart,
     this.dropEnabled = true,
+    this.showAppBar = true,
   });
+
+  /// 제목줄(앱 이름 · [설정] · [정보])을 그린다. 작업 탭에서는 탭 줄이 제목줄을 대신하므로 끈다.
+  final bool showAppBar;
 
   /// 파일을 놓거나 고르면 부른다 (걸러지지 않은 경로 그대로). 있으면 재생 화면을 직접 띄우지 않고 맡긴다 —
   /// 작업 탭([Workspace])이 기록에 넣고 탭으로 연다. 없으면(테스트) 기록에 넣고 재생 화면을 경로로 띄운다.
@@ -186,7 +190,9 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Focus(
         autofocus: true,
         child: Scaffold(
-          appBar: AppBar(
+          appBar: !widget.showAppBar
+              ? null
+              : AppBar(
             flexibleSpace: const FocusTint(),
             title: const Text(AppIdentity.displayName),
             actions: [

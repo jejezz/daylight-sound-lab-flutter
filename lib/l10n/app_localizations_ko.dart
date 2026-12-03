@@ -1149,4 +1149,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String noiseRebuilt(int number) {
     return '변경$number을 원본에서 다시 만들었어요';
   }
+
+  @override
+  String get tabList => '열린 탭 목록';
 }

@@ -52,9 +52,13 @@ Future<String?> pickExportSavePath(String suggestedName) async {
 class PlayerHandle extends ChangeNotifier {
   bool _playing = false;
   VoidCallback? _pause;
+  int _workBytes = 0;
 
   /// 지금 소리가 나고 있는가.
   bool get playing => _playing;
+
+  /// 이 화면의 변경본(작업 사본)이 디스크에서 차지하는 크기. 탭 줄의 메모리 칩 툴팁에 보인다.
+  int get workBytes => _workBytes;
 
   /// 재생 중이면 일시정지한다 (화면이 아직 열리지 않았으면 아무것도 하지 않는다).
   void pause() => _pause?.call();
@@ -82,7 +86,11 @@ class PlayerScreen extends StatefulWidget {
     this.handle,
     this.autoPlay = true,
     this.onBack,
+    this.showAppBar = true,
   });
+
+  /// 제목줄([← 재생] · 메모리)을 그린다. 작업 탭에서는 탭 줄이 제목줄을 대신하므로 끈다.
+  final bool showAppBar;
 
   /// 탭 줄이 재생 중 표시·멈춤에 쓴다 (없으면 알리지 않는다).
   final PlayerHandle? handle;
@@ -1070,6 +1078,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    widget.handle?._workBytes = _history.usedBytes;
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.space): _togglePlay,
@@ -1085,7 +1094,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
           data: Theme.of(context)
               .copyWith(snackBarTheme: Theme.of(context).snackBarTheme.copyWith(behavior: SnackBarBehavior.floating, width: 440)),
           child: Scaffold(
-            appBar: AppBar(
+            appBar: !widget.showAppBar
+                ? null
+                : AppBar(
               flexibleSpace: const FocusTint(),
               leading: widget.onBack == null
                   ? null
