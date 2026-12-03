@@ -383,11 +383,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerHintTime =>
-      'Wheel zoom · Shift+wheel pan · Shift+drag to select';
+      'Wheel zoom · Shift+wheel pan · Shift+drag to select · drag its ends to adjust';
 
   @override
   String get playerHintFreq =>
-      'Wheel time zoom · Alt+wheel frequency zoom · Shift+wheel pan · Shift+drag to select';
+      'Wheel time zoom · Alt+wheel frequency zoom · Shift+wheel pan · Shift+drag to select · drag its ends to adjust';
 
   @override
   String playerSelectionLength(String seconds) {

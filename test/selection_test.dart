@@ -89,6 +89,54 @@ void main() {
       expect(engine.last!.calls.where((c) => c.startsWith('seek')), hasLength(1));
     });
 
+    testWidgets('dragging an end of the selection (no Shift) adjusts it; away from the ends it only seeks', (tester) async {
+      final engine = FakeAudioEngine();
+      await _open(tester, engine);
+      await _select(tester, 0.25, 0.5);
+      final rect = tester.getRect(find.byKey(const ValueKey('waveform')));
+      final y = rect.center.dy;
+      double x(double f) => rect.left + rect.width * f;
+
+      // 끝(0.5)을 0.75로 끈다: 시작은 그대로.
+      final g = await tester.startGesture(Offset(x(0.5) + 3, y));
+      await g.moveBy(const Offset(30, 0));
+      await g.moveTo(Offset(x(0.75), y));
+      await g.up();
+      await tester.pump();
+      var text = tester.widget<Text>(find.byKey(const ValueKey('selectionRange'))).data!;
+      expect(text, startsWith('0:46.'), reason: text);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('selectionLength'))).data, matches(r'^9[1-4]\.\d\d s$'), reason: '46 s → 92 s');
+      expect(engine.last!.calls.where((c) => c.startsWith('seek')), isEmpty, reason: 'adjusting must not move the playhead');
+
+      // 시작(0.25)을 0.1로 끈다: 끝은 그대로.
+      final g2 = await tester.startGesture(Offset(x(0.25) - 3, y));
+      await g2.moveBy(const Offset(-30, 0));
+      await g2.moveTo(Offset(x(0.1), y));
+      await g2.up();
+      await tester.pump();
+      text = tester.widget<Text>(find.byKey(const ValueKey('selectionRange'))).data!;
+      expect(text, startsWith('0:18.'), reason: text);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('selectionLength'))).data, matches(r'^12[0-1]\.\d\d s$'), reason: '18.5 s → 138.75 s');
+
+      // 끝을 시작 너머로 끌면 순서가 바뀐다.
+      final g3 = await tester.startGesture(Offset(x(0.75), y));
+      await g3.moveBy(const Offset(-30, 0));
+      await g3.moveTo(Offset(x(0.05), y));
+      await g3.up();
+      await tester.pump();
+      text = tester.widget<Text>(find.byKey(const ValueKey('selectionRange'))).data!;
+      expect(text, startsWith('0:09.'), reason: text);
+
+      // 끝에서 먼 곳을 끌면 선택은 그대로, 재생 위치만 옮긴다.
+      final g4 = await tester.startGesture(Offset(x(0.9), y));
+      await g4.moveBy(const Offset(30, 0));
+      await g4.moveTo(Offset(x(0.95), y));
+      await g4.up();
+      await tester.pump();
+      expect(tester.widget<Text>(find.byKey(const ValueKey('selectionRange'))).data, text);
+      expect(engine.last!.calls.where((c) => c.startsWith('seek')), hasLength(1));
+    });
+
     testWidgets('the same selection is painted on the spectrogram too and zoom keeps it', (tester) async {
       await _open(tester, FakeAudioEngine());
       await _select(tester, 0.3, 0.6);

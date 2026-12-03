@@ -46,7 +46,8 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     두 그림에 옅게 칠한다. 카드 아래 `SelectionBar`에서 구간 재생·반복(Dart가 50 ms 폴링으로 끝에 닿으면 시작으로 seek — Rust 쪽 정밀
     반복은 아직 없다)·"노이즈로 사용"(`compute_noise_profile_range` → 그 구간의 창 전체 평균 전력, 한 창(1024프레임)보다 짧거나 무음이면
     오류)·해제. 노이즈 기준이 선택 구간이면 노이즈 줄에 "선택한 구간 기준 [자동으로]"가 뜬다.
-    아직 없는 것: 세로(진폭) 확대, 로그 주파수 축, FFT 크기·창 함수 직접 선택, 선택 구간 끝 끌어 조절, Rust 쪽 정밀 반복.
+    구간 끝은 Shift 없이 끌어 조절한다(`zoom_surface.dart`의 `edgeGrab` 8 px 안이면 잡히고 커서가 바뀌며, 반대쪽 끝을 고정하고 끌기라 넘기면 순서가 바뀐다; 양 끝 위쪽에 손잡이를 그린다).
+    아직 없는 것: 세로(진폭) 확대, 로그 주파수 축, FFT 크기·창 함수 직접 선택, 0점 교차 맞춤, Rust 쪽 정밀 반복.
   - 내보내기: 컨트롤 줄 왼쪽 [내보내기] → 창(`lib/player/export_dialog.dart`: 범위 전체/선택 구간 · 형식 WAV/FLAC · 비트 수
     WAV 16/24/32-float·FLAC 16/24 · 샘플레이트 원본/44.1/48/96 kHz · 노이즈 감소 적용) → 운영체제 저장 창(`file_selector`,
     `PlayerScreen.pickSavePath`로 테스트에서 바꾼다) → `ExportJob.run`(`rust/src/api/player.rs`, 이벤트 스트림 `EngineExportEvent`:

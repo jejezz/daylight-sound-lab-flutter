@@ -371,11 +371,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get playerSpectrogramTitle => '스펙트로그램';
 
   @override
-  String get playerHintTime => '휠 확대 · Shift+휠 이동 · Shift+끌기 구간 선택';
+  String get playerHintTime =>
+      '휠 확대 · Shift+휠 이동 · Shift+끌기 구간 선택 · 구간 끝 끌어 조절';
 
   @override
   String get playerHintFreq =>
-      '휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동 · Shift+끌기 구간 선택';
+      '휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동 · Shift+끌기 구간 선택 · 구간 끝 끌어 조절';
 
   @override
   String playerSelectionLength(String seconds) {

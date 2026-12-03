@@ -415,8 +415,8 @@ class SelectionBar extends StatelessWidget {
         return Container(
           key: const ValueKey('selectionBar'),
           decoration: BoxDecoration(
-            color: scheme.primary.withValues(alpha: 0.08),
-            border: Border(top: BorderSide(color: scheme.outlineVariant)),
+            color: selectionColor(theme.brightness).withValues(alpha: 0.1),
+            border: Border(top: BorderSide(color: selectionColor(theme.brightness), width: 2)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           child: Row(

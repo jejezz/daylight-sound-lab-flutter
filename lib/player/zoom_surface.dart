@@ -11,6 +11,7 @@ import 'view_range.dart';
 ///
 /// - 휠 = 시간 확대/축소 (가리킨 지점 고정), Shift+휠 = 시간 이동, [frequency]가 켜져 있으면 Alt+휠 = 주파수 확대/축소
 ///   (Alt+Shift+휠 = 주파수 이동). 트랙패드는 모으기 = 확대, 두 손가락 밀기 = 이동.
+/// - 고른 구간의 양 끝은 Shift 없이 끌어 조절한다 (끝에서 [edgeGrab] 픽셀 안이면 잡히고 커서가 바뀐다).
 /// - 위치는 항상 파일 전체 기준 비율(0..1)이다. [builder]는 지금 화면에 맞춰 그린다.
 class ZoomSurface extends StatefulWidget {
   const ZoomSurface({
@@ -54,7 +55,12 @@ class ZoomSurface extends StatefulWidget {
   State<ZoomSurface> createState() => _ZoomSurfaceState();
 }
 
+/// 구간 끝을 잡을 수 있는 거리(픽셀).
+const edgeGrab = 8.0;
+
 class _ZoomSurfaceState extends State<ZoomSurface> {
+  /// 누른 순간 잡은 구간 끝의 반대쪽 끝 (0..1). 이 지점을 고정하고 끝을 끈다.
+  double? _grabAnchor;
   double? _drag;
   double? _selectAnchor;
 
@@ -66,6 +72,16 @@ class _ZoomSurfaceState extends State<ZoomSurface> {
   Offset _lastPan = Offset.zero;
 
   ViewRange get _view => widget.view;
+
+  /// [dx]에서 [edgeGrab] 안에 있는 구간 끝이면 그 반대쪽 끝(고정할 지점)을, 아니면 null.
+  double? _anchorForEdgeAt(double dx) {
+    final sel = widget.selection;
+    if (sel == null || sel.isEmpty || _size.width <= 0) return null;
+    double x(double f) => (f - _view.start) / _view.span * _size.width;
+    final ds = (x(sel.start) - dx).abs(), de = (x(sel.end) - dx).abs();
+    if (math.min(ds, de) > edgeGrab) return null;
+    return ds <= de ? sel.end : sel.start;
+  }
 
   double _toFraction(double dx) => (_view.start + (_size.width <= 0 ? 0 : (dx / _size.width).clamp(0.0, 1.0)) * _view.span).clamp(0.0, 1.0);
 
@@ -124,17 +140,23 @@ class _ZoomSurfaceState extends State<ZoomSurface> {
               if (widget.frequency && d.dy != 0 && _view.freqZoom > 1) _view.panFreq(d.dy / h);
             },
             child: MouseRegion(
-              cursor: SystemMouseCursors.click,
+              cursor: _hover != null && _anchorForEdgeAt(_hover!.dx) != null ? SystemMouseCursors.resizeLeftRight : SystemMouseCursors.click,
               onHover: (e) => setState(() => _hover = e.localPosition),
               onExit: (_) => setState(() => _hover = null),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (d) => widget.onSeek(_toFraction(d.localPosition.dx)),
                 // Shift를 누르고 끌면 구간 선택, 그냥 끌면 위치 이동.
-                onHorizontalDragDown: (d) => _downDx = d.localPosition.dx,
+                onHorizontalDragDown: (d) {
+                  _downDx = d.localPosition.dx;
+                  _grabAnchor = _anchorForEdgeAt(d.localPosition.dx);
+                },
                 onHorizontalDragStart: (d) {
                   final f = _toFraction(d.localPosition.dx);
-                  if (widget.selection != null && HardwareKeyboard.instance.isShiftPressed) {
+                  if (_grabAnchor != null) {
+                    _selectAnchor = _grabAnchor;
+                    widget.selection!.set(_selectAnchor!, f);
+                  } else if (widget.selection != null && HardwareKeyboard.instance.isShiftPressed) {
                     _selectAnchor = _toFraction(_downDx ?? d.localPosition.dx);
                     widget.selection!.set(_selectAnchor!, f);
                   } else {
@@ -151,6 +173,7 @@ class _ZoomSurfaceState extends State<ZoomSurface> {
                   }
                 },
                 onHorizontalDragEnd: (_) {
+                  _grabAnchor = null;
                   if (_selectAnchor != null) {
                     _selectAnchor = null;
                     return;
@@ -161,6 +184,7 @@ class _ZoomSurfaceState extends State<ZoomSurface> {
                 },
                 onHorizontalDragCancel: () {
                   _selectAnchor = null;
+                  _grabAnchor = null;
                   setState(() => _drag = null);
                 },
                 child: AnimatedBuilder(
@@ -176,7 +200,7 @@ class _ZoomSurfaceState extends State<ZoomSurface> {
                               painter: _SelectionPainter(
                                 from: (widget.selection!.start - _view.start) / _view.span,
                                 to: (widget.selection!.end - _view.start) / _view.span,
-                                color: Theme.of(context).colorScheme.primary,
+                                color: selectionColor(Theme.of(context).brightness),
                               ),
                             ),
                           ),
@@ -256,6 +280,11 @@ class _SelectionPainter extends CustomPainter {
       ..strokeWidth = 2;
     if (from >= 0 && from <= 1) canvas.drawLine(Offset(x0, 0), Offset(x0, size.height), edge);
     if (to >= 0 && to <= 1) canvas.drawLine(Offset(x1, 0), Offset(x1, size.height), edge);
+    // 끌 수 있다는 표시: 양 끝 위쪽의 작은 손잡이.
+    final grip = Paint()..color = color;
+    const gw = 8.0, gh = 18.0;
+    if (from >= 0 && from <= 1) canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x0 - gw / 2, 0, gw, gh), const Radius.circular(2)), grip);
+    if (to >= 0 && to <= 1) canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x1 - gw / 2, 0, gw, gh), const Radius.circular(2)), grip);
   }
 
   @override

@@ -184,8 +184,8 @@
   "playerFollow": "Follow the playhead",
   "playerWaveformTitle": "Waveform",
   "playerSpectrogramTitle": "Spectrogram",
-  "playerHintTime": "Wheel zoom · Shift+wheel pan · Shift+drag to select",
-  "playerHintFreq": "Wheel time zoom · Alt+wheel frequency zoom · Shift+wheel pan · Shift+drag to select",
+  "playerHintTime": "Wheel zoom · Shift+wheel pan · Shift+drag to select · drag its ends to adjust",
+  "playerHintFreq": "Wheel time zoom · Alt+wheel frequency zoom · Shift+wheel pan · Shift+drag to select · drag its ends to adjust",
   "playerSelectionLength": "{seconds} s",
   "@playerSelectionLength": {
     "placeholders": {
