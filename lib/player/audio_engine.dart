@@ -78,6 +78,13 @@ abstract interface class PlaybackSession {
   /// 노이즈 감소를 건다 ([strength] 0.0–1.0). [profile]이 null이면 끈다.
   /// 이미 버퍼에 들어간 소리는 버리고 지금 위치부터 다시 채우므로 잠깐 끊길 수 있다.
   void setNoiseReduction(NoiseProfile? profile, double strength);
+
+  /// [start]..[end]를 끊김 없이 되풀이한다 (엔진이 구간 끝에서 바로 시작으로 탐색한다). 켜거나 구간을 바꿀 때
+  /// 지금 위치(구간 밖이면 시작)부터 버퍼를 다시 채우므로 그때 잠깐 끊길 수 있다.
+  void setLoop(Duration start, Duration end);
+
+  /// 반복을 끈다. 위치는 그대로 이어서 재생한다.
+  void clearLoop();
   PlaybackStatus status();
   void dispose();
 }

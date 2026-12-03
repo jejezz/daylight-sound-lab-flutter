@@ -68,6 +68,8 @@ Future<EngineNoiseProfile> computeNoiseProfileRange({
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioPlayer>>
 abstract class AudioPlayer implements RustOpaqueInterface {
+  void clearLoop();
+
   EngineAudioInfo info();
 
   /// 파일을 열고 기본 출력 장치를 준비한다. 일시정지 상태로 시작한다.
@@ -79,6 +81,10 @@ abstract class AudioPlayer implements RustOpaqueInterface {
   void play();
 
   void seek({required int positionMs});
+
+  /// [start_ms]..[end_ms]를 끊김 없이 되풀이한다 (디코더가 구간 끝에서 바로 시작으로 탐색한다).
+  /// 켜거나 구간을 바꿀 때 버퍼를 지금 위치부터 다시 채우므로 그때 잠깐 끊길 수 있다.
+  void setLoop({required int startMs, required int endMs});
 
   /// 노이즈 감소를 건다. [noise_power]는 `compute_noise_profile`의 `power`, [strength]는 0..=1.
   /// `noise_power`가 비어 있으면 끈다. 이미 버퍼에 들어간 소리는 버리고 지금 위치부터 다시 채운다.

@@ -112,6 +112,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    _selection.addListener(_syncLoop);
     _open();
   }
 
@@ -207,7 +208,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     if (status != null) {
       _followPlayhead(status);
-      _loopSelection(status);
     }
   }
 
@@ -284,12 +284,36 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
-  /// 구간 반복: 재생 위치가 구간 끝에 닿으면 시작으로 되돌린다 (위치를 50 ms마다 읽으므로 끝이 그만큼 번질 수 있다).
-  void _loopSelection(PlaybackStatus status) {
+  /// 엔진에 걸어 둔 반복 구간 (밀리초). 같은 구간을 다시 보내지 않으려고 기억한다.
+  (int, int)? _loopApplied;
+  Timer? _loopDebounce;
+
+  /// 구간 반복: 선택·반복 단추가 바뀌면 엔진에 알린다. 되풀이는 엔진이 끊김 없이 한다.
+  /// 켜거나 끌 때는 바로, 켠 채 구간 끝을 끄는 동안에는 손을 멈춘 뒤 한 번만 보낸다 (보낼 때마다 버퍼를 다시 채우므로).
+  void _syncLoop() {
     final d = _duration;
-    if (!_selection.loop || _selection.isEmpty || !status.playing || d == null || d.inMicroseconds <= 0) return;
-    final f = status.position.inMicroseconds / d.inMicroseconds;
-    if (f >= _selection.end) _seekFraction(_selection.start);
+    if (d == null || d.inMicroseconds <= 0) return;
+    final want = _selection.loop && !_selection.isEmpty
+        ? ((_selection.start * d.inMilliseconds).round(), (_selection.end * d.inMilliseconds).round())
+        : null;
+    if (want == _loopApplied) return;
+    _loopDebounce?.cancel();
+    if (want == null || _loopApplied == null) {
+      _applyLoop(want);
+    } else {
+      _loopDebounce = Timer(const Duration(milliseconds: 150), () => _applyLoop(want));
+    }
+  }
+
+  void _applyLoop((int, int)? range) {
+    final s = _session;
+    if (s == null) return;
+    _loopApplied = range;
+    if (range == null) {
+      s.clearLoop();
+    } else {
+      s.setLoop(Duration(milliseconds: range.$1), Duration(milliseconds: range.$2));
+    }
   }
 
   void _seekFraction(double f) {
@@ -369,6 +393,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void dispose() {
     _view?.dispose();
+    _loopDebounce?.cancel();
+    _selection.removeListener(_syncLoop);
     _selection.dispose();
     _poll?.cancel();
     _exportTask?.cancel(); // 화면을 떠나면 내보내기도 멈춘다 (부분 파일은 엔진이 지운다)

@@ -43,11 +43,14 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     늘려 그린다. 스펙트로그램 FFT 창은 주파수 배율에 따라 2048→16384로 길어진다(`SpectrogramView.fftFor`). 파형은 칸이 화소보다
     2배 넘게 드물면(프레임 단위) 샘플을 선으로 잇고 점을 찍는다. 가리킨 곳에는 시간(·주파수·dB) 읽기값이 뜬다.
     구간 선택: Shift+끌기(`zoom_surface.dart`, 누른 지점이 시작점)로 `lib/player/selection.dart`의 `SelectionRange`(0..1 비율)를 정하고
-    두 그림에 옅게 칠한다. 카드 아래 `SelectionBar`에서 구간 재생·반복(Dart가 50 ms 폴링으로 끝에 닿으면 시작으로 seek — Rust 쪽 정밀
-    반복은 아직 없다)·"노이즈로 사용"(`compute_noise_profile_range` → 그 구간의 창 전체 평균 전력, 한 창(1024프레임)보다 짧거나 무음이면
+    두 그림에 옅게 칠한다. 카드 아래 `SelectionBar`에서 구간 재생·반복(`PlaybackSession.setLoop`/`clearLoop` → `Player::set_loop`: 디코더 스레드가
+    구간 끝 프레임에서 덩어리를 자르고 바로 시작 프레임으로 `seek_frame`하며 링 버퍼·리샘플러·노이즈 감소 상태는 그대로 이어 가
+    프레임 단위로 정확하고 버퍼가 비지 않는 한 끊기지 않는다. 위치 표시는 `Shared.loop_wrap_at`·`loop_out_len`으로 되감기를
+    따라간다. 켜거나 구간을 바꿀 때는 지금 위치(구간 밖이면 시작)에서 버퍼를 다시 채워 잠깐 끊기므로 화면은 구간 끝을 끄는
+    동안 150 ms 디바운스로 한 번만 보낸다)·"노이즈로 사용"(`compute_noise_profile_range` → 그 구간의 창 전체 평균 전력, 한 창(1024프레임)보다 짧거나 무음이면
     오류)·해제. 노이즈 기준이 선택 구간이면 노이즈 줄에 "선택한 구간 기준 [자동으로]"가 뜬다.
     구간 끝은 Shift 없이 끌어 조절한다(`zoom_surface.dart`의 `edgeGrab` 8 px 안이면 잡히고 커서가 바뀌며, 반대쪽 끝을 고정하고 끌기라 넘기면 순서가 바뀐다; 양 끝 위쪽에 손잡이를 그린다).
-    아직 없는 것: 세로(진폭) 확대, 로그 주파수 축, FFT 크기·창 함수 직접 선택, 0점 교차 맞춤, Rust 쪽 정밀 반복.
+    아직 없는 것: 세로(진폭) 확대, 로그 주파수 축, FFT 크기·창 함수 직접 선택, 0점 교차 맞춤.
   - 내보내기: 컨트롤 줄 왼쪽 [내보내기] → 창(`lib/player/export_dialog.dart`: 범위 전체/선택 구간 · 형식 WAV/FLAC · 비트 수
     WAV 16/24/32-float·FLAC 16/24 · 샘플레이트 원본/44.1/48/96 kHz · 노이즈 감소 적용) → 운영체제 저장 창(`file_selector`,
     `PlayerScreen.pickSavePath`로 테스트에서 바꾼다) → `ExportJob.run`(`rust/src/api/player.rs`, 이벤트 스트림 `EngineExportEvent`:

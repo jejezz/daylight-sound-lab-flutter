@@ -52,12 +52,24 @@ pub(crate) struct Shared {
     pub base_ms: AtomicU64,
     pub out_rate: u32,
     pub error: Mutex<Option<String>>,
+    /// 구간 반복: 디코더가 첫 번째 되감기를 버퍼에 넣은 지점, 곧 콜백이 [played_frames]로 거기까지 내보내면 위치는
+    /// 구간 시작으로 돌아간다 (`u64::MAX`면 되감기 없음). 그 뒤는 [loop_out_len] 프레임마다 되풀이된다.
+    pub loop_wrap_at: AtomicU64,
+    pub loop_start_ms: AtomicU64,
+    pub loop_out_len: AtomicU64,
 }
 
 impl Shared {
     fn position_ms(&self) -> u64 {
-        self.base_ms.load(Ordering::Acquire)
-            + self.played_frames.load(Ordering::Relaxed) * 1000 / self.out_rate.max(1) as u64
+        let rate = self.out_rate.max(1) as u64;
+        let played = self.played_frames.load(Ordering::Relaxed);
+        let wrap = self.loop_wrap_at.load(Ordering::Acquire);
+        if played >= wrap {
+            // 구간을 한 바퀴 이상 돌았다: 구간 안에서의 위치.
+            let len = self.loop_out_len.load(Ordering::Acquire).max(1);
+            return self.loop_start_ms.load(Ordering::Acquire) + (played - wrap) % len * 1000 / rate;
+        }
+        self.base_ms.load(Ordering::Acquire) + played * 1000 / rate
     }
 
     pub fn set_error(&self, message: String) {
@@ -72,6 +84,8 @@ enum Command {
     Seek(u64),
     /// 노이즈 감소를 켜거나(`Some`) 끈다(`None`).
     Denoise(Option<Box<Denoiser>>),
+    /// 소스 프레임 `[시작, 끝)`을 끊김 없이 되풀이한다(`Some`) / 끈다(`None`).
+    Loop(Option<(u64, u64)>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -109,6 +123,9 @@ impl Player {
             base_ms: AtomicU64::new(0),
             out_rate,
             error: Mutex::new(None),
+            loop_wrap_at: AtomicU64::new(u64::MAX),
+            loop_start_ms: AtomicU64::new(0),
+            loop_out_len: AtomicU64::new(1),
         });
 
         let capacity = ((out_rate as f32 * BUFFER_SECONDS) as usize).max(4096) * 2;
@@ -122,13 +139,30 @@ impl Player {
             return Err(anyhow!("the file has no audio frames"));
         }
 
+        let info_rate = info.sample_rate;
         let (tx, rx) = mpsc::channel();
         let worker_shared = shared.clone();
         let worker = std::thread::Builder::new()
             .name("sound-lab-decoder".into())
             .spawn(move || {
                 let _stream = stream; // 스레드가 끝날 때 장치도 닫힌다.
-                let mut w = Worker { source, resampler, producer, capacity, shared: worker_shared, rx, backlog: Vec::new(), scratch: first, denoiser: None, filtered: Vec::new() };
+                let mut w = Worker {
+                    in_rate: info_rate,
+                    source,
+                    resampler,
+                    producer,
+                    capacity,
+                    shared: worker_shared,
+                    rx,
+                    backlog: Vec::new(),
+                    scratch: first,
+                    denoiser: None,
+                    filtered: Vec::new(),
+                    looping: None,
+                    src_pos: 0,
+                    emitted: 0,
+                    wrap_recorded: false,
+                };
                 w.run();
             })?;
 
@@ -176,6 +210,24 @@ impl Player {
         }
     }
 
+    /// [start_ms]..[end_ms] 구간을 끊김 없이 되풀이한다. 디코더가 구간 끝에서 바로 시작으로 탐색하므로 링 버퍼가 비지
+    /// 않는 한 소리가 끊기지 않는다. 너무 짧거나(10 ms 미만) 뒤집힌 구간은 끄는 것과 같다.
+    /// 켜거나 구간을 바꿀 때는 지금 위치(구간 밖이면 시작)부터 버퍼를 다시 채운다.
+    pub fn set_loop(&self, start_ms: u64, end_ms: u64) {
+        let rate = self.info.sample_rate as u64;
+        let (s, e) = (start_ms * rate / 1000, end_ms * rate / 1000);
+        let range = (e > s + rate / 100).then_some((s, e));
+        if let Some(tx) = &self.commands {
+            let _ = tx.send(Command::Loop(range));
+        }
+    }
+
+    pub fn clear_loop(&self) {
+        if let Some(tx) = &self.commands {
+            let _ = tx.send(Command::Loop(None));
+        }
+    }
+
     pub fn set_volume(&self, volume: f32) {
         self.shared.volume_bits.store(volume.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
     }
@@ -205,6 +257,8 @@ impl Drop for Player {
 }
 
 struct Worker {
+    /// 파일의 샘플레이트 (소스 프레임 ↔ ms).
+    in_rate: u32,
     source: Source,
     resampler: Resampler,
     producer: Producer<f32>,
@@ -218,12 +272,21 @@ struct Worker {
     denoiser: Option<Box<Denoiser>>,
     /// 노이즈 감소를 거친 출력 (리샘플 전).
     filtered: Vec<f32>,
+    /// 되풀이할 소스 프레임 구간.
+    looping: Option<(u64, u64)>,
+    /// 디코더가 다음에 내놓을 소스 프레임 번호.
+    src_pos: u64,
+    /// 마지막 탐색 뒤 버퍼(링+backlog)에 넣은 출력 프레임 수.
+    emitted: u64,
+    /// 이번 탐색 뒤 첫 되감기를 [Shared]에 적었다.
+    wrap_recorded: bool,
 }
 
 impl Worker {
     fn run(&mut self) {
         // open()이 미리 읽은 첫 패킷.
         let first = std::mem::take(&mut self.scratch);
+        self.src_pos = (first.len() / 2) as u64;
         if let Err(e) = self.resample(&first) {
             self.shared.set_error(e.to_string());
         }
@@ -244,6 +307,7 @@ impl Worker {
                     let here = self.shared.position_ms();
                     self.seek(here);
                 }
+                Ok(Command::Loop(range)) => self.set_loop(range),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
             }
@@ -257,12 +321,28 @@ impl Worker {
         self.scratch.clear();
         match self.source.read_stereo(&mut self.scratch) {
             Ok(true) => {
-                let block = std::mem::take(&mut self.scratch);
+                let mut block = std::mem::take(&mut self.scratch);
+                // 구간 끝을 넘는 부분은 자르고, 끝에 닿으면 이 덩어리 뒤에 시작으로 되감는다.
+                let mut wrap = false;
+                if let Some((_, end)) = self.looping {
+                    let n = (block.len() / 2) as u64;
+                    if self.src_pos + n >= end {
+                        block.truncate(end.saturating_sub(self.src_pos) as usize * 2);
+                        wrap = true;
+                    }
+                }
+                self.src_pos += (block.len() / 2) as u64;
                 let result = self.resample(&block);
                 self.scratch = block;
                 if let Err(e) = result {
                     self.fail(e.to_string());
+                } else if wrap {
+                    self.wrap_to_start();
                 }
+            }
+            Ok(false) if self.looping.is_some() => {
+                // 구간이 파일 끝까지면 끝에 닿은 것도 한 바퀴다.
+                self.wrap_to_start();
             }
             Ok(false) => {
                 if let Some(d) = self.denoiser.as_mut() {
@@ -287,14 +367,48 @@ impl Worker {
 
     /// 디코더 출력 [block]에 (켜져 있으면) 노이즈 감소를 걸어 리샘플하고 [backlog]에 붙인다.
     fn resample(&mut self, block: &[f32]) -> Result<()> {
-        match self.denoiser.as_mut() {
+        let before = self.backlog.len();
+        let result = match self.denoiser.as_mut() {
             Some(d) => {
                 self.filtered.clear();
                 d.process(block, &mut self.filtered);
                 self.resampler.process(&self.filtered, &mut self.backlog)
             }
             None => self.resampler.process(block, &mut self.backlog),
+        };
+        self.emitted += ((self.backlog.len() - before) / 2) as u64;
+        result
+    }
+
+    /// 구간 끝에 닿았다: 소스를 시작 프레임으로 다시 옮기고, 처음이면 위치 표시가 어디서 되감기는지 적는다.
+    /// 링 버퍼·리샘플러·노이즈 감소 상태는 그대로 이어 간다 (그래서 끊기지 않는다).
+    fn wrap_to_start(&mut self) {
+        let Some((start, end)) = self.looping else { return };
+        if !self.wrap_recorded {
+            let out_len = ((end - start) * self.shared.out_rate as u64 / self.in_rate.max(1) as u64).max(1);
+            self.shared.loop_start_ms.store(start * 1000 / self.in_rate.max(1) as u64, Ordering::Release);
+            self.shared.loop_out_len.store(out_len, Ordering::Release);
+            self.shared.loop_wrap_at.store(self.emitted, Ordering::Release);
+            self.wrap_recorded = true;
         }
+        match self.source.seek_frame(start) {
+            Ok(()) => self.src_pos = start,
+            Err(e) => self.fail(e.to_string()),
+        }
+    }
+
+    /// 반복 구간을 바꾼다. 위치 표시의 되감기 기록이 낡으므로 늘 지금 위치(구간 밖이면 시작)에서 다시 채운다.
+    fn set_loop(&mut self, range: Option<(u64, u64)>) {
+        let here = self.shared.position_ms();
+        self.looping = range;
+        let target = match range {
+            Some((s, e)) => {
+                let (s_ms, e_ms) = (s * 1000 / self.in_rate.max(1) as u64, e * 1000 / self.in_rate.max(1) as u64);
+                if here >= e_ms { s_ms } else { here }
+            }
+            None => here,
+        };
+        self.seek(target);
     }
 
     fn fail(&mut self, message: String) {
@@ -324,6 +438,10 @@ impl Worker {
         if let Some(d) = self.denoiser.as_mut() {
             d.reset();
         }
+        self.shared.loop_wrap_at.store(u64::MAX, Ordering::Release);
+        self.wrap_recorded = false;
+        self.emitted = 0;
+        self.src_pos = ms * self.in_rate as u64 / 1000;
         self.shared.base_ms.store(ms, Ordering::Release);
         self.shared.played_frames.store(0, Ordering::Release);
         match self.source.seek(ms) {
