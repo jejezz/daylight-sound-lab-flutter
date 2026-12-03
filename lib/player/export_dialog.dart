@@ -13,6 +13,7 @@ class ExportChoice {
     required this.bits,
     required this.sampleRate,
     required this.denoise,
+    this.effects = false,
   });
 
   /// 선택 구간만 (아니면 파일 전체).
@@ -28,28 +29,49 @@ class ExportChoice {
 
   /// 노이즈 감소를 적용한다.
   final bool denoise;
+
+  /// 필터 독의 이펙트(정규화·페이드)를 건다.
+  final bool effects;
 }
 
-/// 내보낼 범위·형식·노이즈 감소를 고르는 창. 취소하면 null.
+/// 내보낼 범위·형식·노이즈 감소·이펙트를 고르는 창. 취소하면 null.
 /// [selectionLabel]이 null이면 선택 구간이 없는 것이고, [noiseActive]가 거짓이면 노이즈 감소 항목을 보이지 않는다.
+/// [effectsLabel]은 켜진 이펙트의 설명이고 null이면 이펙트 항목을 보이지 않는다. [effectsBaked]면 내보낼 칸에 이미 같은
+/// 종류의 이펙트가 들어 있으므로 처음에 꺼 두고 그렇다고 알린다 (페이드가 두 번 걸리지 않게).
 Future<ExportChoice?> showExportDialog(
   BuildContext context, {
   required String? selectionLabel,
   required bool noiseActive,
   int? sourceRate,
+  String? effectsLabel,
+  bool effectsBaked = false,
 }) {
   return showDialog<ExportChoice>(
     context: context,
-    builder: (_) => _ExportDialog(selectionLabel: selectionLabel, noiseActive: noiseActive, sourceRate: sourceRate),
+    builder: (_) => _ExportDialog(
+      selectionLabel: selectionLabel,
+      noiseActive: noiseActive,
+      sourceRate: sourceRate,
+      effectsLabel: effectsLabel,
+      effectsBaked: effectsBaked,
+    ),
   );
 }
 
 class _ExportDialog extends StatefulWidget {
-  const _ExportDialog({required this.selectionLabel, required this.noiseActive, required this.sourceRate});
+  const _ExportDialog({
+    required this.selectionLabel,
+    required this.noiseActive,
+    required this.sourceRate,
+    required this.effectsLabel,
+    required this.effectsBaked,
+  });
 
   final String? selectionLabel;
   final bool noiseActive;
   final int? sourceRate;
+  final String? effectsLabel;
+  final bool effectsBaked;
 
   @override
   State<_ExportDialog> createState() => _ExportDialogState();
@@ -61,13 +83,18 @@ class _ExportDialogState extends State<_ExportDialog> {
   int _bits = 24;
   int _rate = 0;
   late bool _denoise = widget.noiseActive;
+  late bool _effects = widget.effectsLabel != null && !widget.effectsBaked;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final hint = switch (_bits) { 16 => l10n.exportHint16, 24 => l10n.exportHint24, _ => l10n.exportHint32 };
+    final hint = switch (_bits) {
+      16 => l10n.exportHint16,
+      24 => l10n.exportHint24,
+      _ => l10n.exportHint32,
+    };
     final src = widget.sourceRate;
     return AlertDialog(
       title: Text(l10n.exportTitle),
@@ -81,10 +108,7 @@ class _ExportDialogState extends State<_ExportDialog> {
               TextSpan(
                 text: l10n.exportScope,
                 children: [
-                  TextSpan(
-                    text: '  ·  ${widget.selectionLabel != null ? l10n.exportScopeHas : l10n.exportScopeNone}',
-                    style: muted,
-                  ),
+                  TextSpan(text: '  ·  ${widget.selectionLabel != null ? l10n.exportScopeHas : l10n.exportScopeNone}', style: muted),
                 ],
               ),
               key: const ValueKey('exportScopeTitle'),
@@ -186,6 +210,21 @@ class _ExportDialogState extends State<_ExportDialog> {
                 onChanged: (v) => setState(() => _denoise = v ?? false),
               ),
             ],
+            if (widget.effectsLabel != null) ...[
+              SizedBox(height: widget.noiseActive ? 0 : AppSpacing.md),
+              CheckboxListTile(
+                key: const ValueKey('exportEffects'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(l10n.exportEffects),
+                subtitle: Text(
+                  widget.effectsBaked ? l10n.exportEffectsBaked(widget.effectsLabel!) : widget.effectsLabel!,
+                  key: const ValueKey('exportEffectsLabel'),
+                ),
+                value: _effects,
+                onChanged: (v) => setState(() => _effects = v ?? false),
+              ),
+            ],
           ],
         ),
       ),
@@ -200,6 +239,7 @@ class _ExportDialogState extends State<_ExportDialog> {
               bits: _bits,
               sampleRate: _rate,
               denoise: widget.noiseActive && _denoise,
+              effects: widget.effectsLabel != null && _effects,
             ),
           ),
           child: Text(l10n.exportAction),
