@@ -204,11 +204,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return (d.inMicroseconds / 1e6 * s.info.sampleRate).ceil() * ch * 4 + 4096;
   }
 
-  /// 변경 기록에 적을 설명: "노이즈 억제 50%, 하이패스 80 Hz · 24 dB/oct".
-  String _editLabel(AppLocalizations l10n, List<FilterStage> stages, bool noise) => [
+  /// 변경 기록에 적을 설명: "노이즈 억제 50%, 하이패스 80 Hz · 24 dB/oct, 음량 정규화 −16 LUFS (+4.2 dB)".
+  /// 정규화에는 엔진이 실제로 건 이득([result])을 덧붙인다.
+  String _editLabel(AppLocalizations l10n, List<FilterStage> stages, bool noise, ExportResult result) => [
     if (noise) '${l10n.filterNoise.split(' (').first} ${(_noiseStrength * 100).round()}%',
-    for (final st in stages) '${filterShortName(l10n, st.kind)} ${st.summary}',
+    for (final st in stages)
+      ['${filterShortName(l10n, st.kind)} ${st.summary}', if (st.kind.isNormalize) ' (${_gainText(l10n, result)})'].join(),
   ].join(', ');
+
+  static String _gainText(AppLocalizations l10n, ExportResult r) {
+    final db = r.gainDb.abs() < 0.05 ? '0.0' : '${r.gainDb > 0 ? '+' : '−'}${r.gainDb.abs().toStringAsFixed(1)}';
+    return r.gainLimited ? l10n.normalizeGainLimited(db) : l10n.normalizeGain(db);
+  }
 
   /// [지금 반영]: 켜진 필터(와 노이즈 억제)를 지금 칸의 소리 전체에 걸어 새 작업 사본을 만들고 그 칸으로 간다.
   /// 재생하지 않고 엔진이 파일로 처리하며, 끝나면 파형·스펙트로그램이 새 소리로 바뀐다.
@@ -218,8 +225,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final messenger = ScaffoldMessenger.of(context);
     void say(String m) => messenger.showSnackBar(SnackBar(content: Text(m)));
     final stages = _filters.stages();
+    final effects = _filters.effects();
     final noise = _noiseOn ? _noiseProfile : null;
-    if (stages.isEmpty && noise == null) return say(l10n.filterApplyNone);
+    if (stages.isEmpty && effects.isEmpty && noise == null) return say(l10n.filterApplyNone);
     final String dest;
     try {
       dest = _newEditPath();
@@ -235,7 +243,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
         return say(l10n.historyBlockedDisk);
       case null:
     }
-    final label = _editLabel(l10n, stages, noise != null);
     // 칸을 다시 고르면 필터 독에 되살릴 설정.
     final settings = _filters.snapshot('', noise: noise != null);
     final task = widget.engine.exportAudio(
@@ -248,10 +255,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
       noise: noise,
       strength: _noiseStrength,
       filters: stages,
+      effects: effects,
     );
     setState(() => _applyTask = task);
+    final ExportResult result;
     try {
-      await task.result;
+      result = await task.result;
     } on ExportCancelled {
       if (mounted) {
         setState(() => _applyTask = null);
@@ -266,6 +275,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
     if (!mounted) return;
+    final label = _editLabel(l10n, [...stages, ...effects], noise != null, result);
     final file = File(dest);
     final dropped = _history.add(
       EditEntry(
@@ -990,6 +1000,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       rail: [
         IconButton(tooltip: l10n.dockPresets, icon: const AppIcon(AppIcons.presets), onPressed: () => openAt('presets')),
         IconButton(tooltip: l10n.dockFilters, icon: const AppIcon(AppIcons.filters), onPressed: () => openAt('filters')),
+        IconButton(tooltip: l10n.dockEffects, icon: const AppIcon(AppIcons.effects), onPressed: () => openAt('effects')),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1020,6 +1031,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     onNoiseStrengthEnd: (_) => _applyNoiseReduction(),
                     noiseStatus: _noiseStatus(l10n),
                   ),
+                ),
+                AccordionItem(
+                  id: 'effects',
+                  title: l10n.dockEffects,
+                  icon: AppIcons.effects,
+                  builder: (_) => EffectsSection(settings: _filters, preview: _preview),
                 ),
               ],
             ),

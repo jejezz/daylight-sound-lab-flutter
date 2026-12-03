@@ -16,6 +16,9 @@ String filterName(AppLocalizations l10n, FilterKind k) => switch (k) {
   FilterKind.peak => l10n.filterPeak,
   FilterKind.compressor => l10n.filterCompressor,
   FilterKind.limiter => l10n.filterLimiter,
+  FilterKind.normalizePeak => l10n.filterNormalizePeak,
+  FilterKind.normalizeLoudness => l10n.filterNormalizeLoudness,
+  FilterKind.fade => l10n.filterFade,
 };
 
 /// 기록에 적는 짧은 이름 (괄호 설명 없이): "하이패스", "컴프레서".
@@ -33,6 +36,9 @@ String _paramLabel(AppLocalizations l10n, String key) => switch (key) {
   'knee' => l10n.paramKnee,
   'makeup' => l10n.paramMakeup,
   'ceiling' => l10n.paramCeiling,
+  'target' => l10n.paramTarget,
+  'in' => l10n.paramFadeIn,
+  'out' => l10n.paramFadeOut,
   _ => key,
 };
 
@@ -44,6 +50,7 @@ String presetName(AppLocalizations l10n, FilterPreset p) => switch (p.id) {
   'radio' => l10n.presetRadio,
   'muffled' => l10n.presetMuffled,
   'level' => l10n.presetLevel,
+  'podcast' => l10n.presetPodcast,
   _ => p.id,
 };
 
@@ -217,26 +224,7 @@ class FiltersSection extends StatelessWidget {
             ],
           ),
           for (final k in FilterKind.values)
-            _StageTile(
-              id: k.name,
-              title: filterName(l10n, k),
-              summary: settings.isEnabled(k)
-                  ? FilterStage(k, {for (final p in filterParams[k]!) p.key: settings.value(k, p.key)}).summary
-                  : null,
-              enabled: settings.isEnabled(k),
-              onEnabled: (v) => settings.setEnabled(k, v),
-              body: [
-                for (final spec in filterParams[k]!)
-                  _SliderRow(
-                    key: ValueKey('param_${k.name}_${spec.key}'),
-                    label: _paramLabel(l10n, spec.key),
-                    valueText: spec.format(settings.value(k, spec.key)),
-                    position: spec.toUnit(settings.value(k, spec.key)),
-                    divisions: spec.unit == ParamUnit.order ? 3 : null,
-                    onChanged: (t) => settings.setValue(k, spec.key, spec.fromUnit(t)),
-                  ),
-              ],
-            ),
+            if (!k.isEffect) _kindTile(l10n, settings, k),
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
@@ -253,6 +241,67 @@ class FiltersSection extends StatelessWidget {
     );
   }
 }
+
+/// 이펙트 칸: 정규화(피크·음량, 둘 중 하나)와 페이드 인·아웃. 파일 전체를 재야 하므로 미리듣기로는 들리지 않고
+/// [지금 반영]·내보내기에서만 걸린다.
+class EffectsSection extends StatelessWidget {
+  const EffectsSection({super.key, required this.settings, this.preview = false});
+
+  final FilterSettings settings;
+
+  /// 미리듣기가 켜져 있으면 안내를 강조한다 (들리는 소리에 이펙트가 빠져 있다).
+  final bool preview;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (preview) ...[AppIcon(AppIcons.listen, size: 16, color: scheme.tertiary), const SizedBox(width: AppSpacing.xs)],
+              Expanded(
+                child: Text(
+                  preview ? l10n.effectsPreviewHint : l10n.effectsHint,
+                  key: const ValueKey('effectsHint'),
+                  style: theme.textTheme.bodySmall?.copyWith(color: preview ? scheme.tertiary : scheme.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          for (final k in FilterKind.values)
+            if (k.isEffect) _kindTile(l10n, settings, k),
+        ],
+      ),
+    );
+  }
+}
+
+Widget _kindTile(AppLocalizations l10n, FilterSettings settings, FilterKind k) => _StageTile(
+  id: k.name,
+  title: filterName(l10n, k),
+  summary: settings.isEnabled(k) ? FilterStage(k, {for (final p in filterParams[k]!) p.key: settings.value(k, p.key)}).summary : null,
+  enabled: settings.isEnabled(k),
+  onEnabled: (v) => settings.setEnabled(k, v),
+  body: [
+    for (final spec in filterParams[k]!)
+      _SliderRow(
+        key: ValueKey('param_${k.name}_${spec.key}'),
+        label: _paramLabel(l10n, spec.key),
+        valueText: spec.format(settings.value(k, spec.key)),
+        position: spec.toUnit(settings.value(k, spec.key)),
+        divisions: spec.unit == ParamUnit.order ? 3 : null,
+        onChanged: (t) => settings.setValue(k, spec.key, spec.fromUnit(t)),
+      ),
+  ],
+);
 
 class _StageTile extends StatefulWidget {
   _StageTile({

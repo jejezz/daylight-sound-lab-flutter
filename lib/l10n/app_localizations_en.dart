@@ -718,6 +718,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dockTitle => 'Sound shaping';
 
   @override
+  String get dockEffects => 'Effects';
+
+  @override
+  String get effectsHint =>
+      'These measure the whole file first, so they\'re applied with Apply now or when exporting.';
+
+  @override
+  String get effectsPreviewHint =>
+      'Not heard in the preview. Press Apply now to apply them.';
+
+  @override
+  String get filterNormalizePeak => 'Peak normalize';
+
+  @override
+  String get filterNormalizeLoudness => 'Loudness normalize (LUFS)';
+
+  @override
+  String get filterFade => 'Fade in/out';
+
+  @override
+  String get paramTarget => 'Target';
+
+  @override
+  String get paramFadeIn => 'Fade in';
+
+  @override
+  String get paramFadeOut => 'Fade out';
+
+  @override
+  String get presetPodcast => 'Podcast';
+
+  @override
+  String normalizeGain(String db) {
+    return '$db dB';
+  }
+
+  @override
+  String normalizeGainLimited(String db) {
+    return '$db dB, peak-limited';
+  }
+
+  @override
   String filterApplying(int percent) {
     return 'Applying… $percent%';
   }

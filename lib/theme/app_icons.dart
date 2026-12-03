@@ -283,6 +283,12 @@ abstract final class AppIcons {
     IconData(0xe2a7, fontFamily: _family),
     IconData(0xe2a6, fontFamily: _family),
   );
+
+  /// `magicWand`
+  static const effects = AppIconData(
+    IconData(0xe6b7, fontFamily: _family),
+    IconData(0xe6b6, fontFamily: _family),
+  );
 }
 
 /// Duotone 아이콘 하나. 크기와 색은 `Icon`처럼 주변 테마를 따른다.

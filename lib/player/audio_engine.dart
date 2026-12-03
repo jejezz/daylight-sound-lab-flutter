@@ -86,12 +86,25 @@ abstract interface class PlaybackSession {
 /// 내보내기 결과.
 @immutable
 class ExportResult {
-  const ExportResult({required this.duration, required this.sampleRate, required this.channels, required this.bytes});
+  const ExportResult({
+    required this.duration,
+    required this.sampleRate,
+    required this.channels,
+    required this.bytes,
+    this.gainDb = 0,
+    this.gainLimited = false,
+  });
 
   final Duration duration;
   final int sampleRate;
   final int channels;
   final int bytes;
+
+  /// 정규화로 건 이득 (dB). 정규화가 없거나 무음이면 0.
+  final double gainDb;
+
+  /// 피크 천장(음량 정규화는 −1 dBFS)이나 상한 때문에 목표까지 올리지 못했다.
+  final bool gainLimited;
 }
 
 /// 내보내기 파일 형식.
@@ -185,6 +198,8 @@ abstract interface class AudioEngine {
   /// [path]의 소리(또는 [startSec]부터 [spanSec]초, [spanSec] <= 0이면 끝까지)를 [dest]에 [format]으로 쓴다.
   /// [bits]는 WAV 16·24(정수 PCM)·32(float), FLAC 16·24. [sampleRate]가 0이면 원본 그대로, 아니면 그 값으로 바꾼다.
   /// [noise]가 있으면 재생과 같은 노이즈 감소를 [strength]로 건다. 그 뒤에 [filters]를 차례로 건다.
+  /// 마지막으로 [effects](정규화·페이드, [FilterKind.isEffect])를 건다. 정규화가 있으면 엔진이 먼저 한 번 끝까지 재므로
+  /// 두 배 가까이 걸리고, 건 이득은 [ExportResult.gainDb]로 돌아온다.
   /// 끝나기 전에는 [dest]에 아무것도 쓰지 않는다 (취소·실패해도 반쯤 쓴 파일이 남지 않는다).
   /// 곧바로 [ExportTask]를 돌려주고 일은 따로 돈다. 쓸 수 없으면 `result`가 [AudioOpenException]으로 실패한다.
   ExportTask exportAudio(
@@ -198,6 +213,7 @@ abstract interface class AudioEngine {
     NoiseProfile? noise,
     double strength = 0.5,
     List<FilterStage> filters = const [],
+    List<FilterStage> effects = const [],
   });
 
   /// [path]가 있는 디스크의 남은 공간(바이트). 알 수 없으면 0.

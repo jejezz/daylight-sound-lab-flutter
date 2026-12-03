@@ -411,7 +411,52 @@ fn spec(start: u64, frames: Option<u64>, bits: u16) -> super::export::ExportSpec
         rate: None,
         noise: None,
         filters: Vec::new(),
+        normalize: None,
+        fade: Default::default(),
     }
+}
+
+/// 사인 [amp]를 정규화하면 목표 피크·음량이 되고, 길이는 그대로이며, 진행률은 두 번 처리하는 동안 한 번만 0→1로 오른다.
+#[test]
+fn export_normalizes_after_the_filters_and_fades_the_ends() {
+    use super::loudness::{Fade, Meter, Normalize};
+    let rate = 8000;
+    let frames = rate * 3;
+    let src = write_wav_with("export_norm_src.wav", rate, 2, frames, |n| {
+        (0.1 * (2.0 * std::f64::consts::PI * 440.0 * n as f64 / rate as f64).sin() * 32767.0) as i16
+    });
+    let dest = exported("export_norm.wav");
+
+    // 피크 −1 dBFS: 앞에 거는 −6 dB 게인까지 반영해 잰다.
+    let mut s = spec(0, None, 32);
+    s.filters = vec![super::filters::Stage::Gain { db: -6.0 }];
+    s.normalize = Some(Normalize::Peak { target_db: -1.0 });
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let mut seen = Vec::new();
+    let done = super::export::export(&src, &dest, s, &cancel, &mut |p| seen.push(p)).unwrap();
+    assert_eq!(done.frames, frames as u64);
+    assert!((done.gain_db - 25.0).abs() < 0.1, "−20 dBFS − 6 dB → −1: {}", done.gain_db);
+    assert!(!done.gain_limited);
+    assert!(seen.windows(2).all(|w| w[1] >= w[0]), "progress never goes back");
+    assert!(seen.iter().any(|&p| (0.45..0.55).contains(&p)) && seen.last() == Some(&1.0));
+    let out = decode_all(&mut Source::open(&dest).unwrap());
+    let peak = out.iter().fold(0f32, |m, &x| m.max(x.abs()));
+    assert!((20.0 * peak.log10() + 1.0).abs() < 0.05, "peak {peak}");
+
+    // 음량 −20 LUFS + 페이드 0.5초씩: 끝은 무음, 가운데는 목표 음량.
+    let mut s = spec(0, None, 32);
+    s.normalize = Some(Normalize::Loudness { target_lufs: -26.0 });
+    s.fade = Fade { in_sec: 0.5, out_sec: 0.5 };
+    let done = export_wav(&src, &dest, s).unwrap();
+    assert_eq!(done.frames, frames as u64);
+    let out = decode_all(&mut Source::open(&dest).unwrap());
+    assert_eq!(out[0], 0.0);
+    assert!(out[out.len() - 2].abs() < 1e-3, "faded to silence: {}", out[out.len() - 2]);
+    let middle = &out[(rate as usize) * 2..(rate as usize * 2) * 2];
+    let mut m = Meter::new(rate, false);
+    m.push(middle);
+    let l = m.integrated().unwrap();
+    assert!((l + 26.0).abs() < 0.3, "middle reads {l} LUFS");
 }
 
 /// 취소 없이 진행률도 안 받는 내보내기.

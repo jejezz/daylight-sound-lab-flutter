@@ -67,6 +67,47 @@ void main() {
       expect(b.stages().single['freq'], 60);
       expect(a.snapshot('mine', noise: true).noise, isTrue);
     });
+
+    test('effects stay out of the filter chain and come back on their own', () {
+      final s = FilterSettings()
+        ..setEnabled(FilterKind.fade, true)
+        ..setEnabled(FilterKind.normalizeLoudness, true)
+        ..setEnabled(FilterKind.highPass, true);
+      expect(s.stages().map((e) => e.kind), [FilterKind.highPass], reason: 'preview and the chain never see effects');
+      expect(s.effects().map((e) => e.kind), [FilterKind.normalizeLoudness, FilterKind.fade]);
+      expect(s.effects().first.summary, '−16 LUFS');
+      expect(s.effects().last.summary, '0.5 s / 1 s');
+      expect(s.anyEnabled, isTrue);
+    });
+
+    test('the two normalizers are never on together', () {
+      final s = FilterSettings()..setEnabled(FilterKind.normalizePeak, true);
+      s.setEnabled(FilterKind.normalizeLoudness, true);
+      expect(s.isEnabled(FilterKind.normalizePeak), isFalse);
+      s.setEnabled(FilterKind.normalizePeak, true);
+      expect(s.isEnabled(FilterKind.normalizeLoudness), isFalse);
+      // 둘 다 켜진 프리셋(옛 저장값 등)은 음량 정규화만 켠다.
+      s.applyPreset(
+        FilterPreset(
+          'both',
+          stages: {
+            FilterKind.normalizePeak: {'target': -1},
+            FilterKind.normalizeLoudness: {'target': -14},
+          },
+        ),
+      );
+      expect(s.effects().single.kind, FilterKind.normalizeLoudness);
+      expect(s.effects().single['target'], -14);
+    });
+
+    test('the podcast preset fills filters and effects; a snapshot keeps the effects', () {
+      final s = FilterSettings()..applyPreset(filterPresets.firstWhere((p) => p.id == 'podcast'));
+      expect(s.stages().map((e) => e.kind), [FilterKind.highPass, FilterKind.compressor]);
+      expect(s.effects().map((e) => e.kind), [FilterKind.normalizeLoudness, FilterKind.fade]);
+      final again = FilterSettings()..applyPreset(s.snapshot('mine', noise: false));
+      expect(again.effects().map((e) => e.kind), [FilterKind.normalizeLoudness, FilterKind.fade]);
+      expect(again.value(FilterKind.fade, 'in'), s.value(FilterKind.fade, 'in'));
+    });
   });
 
   group('UserPresets', () {

@@ -697,6 +697,46 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dockTitle => '소리 다듬기';
 
   @override
+  String get dockEffects => '이펙트';
+
+  @override
+  String get effectsHint => '파일 전체를 재서 거는 효과예요. [지금 반영]이나 내보내기를 할 때 적용돼요.';
+
+  @override
+  String get effectsPreviewHint => '미리듣기로는 들리지 않아요. [지금 반영]을 누르면 적용돼요.';
+
+  @override
+  String get filterNormalizePeak => '피크 정규화';
+
+  @override
+  String get filterNormalizeLoudness => '음량 정규화 (LUFS)';
+
+  @override
+  String get filterFade => '페이드 인·아웃';
+
+  @override
+  String get paramTarget => '목표';
+
+  @override
+  String get paramFadeIn => '페이드 인';
+
+  @override
+  String get paramFadeOut => '페이드 아웃';
+
+  @override
+  String get presetPodcast => '팟캐스트';
+
+  @override
+  String normalizeGain(String db) {
+    return '$db dB';
+  }
+
+  @override
+  String normalizeGainLimited(String db) {
+    return '$db dB, 피크 한도';
+  }
+
+  @override
   String filterApplying(int percent) {
     return '반영하는 중… $percent%';
   }
