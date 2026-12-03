@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:daylight_sound_lab/home/file_history.dart';
@@ -20,6 +21,7 @@ Future<List<String>> _openWorkspace(
   FakeAudioEngine engine, {
   List<String> names = const ['a.wav', 'b.wav'],
   Size size = const Size(1400, 1000),
+  Stream<List<String>>? openRequests,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -39,6 +41,7 @@ Future<List<String>> _openWorkspace(
         onAbout: () {},
         recordingsDir: () async => _dir,
         pollInterval: const Duration(milliseconds: 10),
+        openRequests: openRequests,
       ),
     ),
   );
@@ -199,6 +202,30 @@ void main() {
     await tester.pump(const Duration(milliseconds: 30));
     await tester.pump();
     expect(find.byKey(const ValueKey('tabHiddenPlaying')), findsNothing);
+    await _closeAll(tester);
+  });
+
+  testWidgets('paths handed over by another launch open as tabs (an open one is reused)', (tester) async {
+    final engine = FakeAudioEngine();
+    final requests = StreamController<List<String>>();
+    addTearDown(requests.close);
+    final [b, a] = await _openWorkspace(tester, engine, openRequests: requests.stream);
+    final text = File(p.join(_dir.path, 'notes.txt'))..writeAsStringSync('');
+
+    requests.add([a, text.path]);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(_key('tab', p.normalize(a)), findsOneWidget);
+    expect(find.textContaining("isn't an audio file"), findsOneWidget);
+
+    requests.add([b]);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    requests.add([a]);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(engine.sessions, hasLength(2));
+    expect(tester.widget<PlayerScreen>(find.byType(PlayerScreen)).path, p.normalize(a));
     await _closeAll(tester);
   });
 }

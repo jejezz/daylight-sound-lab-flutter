@@ -32,11 +32,12 @@ import 'settings/app_settings.dart';
 import 'theme/app_theme.dart';
 import 'update/update_scope.dart';
 import 'update/update_service.dart';
+import 'window/open_requests.dart';
 import 'window/window_placement.dart';
 
 final bool _isDesktop = Platform.isMacOS || Platform.isWindows || Platform.isLinux;
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   registerExtraLicenses();
   registerRustLicenses();
@@ -60,6 +61,8 @@ Future<void> main() async {
   final engine = await RustAudioEngine.init();
   // 데스크톱이 아니거나 UPDATE_SERVER 가 비어 있으면 null — 업데이트 확인 없음.
   final updates = await UpdateService.create();
+  // 싱글 인스턴스: 처음 받은 인자와, 다시 실행했을 때 넘어온 경로를 탭으로 연다.
+  unawaited(OpenRequests.connect(args));
   // UpdateScope 는 MaterialApp 위에 둔다 — 정보 창이 이것을 읽어 "업데이트 확인" 단추를 붙인다.
   runApp(
     UpdateScope(
@@ -245,6 +248,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
             spectrogramOptions: widget.spectrogramOptions,
             recordSettings: widget.recordSettings,
             onAbout: _showAbout,
+            openRequests: OpenRequests.stream,
           ),
         ),
       ),

@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include "flutter_window.h"
+#include "single_instance.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -16,6 +17,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+
+  // Single instance: a second launch hands its paths to the first window
+  // (which opens them as tabs) and exits before starting Flutter. It exits
+  // even if the window is not found yet: two instances would share and clean
+  // up the same edit archive.
+  SingleInstance single_instance;
+  if (!single_instance.IsPrimary()) {
+    single_instance.ForwardToPrimary();
+    ::CoUninitialize();
+    return EXIT_SUCCESS;
+  }
 
   flutter::DartProject project(L"data");
 

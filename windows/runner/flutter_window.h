@@ -3,8 +3,11 @@
 
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
 
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "win32_window.h"
 
@@ -28,6 +31,15 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // Paths a later launch asked to open (single instance). Held until Dart
+  // calls "ready", then sent with "open" as they arrive.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      instance_channel_;
+  std::vector<std::string> pending_paths_;
+  bool dart_ready_ = false;
+
+  void OpenPaths(std::vector<std::string> paths);
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

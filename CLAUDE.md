@@ -222,6 +222,15 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   내보내기도 멈춘다). Ctrl+Tab·Ctrl+Shift+Tab으로 옮기고 Ctrl/⌘+,는 어느 탭에서나 설정이다. 드롭은 홈 탭이면 홈 화면(`dropEnabled`),
   재생 탭이면 `Workspace`의 `DropTarget`이 받는다 — 겹친 화면이 둘 다 받지 않게 하나만 켠다. 녹음하러 가면 모든 탭을 멈춘다
   (`HomeScreen.onRecordStart`). `HomeScreen.onOpenFiles`가 없으면(테스트) 예전처럼 재생 화면을 경로로 띄운다.
+- **싱글 인스턴스**: 앱은 한 번에 하나만 뜬다(두 창이 같은 변경 보관함·설정을 쓰면 시작할 때의 `sweepOrphans`·`enforceLimit`이
+  다른 창의 파일을 지울 수 있다). 다시 실행하면 새 프로세스는 명령줄의 경로(절대 경로로)를 첫 창에 넘기고 끝나며, 첫 창이 앞으로
+  나와 그 경로를 탭으로 연다. Dart는 `lib/window/open_requests.dart`의 `OpenRequests`(채널 `daylight_sound_lab/instance`:
+  Dart가 `ready`를 부르면 그 전에 온 경로를 돌려받고, 그 뒤로는 네이티브가 `open`으로 보낸다; 처음 실행 인자는 `main(args)`)를
+  `Workspace.openRequests`로 듣는다. Windows: `windows/runner/single_instance.cpp`(이름 있는 뮤텍스 `Localrt.zoomon.daylightsoundlab`,
+  Debug는 `.dev`가 붙어 설치된 릴리스와 따로 돈다; 첫 창은 같은 이름의 창 속성으로 찾아 `WM_COPYDATA`로 보낸다; 창을 못 찾아도
+  두 번째는 끝난다) + `flutter_window.cpp`. Linux: `my_application.cc`가 `G_APPLICATION_HANDLES_COMMAND_LINE`(유일한
+  GApplication, 뒤 실행의 인자가 첫 프로세스의 `command_line`으로 온다). macOS: 원래 하나만 뜨고, `AppDelegate`의
+  `application(_:open:)`이 파일 URL을 `InstanceChannel`로 넘긴다. 파일 연결(더블클릭·연결 프로그램)은 아직 없다.
 - 렌더링은 Impeller를 끄고 Skia를 쓴다: Windows `windows/runner/main.cpp`의
   `set_impeller_switch(Disabled)`, macOS `Info.plist`의 `FLTEnableImpeller = false`. Linux는 Flutter 기본(Skia).
   daylight-notebook에서 Impeller가 Windows 시작을 약 1.3초 늦추고 macOS 한글 글리프 아틀라스로 메모리를 더 썼기 때문이다.

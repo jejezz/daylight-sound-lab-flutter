@@ -49,7 +49,11 @@ class Workspace extends StatefulWidget {
     this.recordingsDir = defaultRecordingsDir,
     this.pollInterval = const Duration(milliseconds: 50),
     this.memoryInterval = const Duration(seconds: 2),
+    this.openRequests,
   });
+
+  /// 바깥에서 열어 달라고 온 경로 (처음 실행 인자, 다시 실행했을 때 넘어온 파일 — `OpenRequests`). 탭으로 연다.
+  final Stream<List<String>>? openRequests;
 
   /// 탭 줄의 메모리 사용량을 다시 읽는 간격.
   final Duration memoryInterval;
@@ -98,10 +102,12 @@ class _WorkspaceState extends State<Workspace> {
   /// 이 프로세스의 메모리(RSS)와 최고치. [Workspace.memoryInterval]마다 읽는다.
   Timer? _memoryTimer;
   int _rss = 0, _peakRss = 0;
+  StreamSubscription<List<String>>? _requests;
 
   @override
   void initState() {
     super.initState();
+    _requests = widget.openRequests?.listen(_openFiles);
     _readMemory();
     _memoryTimer = Timer.periodic(widget.memoryInterval, (_) => _readMemory());
   }
@@ -117,6 +123,7 @@ class _WorkspaceState extends State<Workspace> {
 
   @override
   void dispose() {
+    _requests?.cancel();
     _memoryTimer?.cancel();
     for (final t in _tabs) {
       t.dispose();
