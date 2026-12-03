@@ -47,6 +47,25 @@ Future<String?> pickExportSavePath(String suggestedName) async {
   return location?.path;
 }
 
+/// 재생 화면 밖(작업 탭 줄)에서 이 화면이 재생 중인지 보고, 멈추게 하는 손잡이.
+/// 화면이 재생 상태를 읽을 때마다 [playing]을 고친다. 만든 쪽이 dispose한다.
+class PlayerHandle extends ChangeNotifier {
+  bool _playing = false;
+  VoidCallback? _pause;
+
+  /// 지금 소리가 나고 있는가.
+  bool get playing => _playing;
+
+  /// 재생 중이면 일시정지한다 (화면이 아직 열리지 않았으면 아무것도 하지 않는다).
+  void pause() => _pause?.call();
+
+  void _setPlaying(bool value) {
+    if (value == _playing) return;
+    _playing = value;
+    notifyListeners();
+  }
+}
+
 /// 파일 하나를 재생하는 화면. 열기 → 정보·탐색 막대·재생 단추.
 /// 단축키: Space 재생/일시정지, ←/→ 5초, Home 처음으로, Esc 돌아가기.
 class PlayerScreen extends StatefulWidget {
@@ -60,7 +79,19 @@ class PlayerScreen extends StatefulWidget {
     this.memoryInterval = const Duration(seconds: 2),
     this.archive,
     this.spectrogramOptions,
+    this.handle,
+    this.autoPlay = true,
+    this.onBack,
   });
+
+  /// 탭 줄이 재생 중 표시·멈춤에 쓴다 (없으면 알리지 않는다).
+  final PlayerHandle? handle;
+
+  /// 열자마자 재생한다. 여러 파일을 한꺼번에 탭으로 열 때 앞의 하나만 켠다.
+  final bool autoPlay;
+
+  /// [돌아가기]·Esc. 없으면 이 화면의 경로(route)를 닫는다. 작업 탭에서는 홈 탭으로 간다 (탭은 그대로 둔다).
+  final VoidCallback? onBack;
 
   /// 내가 만든 필터 프리셋. 없으면 이 화면이 메모리에만 둔다 (테스트).
   final UserPresets? userPresets;
@@ -186,6 +217,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _specOptions.addListener(_syncFreqScale);
     _selection.addListener(_syncLoop);
     _filters.addListener(_pushPreview);
+    widget.handle?._pause = () {
+      _session?.pause();
+      _refresh();
+    };
     _readMemory();
     _memoryTimer = Timer.periodic(widget.memoryInterval, (_) => _readMemory());
     _open();
@@ -521,7 +556,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).historyRestored(restored))));
       }
       session.setVolume(_volume);
-      session.play();
+      if (widget.autoPlay) session.play();
       _poll = Timer.periodic(widget.pollInterval, (_) => _refresh());
       _refresh();
       unawaited(_loadWaveform());
@@ -606,6 +641,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (status != null && status != _status && mounted) {
       setState(() => _status = status);
     }
+    if (status != null) widget.handle?._setPlaying(status.playing);
     if (status != null) {
       _followPlayhead(status);
     }
@@ -853,6 +889,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _applyTask?.cancel();
     _memoryTimer?.cancel();
     _session?.dispose();
+    widget.handle?._pause = null;
     _filters.removeListener(_pushPreview);
     _filters.dispose();
     _accordion.dispose();
@@ -867,6 +904,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Duration? get _duration => _session?.info.duration ?? _waveform?.duration;
+
+  void _back() => widget.onBack != null ? widget.onBack!() : Navigator.of(context).maybePop();
 
   void _togglePlay() {
     final s = _session;
@@ -907,7 +946,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _seek(_status.position - _step),
         const SingleActivator(LogicalKeyboardKey.arrowRight): () => _seek(_status.position + _step),
         const SingleActivator(LogicalKeyboardKey.home): () => _seek(Duration.zero),
-        const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.of(context).maybePop(),
+        const SingleActivator(LogicalKeyboardKey.escape): _back,
       },
       child: Focus(
         autofocus: true,
@@ -918,6 +957,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
           child: Scaffold(
             appBar: AppBar(
               flexibleSpace: const FocusTint(),
+              leading: widget.onBack == null
+                  ? null
+                  : IconButton(
+                      key: const ValueKey('playerBack'),
+                      tooltip: l10n.playerBack,
+                      icon: const AppIcon(AppIcons.back),
+                      onPressed: widget.onBack,
+                    ),
               title: Text(l10n.playerTitle),
               actions: [
                 _memoryChip(l10n),
@@ -981,7 +1028,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ? Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 880),
-                child: _OpenError(path: widget.path, message: _openError!),
+                child: _OpenError(path: widget.path, message: _openError!, onBack: _back),
               ),
             )
           : _session == null
@@ -1514,10 +1561,11 @@ class _VolumeControl extends StatelessWidget {
 }
 
 class _OpenError extends StatelessWidget {
-  const _OpenError({required this.path, required this.message});
+  const _OpenError({required this.path, required this.message, required this.onBack});
 
   final String path;
   final String message;
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -1533,7 +1581,7 @@ class _OpenError extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           SelectableText(message, style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
           const SizedBox(height: AppSpacing.lg),
-          FilledButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(l10n.playerBack)),
+          FilledButton(onPressed: onBack, child: Text(l10n.playerBack)),
         ],
       ),
     );

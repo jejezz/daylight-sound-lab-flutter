@@ -313,6 +313,12 @@ abstract final class AppIcons {
     IconData(0xe327, fontFamily: _family),
     IconData(0xe326, fontFamily: _family),
   );
+
+  /// `house`
+  static const home = AppIconData(
+    IconData(0xe2c3, fontFamily: _family),
+    IconData(0xe2c2, fontFamily: _family),
+  );
 }
 
 /// Duotone 아이콘 하나. 크기와 색은 `Icon`처럼 주변 테마를 따른다.

@@ -1167,4 +1167,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get archiveImportCancelled => 'Import stopped';
+
+  @override
+  String get tabHome => 'Home';
+
+  @override
+  String get tabPlaying => 'Playing — click to pause';
+
+  @override
+  String tabClose(String shortcut) {
+    return 'Close tab ($shortcut)';
+  }
 }

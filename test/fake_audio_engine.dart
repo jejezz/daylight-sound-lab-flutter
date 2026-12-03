@@ -24,6 +24,9 @@ class FakeAudioEngine implements AudioEngine {
   final opened = <String>[];
   FakeSession? last;
 
+  /// 연 세션 모두 (연 순서대로).
+  final sessions = <FakeSession>[];
+
   /// 테스트가 정한다. 기본은 길이에 맞춘 톱니 모양 (왼쪽에서 오른쪽으로 커진다).
   Waveform? waveformResult;
   String? waveformError;
@@ -277,7 +280,9 @@ class FakeAudioEngine implements AudioEngine {
   Future<PlaybackSession> open(String path) async {
     opened.add(path);
     if (openError != null) throw AudioOpenException(openError!);
-    return last = FakeSession(info);
+    final session = last = FakeSession(info);
+    sessions.add(session);
+    return session;
   }
 }
 

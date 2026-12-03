@@ -21,7 +21,7 @@ import 'about/rust_licenses.dart';
 import 'app_identity.dart';
 import 'archive/edit_archive.dart';
 import 'home/file_history.dart';
-import 'home/home_screen.dart';
+import 'home/workspace.dart';
 import 'l10n/app_localizations.dart';
 import 'player/audio_engine.dart';
 import 'player/rust_audio_engine.dart';
@@ -237,7 +237,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
           localeResolutionCallback: AppSettings.resolveLocale,
           builder: (context, child) =>
               AppMenuBar(onAbout: _showAbout, onCheckForUpdates: widget.updates == null ? null : _checkForUpdates, child: child!),
-          home: HomeScreen(
+          home: Workspace(
             history: widget.history,
             engine: widget.engine,
             presets: widget.presets,

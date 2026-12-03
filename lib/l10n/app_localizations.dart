@@ -2011,6 +2011,24 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'가져오기를 중지했어요'**
   String get archiveImportCancelled;
+
+  /// No description provided for @tabHome.
+  ///
+  /// In ko, this message translates to:
+  /// **'홈'**
+  String get tabHome;
+
+  /// No description provided for @tabPlaying.
+  ///
+  /// In ko, this message translates to:
+  /// **'재생 중 — 눌러서 일시정지'**
+  String get tabPlaying;
+
+  /// No description provided for @tabClose.
+  ///
+  /// In ko, this message translates to:
+  /// **'탭 닫기 ({shortcut})'**
+  String tabClose(String shortcut);
 }
 
 class _AppLocalizationsDelegate

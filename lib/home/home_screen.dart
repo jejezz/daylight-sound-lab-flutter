@@ -41,7 +41,20 @@ class HomeScreen extends StatefulWidget {
     this.recordSettings,
     this.recordingsDir = defaultRecordingsDir,
     this.revealFile = revealInFileManager,
+    this.onOpenFiles,
+    this.onRecordStart,
+    this.dropEnabled = true,
   });
+
+  /// 파일을 놓거나 고르면 부른다 (걸러지지 않은 경로 그대로). 있으면 재생 화면을 직접 띄우지 않고 맡긴다 —
+  /// 작업 탭([Workspace])이 기록에 넣고 탭으로 연다. 없으면(테스트) 기록에 넣고 재생 화면을 경로로 띄운다.
+  final void Function(List<String> paths)? onOpenFiles;
+
+  /// 녹음 화면에 들어가기 직전에 부른다 (탭에서 나는 소리가 마이크로 들어가지 않게 멈춘다).
+  final VoidCallback? onRecordStart;
+
+  /// 이 화면이 드롭을 받는가. 작업 탭에서 다른 탭을 보고 있으면 끈다 (뒤에 깔린 화면이 받지 않게).
+  final bool dropEnabled;
 
   /// 기록 줄의 [폴더 열기]: 파일 관리자에서 보인다 (테스트에서 바꾼다).
   final Future<bool> Function(String path) revealFile;
@@ -109,7 +122,8 @@ class _HomeScreenState extends State<HomeScreen> {
   /// 오디오가 아닌 것(폴더 포함)은 건너뛰고 알린다.
   Future<void> _open(List<String> paths) async {
     _preview.stop();
-    final audio = [for (final path in paths) if (isAudioPath(path) && File(path).existsSync()) path];
+    if (widget.onOpenFiles != null) return widget.onOpenFiles!(paths);
+    final audio = openableAudio(paths);
     final skipped = paths.length - audio.length;
     await widget.history.addAll(audio);
     if (!mounted) return;
@@ -131,6 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// 녹음 화면을 열고, 녹음을 마치면 그 파일을 기록에 넣고 재생 화면으로 연다.
   Future<void> _record() async {
     _preview.stop();
+    widget.onRecordStart?.call();
     final path = await Navigator.of(context).push<String>(
       MaterialPageRoute(builder: (_) => RecordScreen(engine: widget.engine, settings: widget.recordSettings, defaultDir: widget.recordingsDir)),
     );
@@ -189,6 +204,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           body: DropTarget(
+            enable: widget.dropEnabled,
             onDragEntered: (_) => setState(() => _dragging = true),
             onDragExited: (_) => setState(() => _dragging = false),
             onDragDone: (details) {
@@ -572,6 +588,10 @@ class _HistoryRow extends StatelessWidget {
     return (preview.position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0);
   }
 }
+
+/// 열 수 있는 오디오 파일만 고른다 (폴더·다른 형식·없는 파일은 뺀다).
+List<String> openableAudio(List<String> paths) =>
+    [for (final path in paths) if (isAudioPath(path) && File(path).existsSync()) path];
 
 /// 폴더 표시: 홈 폴더는 `~`로 줄이고, 세 단계보다 깊으면 마지막 두 폴더만 `…/`로 보인다.
 String shortFolder(String filePath, {String? home}) {

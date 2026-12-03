@@ -1130,4 +1130,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get archiveImportCancelled => '가져오기를 중지했어요';
+
+  @override
+  String get tabHome => '홈';
+
+  @override
+  String get tabPlaying => '재생 중 — 눌러서 일시정지';
+
+  @override
+  String tabClose(String shortcut) {
+    return '탭 닫기 ($shortcut)';
+  }
 }

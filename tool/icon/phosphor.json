@@ -47,5 +47,6 @@
   "listen": "headphones",
   "effects": "magicWand",
   "record": "record",
-  "microphone": "microphone"
+  "microphone": "microphone",
+  "home": "house"
 }

@@ -704,5 +704,9 @@
   "archiveImportNoSource": "원본이 이 컴퓨터에 없어요. 같은 원본 파일을 열면 이 기록이 이어집니다.",
   "archiveImportFailed": "가져오지 못했어요: {message}",
   "@archiveImportFailed": {"placeholders": {"message": {"type": "String"}}},
-  "archiveImportCancelled": "가져오기를 중지했어요"
+  "archiveImportCancelled": "가져오기를 중지했어요",
+  "tabHome": "홈",
+  "tabPlaying": "재생 중 — 눌러서 일시정지",
+  "tabClose": "탭 닫기 ({shortcut})",
+  "@tabClose": {"placeholders": {"shortcut": {"type": "String"}}}
 }

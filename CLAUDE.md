@@ -199,6 +199,14 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   파일이 없으면 폴더를 연다) · [들어 보기] · [기록에서 빼기](파일은 지우지 않는다)가 있다. 들어 보기는
   `lib/player/preview_player.dart`의 `PreviewPlayer`로 한 번에 한 파일만, 처음부터 끝까지(구간·탐색 없음) 재생하고 줄 아래에
   진행 막대를 깐다. 다른 줄을 누르거나 파일을 열거나 녹음하러 가면 멈춘다. 줄이 좁으면 연 날짜를 뺀다.
+- **작업 탭**(`lib/home/workspace.dart`의 `Workspace`, MaterialApp의 home): 홈 탭 + 연 파일마다 재생 탭(`PlayerScreen`).
+  파일을 놓거나 열면 재생 화면을 경로(route)로 덮지 않고 탭을 더한다(이미 열린 파일이면 그 탭으로 간다; 여러 개면 모두 탭이 되고
+  첫 파일만 재생 — `PlayerScreen.autoPlay`). 탭은 `IndexedStack`이라 안 보이는 탭도 살아서 재생이 이어진다. 재생 중인 탭은 주색
+  바탕·스피커 표시(`PlayerHandle.playing`, 화면이 상태를 읽을 때마다 고친다)이고 표시를 누르면 그 탭만 일시정지(`PlayerHandle.pause`).
+  파일 탭이 없으면 탭 줄을 숨긴다. 재생 화면의 [돌아가기]·Esc(`onBack`)는 홈 탭으로 갈 뿐 탭을 닫지 않는다; 닫기는 탭의 ×·가운데
+  클릭·Ctrl/⌘+W(닫으면 재생·내보내기도 멈춘다). Ctrl+Tab·Ctrl+Shift+Tab으로 옮긴다. 드롭은 홈 탭이면 홈 화면(`dropEnabled`),
+  재생 탭이면 `Workspace`의 `DropTarget`이 받는다 — 겹친 화면이 둘 다 받지 않게 하나만 켠다. 녹음하러 가면 모든 탭을 멈춘다
+  (`HomeScreen.onRecordStart`). `HomeScreen.onOpenFiles`가 없으면(테스트) 예전처럼 재생 화면을 경로로 띄운다.
 - 렌더링은 Impeller를 끄고 Skia를 쓴다: Windows `windows/runner/main.cpp`의
   `set_impeller_switch(Disabled)`, macOS `Info.plist`의 `FLTEnableImpeller = false`. Linux는 Flutter 기본(Skia).
   daylight-notebook에서 Impeller가 Windows 시작을 약 1.3초 늦추고 macOS 한글 글리프 아틀라스로 메모리를 더 썼기 때문이다.

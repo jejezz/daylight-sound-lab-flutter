@@ -1,0 +1,152 @@
+import 'dart:io';
+
+import 'package:daylight_sound_lab/home/file_history.dart';
+import 'package:daylight_sound_lab/home/workspace.dart';
+import 'package:daylight_sound_lab/l10n/app_localizations.dart';
+import 'package:daylight_sound_lab/player/player_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_audio_engine.dart';
+
+late Directory _dir;
+
+/// 작업 탭을 열고 [names] 파일을 기록에 넣는다. 기록의 경로를 돌려준다 (마지막 것이 맨 위).
+Future<List<String>> _openWorkspace(WidgetTester tester, FakeAudioEngine engine, {List<String> names = const ['a.wav', 'b.wav']}) async {
+  tester.view.physicalSize = const Size(1400, 1000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  SharedPreferences.setMockInitialValues({});
+  final history = FileHistory(await SharedPreferences.getInstance());
+  final paths = [for (final n in names) (File(p.join(_dir.path, n))..writeAsStringSync('')).path];
+  await history.addAll(paths);
+  await tester.pumpWidget(
+    MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Workspace(
+        history: history,
+        engine: engine,
+        onAbout: () {},
+        recordingsDir: () async => _dir,
+        pollInterval: const Duration(milliseconds: 10),
+      ),
+    ),
+  );
+  await tester.pump();
+  return [for (final e in history.entries) e.path];
+}
+
+/// 홈 탭의 기록 줄을 눌러 연다.
+Future<void> _openFromHome(WidgetTester tester, String path) async {
+  final homeTab = find.byKey(const ValueKey('tabHome'));
+  if (homeTab.evaluate().isNotEmpty) {
+    await tester.tap(homeTab);
+    await tester.pump();
+  }
+  await tester.tap(find.text(p.basename(path)).hitTestable().first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+}
+
+Finder _key(String prefix, String path) => find.byKey(ValueKey('${prefix}_$path'));
+
+Future<void> _closeAll(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(milliseconds: 50));
+}
+
+void main() {
+  setUp(() => _dir = Directory.systemTemp.createTempSync('workspace_test'));
+  tearDown(() {
+    try {
+      _dir.deleteSync(recursive: true);
+    } on FileSystemException {
+      // 재생 화면의 작업 폴더가 늦게 풀릴 수 있다
+    }
+  });
+
+  testWidgets('home has no tab strip until a file is opened', (tester) async {
+    await _openWorkspace(tester, FakeAudioEngine());
+    expect(find.byKey(const ValueKey('workspaceTabs')), findsNothing);
+    expect(find.byKey(const ValueKey('dropZone')), findsOneWidget);
+  });
+
+  testWidgets('opening another file adds a tab and keeps the first one playing', (tester) async {
+    final engine = FakeAudioEngine();
+    final [b, a] = await _openWorkspace(tester, engine);
+
+    await _openFromHome(tester, a);
+    expect(find.byKey(const ValueKey('workspaceTabs')), findsOneWidget);
+    expect(find.byType(PlayerScreen), findsOneWidget);
+    final first = engine.sessions.single;
+    expect(first.playing, isTrue);
+    expect(_key('tabPlaying', a), findsOneWidget);
+
+    // [돌아가기]는 탭을 닫지 않고 홈 탭으로 간다.
+    await tester.tap(find.byKey(const ValueKey('playerBack')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('dropZone')).hitTestable(), findsOneWidget);
+    expect(first.disposed, isFalse);
+
+    await _openFromHome(tester, b);
+    expect(find.byType(PlayerScreen, skipOffstage: false), findsNWidgets(2));
+    expect(engine.sessions, hasLength(2));
+    expect(first.disposed, isFalse, reason: 'the first tab stays alive in the background');
+    expect(_key('tabPlaying', a), findsOneWidget);
+    expect(_key('tabPlaying', b), findsOneWidget);
+
+    // 재생 중 표시를 누르면 그 탭만 멈춘다.
+    await tester.tap(_key('tabPlaying', a));
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(first.playing, isFalse);
+    expect(engine.sessions[1].playing, isTrue);
+    expect(_key('tabPlaying', a), findsNothing);
+    expect(_key('tabPlaying', b), findsOneWidget);
+
+    await _closeAll(tester);
+  });
+
+  testWidgets('opening a file that already has a tab switches to it', (tester) async {
+    final engine = FakeAudioEngine();
+    final [b, a] = await _openWorkspace(tester, engine);
+    await _openFromHome(tester, a);
+    await _openFromHome(tester, b);
+    await _openFromHome(tester, a);
+    expect(engine.sessions, hasLength(2));
+    expect(find.byType(PlayerScreen, skipOffstage: false), findsNWidgets(2));
+    // a 탭이 보인다 (b는 뒤에 있다).
+    final visible = tester.widget<PlayerScreen>(find.byType(PlayerScreen));
+    expect(visible.path, p.normalize(a));
+    await _closeAll(tester);
+  });
+
+  testWidgets('closing a tab disposes its player; closing the last hides the strip', (tester) async {
+    final engine = FakeAudioEngine();
+    final [b, a] = await _openWorkspace(tester, engine);
+    await _openFromHome(tester, a);
+    await _openFromHome(tester, b);
+    final [sa, sb] = engine.sessions;
+
+    // Ctrl+W는 보고 있는 탭(b)을 닫고 남은 탭(a)으로 간다.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    await tester.pump();
+    expect(sb.disposed, isTrue);
+    expect(sa.disposed, isFalse);
+    expect(tester.widget<PlayerScreen>(find.byType(PlayerScreen)).path, p.normalize(a));
+
+    await tester.tap(_key('tabClose', p.normalize(a)));
+    await tester.pump();
+    await tester.pump();
+    expect(sa.disposed, isTrue);
+    expect(find.byKey(const ValueKey('workspaceTabs')), findsNothing);
+    expect(find.byKey(const ValueKey('dropZone')).hitTestable(), findsOneWidget);
+  });
+}
