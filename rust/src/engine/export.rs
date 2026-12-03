@@ -105,14 +105,14 @@ pub fn export(
     }
 }
 
-fn partial_path(dest: &Path) -> PathBuf {
+pub(crate) fn partial_path(dest: &Path) -> PathBuf {
     let mut name = dest.file_name().map(|n| n.to_os_string()).unwrap_or_default();
     name.push(".partial");
     dest.with_file_name(name)
 }
 
 /// 출력 쪽: 스테레오 인터리브 f32를 받아 파일로 쓴다.
-trait Sink {
+pub(crate) trait Sink {
     fn write(&mut self, frames: &[f32]) -> Result<()>;
     /// 마무리하고 (프레임 수, 파일 바이트)를 돌려준다.
     fn finish(self: Box<Self>) -> Result<(u64, u64)>;
@@ -338,7 +338,7 @@ fn drain(
     Ok(())
 }
 
-struct WavSink {
+pub(crate) struct WavSink {
     w: BufWriter<File>,
     q: Quantizer,
     channels: u16,
@@ -349,7 +349,7 @@ struct WavSink {
 }
 
 impl WavSink {
-    fn new(file: File, bits: u16, channels: u16, rate: u32) -> Result<Self> {
+    pub(crate) fn new(file: File, bits: u16, channels: u16, rate: u32) -> Result<Self> {
         let mut w = BufWriter::new(file);
         let header_len = write_header(&mut w, bits, channels, rate, 0)?;
         Ok(Self { w, q: Quantizer::new(bits), channels, rate, header_len, written: 0, out: Vec::new() })

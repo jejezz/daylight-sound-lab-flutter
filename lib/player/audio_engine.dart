@@ -224,6 +224,51 @@ abstract interface class AudioEngine {
 
   /// [path]가 있는 디스크의 남은 공간(바이트). 알 수 없으면 0.
   int freeDiskBytes(String path);
+
+  /// 기본 입력 장치로 [path]에 녹음을 시작한다 (24비트 WAV, 장치가 모노면 모노, 아니면 앞 두 채널).
+  /// 입력 장치가 없거나 파일을 만들 수 없으면 [AudioOpenException].
+  Future<RecordingSession> startRecording(String path);
+}
+
+/// 녹음 중 상태.
+@immutable
+class RecordingStatus {
+  const RecordingStatus({required this.elapsed, required this.dropped, required this.peak, this.error});
+
+  final Duration elapsed;
+
+  /// 디스크가 따라오지 못해 버린 길이 (보통 0).
+  final Duration dropped;
+
+  /// 마지막으로 읽은 뒤 가장 큰 |샘플| (0..1). 읽을 때마다 새로 잰다.
+  final double peak;
+
+  /// 장치가 사라졌거나 쓰지 못했다. 녹음은 거기서 멈췄고 [RecordingSession.stop]하면 거기까지 남는다.
+  final String? error;
+}
+
+/// 마친 녹음.
+@immutable
+class RecordingResult {
+  const RecordingResult({required this.duration, required this.sampleRate, required this.channels, required this.bytes});
+
+  final Duration duration;
+  final int sampleRate;
+  final int channels;
+  final int bytes;
+}
+
+/// 진행 중인 녹음 하나. [stop]으로 마치거나 [cancel]로 버린다.
+abstract class RecordingSession {
+  int get sampleRate;
+  int get channels;
+  RecordingStatus status();
+
+  /// 녹음을 마치고 파일을 남긴다.
+  Future<RecordingResult> stop();
+
+  /// 녹음을 버린다 (파일을 남기지 않는다).
+  void cancel();
 }
 
 class AudioOpenException implements Exception {

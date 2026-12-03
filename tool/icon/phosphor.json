@@ -44,5 +44,7 @@
   "original": "fileAudio",
   "edited": "pencilSimple",
   "listen": "headphones",
-  "effects": "magicWand"
+  "effects": "magicWand",
+  "record": "record",
+  "microphone": "microphone"
 }

@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -664876605;
+  int get rustContentHash => 1410071381;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -119,6 +119,24 @@ abstract class RustLibApi extends BaseApi {
   });
 
   EngineStatus crateApiPlayerAudioPlayerStatus({required AudioPlayer that});
+
+  Future<void> crateApiPlayerAudioRecorderCancel({required AudioRecorder that});
+
+  int crateApiPlayerAudioRecorderChannels({required AudioRecorder that});
+
+  int crateApiPlayerAudioRecorderSampleRate({required AudioRecorder that});
+
+  Future<AudioRecorder> crateApiPlayerAudioRecorderStart({
+    required String path,
+  });
+
+  EngineRecordStatus crateApiPlayerAudioRecorderStatus({
+    required AudioRecorder that,
+  });
+
+  Future<EngineRecordResult> crateApiPlayerAudioRecorderStop({
+    required AudioRecorder that,
+  });
 
   void crateApiPlayerExportJobCancel({required ExportJob that});
 
@@ -189,6 +207,15 @@ abstract class RustLibApi extends BaseApi {
   get rust_arc_decrement_strong_count_AudioPlayer;
 
   CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_AudioPlayerPtr;
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_AudioRecorder;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_AudioRecorder;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_AudioRecorderPtr;
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_ExportJob;
@@ -539,6 +566,195 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "AudioPlayer_status", argNames: ["that"]);
 
   @override
+  Future<void> crateApiPlayerAudioRecorderCancel({
+    required AudioRecorder that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 12,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPlayerAudioRecorderCancelConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerAudioRecorderCancelConstMeta =>
+      const TaskConstMeta(
+        debugName: "AudioRecorder_cancel",
+        argNames: ["that"],
+      );
+
+  @override
+  int crateApiPlayerAudioRecorderChannels({required AudioRecorder that}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder(
+            that,
+            serializer,
+          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_16,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPlayerAudioRecorderChannelsConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerAudioRecorderChannelsConstMeta =>
+      const TaskConstMeta(
+        debugName: "AudioRecorder_channels",
+        argNames: ["that"],
+      );
+
+  @override
+  int crateApiPlayerAudioRecorderSampleRate({required AudioRecorder that}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder(
+            that,
+            serializer,
+          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPlayerAudioRecorderSampleRateConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerAudioRecorderSampleRateConstMeta =>
+      const TaskConstMeta(
+        debugName: "AudioRecorder_sample_rate",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<AudioRecorder> crateApiPlayerAudioRecorderStart({
+    required String path,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 15,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiPlayerAudioRecorderStartConstMeta,
+        argValues: [path],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerAudioRecorderStartConstMeta =>
+      const TaskConstMeta(debugName: "AudioRecorder_start", argNames: ["path"]);
+
+  @override
+  EngineRecordStatus crateApiPlayerAudioRecorderStatus({
+    required AudioRecorder that,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder(
+            that,
+            serializer,
+          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_engine_record_status,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPlayerAudioRecorderStatusConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerAudioRecorderStatusConstMeta =>
+      const TaskConstMeta(
+        debugName: "AudioRecorder_status",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<EngineRecordResult> crateApiPlayerAudioRecorderStop({
+    required AudioRecorder that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 17,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_engine_record_result,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiPlayerAudioRecorderStopConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerAudioRecorderStopConstMeta =>
+      const TaskConstMeta(debugName: "AudioRecorder_stop", argNames: ["that"]);
+
+  @override
   void crateApiPlayerExportJobCancel({required ExportJob that}) {
     return handler.executeSync(
       SyncTask(
@@ -548,7 +764,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -570,7 +786,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
         },
         codec: SseCodec(
           decodeSuccessData:
@@ -627,7 +843,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 14,
+              funcId: 20,
               port: port_,
             );
           },
@@ -689,7 +905,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 21,
             port: port_,
           );
         },
@@ -726,7 +942,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 22,
             port: port_,
           );
         },
@@ -759,7 +975,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 23,
             port: port_,
           );
         },
@@ -803,7 +1019,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 24,
             port: port_,
           );
         },
@@ -852,7 +1068,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 25,
             port: port_,
           );
         },
@@ -888,7 +1104,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 26,
             port: port_,
           );
         },
@@ -916,7 +1132,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_64,
@@ -941,7 +1157,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 28,
             port: port_,
           );
         },
@@ -973,7 +1189,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 23,
+            funcId: 29,
             port: port_,
           );
         },
@@ -1003,6 +1219,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer;
 
   RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_AudioRecorder => wire
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_AudioRecorder => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder;
+
+  RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_ExportJob => wire
       .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerExportJob;
 
@@ -1026,6 +1250,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AudioRecorder
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return AudioRecorderImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
   ExportJob
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerExportJob(
     dynamic raw,
@@ -1044,6 +1277,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AudioRecorder
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return AudioRecorderImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
   ExportJob
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerExportJob(
     dynamic raw,
@@ -1059,6 +1301,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return AudioPlayerImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  AudioRecorder
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return AudioRecorderImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
@@ -1232,6 +1483,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       framesPerPeak: dco_decode_u_32(arr[1]),
       mins: dco_decode_list_prim_f_32_strict(arr[2]),
       maxs: dco_decode_list_prim_f_32_strict(arr[3]),
+    );
+  }
+
+  @protected
+  EngineRecordResult dco_decode_engine_record_result(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return EngineRecordResult(
+      durationMs: dco_decode_u_32(arr[0]),
+      sampleRate: dco_decode_u_32(arr[1]),
+      channels: dco_decode_u_16(arr[2]),
+      bytes: dco_decode_u_64(arr[3]),
+    );
+  }
+
+  @protected
+  EngineRecordStatus dco_decode_engine_record_status(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return EngineRecordStatus(
+      elapsedMs: dco_decode_u_32(arr[0]),
+      droppedMs: dco_decode_u_32(arr[1]),
+      peak: dco_decode_f_32(arr[2]),
+      error: dco_decode_opt_String(arr[3]),
     );
   }
 
@@ -1424,6 +1703,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AudioRecorder
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return AudioRecorderImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
   ExportJob
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerExportJob(
     SseDeserializer deserializer,
@@ -1448,6 +1739,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AudioRecorder
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return AudioRecorderImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
   ExportJob
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerExportJob(
     SseDeserializer deserializer,
@@ -1466,6 +1769,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return AudioPlayerImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  AudioRecorder
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return AudioRecorderImpl.frbInternalSseDecode(
       sse_decode_usize(deserializer),
       sse_decode_i_32(deserializer),
     );
@@ -1683,6 +1998,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       framesPerPeak: var_framesPerPeak,
       mins: var_mins,
       maxs: var_maxs,
+    );
+  }
+
+  @protected
+  EngineRecordResult sse_decode_engine_record_result(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_durationMs = sse_decode_u_32(deserializer);
+    var var_sampleRate = sse_decode_u_32(deserializer);
+    var var_channels = sse_decode_u_16(deserializer);
+    var var_bytes = sse_decode_u_64(deserializer);
+    return EngineRecordResult(
+      durationMs: var_durationMs,
+      sampleRate: var_sampleRate,
+      channels: var_channels,
+      bytes: var_bytes,
+    );
+  }
+
+  @protected
+  EngineRecordStatus sse_decode_engine_record_status(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_elapsedMs = sse_decode_u_32(deserializer);
+    var var_droppedMs = sse_decode_u_32(deserializer);
+    var var_peak = sse_decode_f_32(deserializer);
+    var var_error = sse_decode_opt_String(deserializer);
+    return EngineRecordStatus(
+      elapsedMs: var_elapsedMs,
+      droppedMs: var_droppedMs,
+      peak: var_peak,
+      error: var_error,
     );
   }
 
@@ -1918,6 +2267,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder(
+    AudioRecorder self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as AudioRecorderImpl).frbInternalSseEncode(move: true),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerExportJob(
     ExportJob self,
     SseSerializer serializer,
@@ -1944,6 +2306,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder(
+    AudioRecorder self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as AudioRecorderImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerExportJob(
     ExportJob self,
     SseSerializer serializer,
@@ -1964,6 +2339,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
       (self as AudioPlayerImpl).frbInternalSseEncode(move: null),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioRecorder(
+    AudioRecorder self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as AudioRecorderImpl).frbInternalSseEncode(move: null),
       serializer,
     );
   }
@@ -2154,6 +2542,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.framesPerPeak, serializer);
     sse_encode_list_prim_f_32_strict(self.mins, serializer);
     sse_encode_list_prim_f_32_strict(self.maxs, serializer);
+  }
+
+  @protected
+  void sse_encode_engine_record_result(
+    EngineRecordResult self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.durationMs, serializer);
+    sse_encode_u_32(self.sampleRate, serializer);
+    sse_encode_u_16(self.channels, serializer);
+    sse_encode_u_64(self.bytes, serializer);
+  }
+
+  @protected
+  void sse_encode_engine_record_status(
+    EngineRecordStatus self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.elapsedMs, serializer);
+    sse_encode_u_32(self.droppedMs, serializer);
+    sse_encode_f_32(self.peak, serializer);
+    sse_encode_opt_String(self.error, serializer);
   }
 
   @protected
@@ -2411,6 +2823,43 @@ class AudioPlayerImpl extends RustOpaque implements AudioPlayer {
 
   EngineStatus status() =>
       RustLib.instance.api.crateApiPlayerAudioPlayerStatus(that: this);
+}
+
+@sealed
+class AudioRecorderImpl extends RustOpaque implements AudioRecorder {
+  // Not to be used by end users
+  AudioRecorderImpl.frbInternalDcoDecode(List<dynamic> wire)
+    : super.frbInternalDcoDecode(wire, _kStaticData);
+
+  // Not to be used by end users
+  AudioRecorderImpl.frbInternalSseDecode(BigInt ptr, int externalSizeOnNative)
+    : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
+
+  static final _kStaticData = RustArcStaticData(
+    rustArcIncrementStrongCount:
+        RustLib.instance.api.rust_arc_increment_strong_count_AudioRecorder,
+    rustArcDecrementStrongCount:
+        RustLib.instance.api.rust_arc_decrement_strong_count_AudioRecorder,
+    rustArcDecrementStrongCountPtr:
+        RustLib.instance.api.rust_arc_decrement_strong_count_AudioRecorderPtr,
+  );
+
+  /// 녹음을 버린다 (파일을 남기지 않는다).
+  Future<void> cancel() =>
+      RustLib.instance.api.crateApiPlayerAudioRecorderCancel(that: this);
+
+  int channels() =>
+      RustLib.instance.api.crateApiPlayerAudioRecorderChannels(that: this);
+
+  int sampleRate() =>
+      RustLib.instance.api.crateApiPlayerAudioRecorderSampleRate(that: this);
+
+  EngineRecordStatus status() =>
+      RustLib.instance.api.crateApiPlayerAudioRecorderStatus(that: this);
+
+  /// 녹음을 마치고 파일을 남긴다.
+  Future<EngineRecordResult> stop() =>
+      RustLib.instance.api.crateApiPlayerAudioRecorderStop(that: this);
 }
 
 @sealed

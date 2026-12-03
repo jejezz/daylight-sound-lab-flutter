@@ -140,6 +140,16 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     테스트) 변경본은 임시 폴더에 두고 화면을 떠날 때 지운다. 다른 컴퓨터로 옮기는 내보내기(프로젝트 zip)는 아직 없다.
     홈 화면 기록 줄에는 그 파일의 변경 수·크기 합을 칩으로 보인다(`summaryFor`: DB만 읽는 한 번의 질의, 크기는 반영 때 적어 둔 값.
     경로로만 찾으므로 옮겨진 원본은 한 번 열어 다시 연결된 뒤에 보인다).
+  - 녹음(1단계): `rust/src/engine/record.rs`. 기본 입력 장치(cpal) 콜백이 앞 두 채널을 스테레오 인터리브로 rtrb 링 버퍼(2초)에 넣고
+    (모노 장치는 모노 파일; 자리가 없으면 버리고 `dropped`로 센다; 피크는 `peak_bits` fetch_max), 쓰기 스레드가 20 ms마다 비워
+    24비트 WAV(`export.rs`의 `WavSink`, TPDF 디더)로 쓴다. 스트림은 쓰기 스레드가 만들고 들고 있다(스레드를 옮길 수 없는 플랫폼).
+    `<목적지>.partial`에 쓰고 멈추면 이름을 바꾸며, 장치가 사라지거나 쓰지 못하면 거기까지 마무리해 남긴다.
+    입력 오류 중 Xrun·DeviceChanged·RealtimeDenied는 무시한다(WASAPI가 시작할 때 넘침을 알린다).
+    API `AudioRecorder.start/status/stop/cancel`(Dart `AudioEngine.startRecording` → `RecordingSession`).
+    화면 `lib/record/record_screen.dart`: 홈 Drop Zone의 [녹음](⌘R/Ctrl+R) → [녹음 시작] → 경과·레벨 막대(−60..0 dBFS, 피크 표시,
+    클립) → [멈추고 열기]가 경로를 돌려주며 닫히고 홈이 기록에 넣어 재생 화면으로 연다. 녹음 중 뒤로 가면 버릴지 묻는다.
+    파일은 문서 폴더/`Daylight Sound Lab`/"녹음 2026-12-03 15-30-12.wav"(겹치면 " (2)"). 아직 없는 것(2단계): 장치 고르기,
+    녹음 전 입력 레벨 보기, 일시정지, 저장 폴더 바꾸기.
   - 제목줄에 이 프로세스의 메모리(`ProcessInfo.currentRss`, 2초마다)를 보이고, 올리면 최고치(`maxRss`)와 작업 사본 크기가 뜬다.
   - 노이즈 감소: `rust/src/engine/denoise.rs`. `estimate`(`compute_noise_profile`, 재생과 따로 `Future`)가 에너지 하위 10%의 가장
     조용한 창(1024, 디지털 무음 제외)을 노이즈로 보고 칸별 평균 전력(513개)을 구한다. `Denoiser`는 디코더 스레드에서 리샘플 앞에
@@ -158,7 +168,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     (Rust 크레이트는 정적 링크라 LGPL도 안 된다). symphonia는 MPL-2.0이다 — 고치지 않고 쓰며 소스 위치를 라이선스 화면에 적는다.
   - Linux 빌드에는 `libasound2-dev`가 필요하다(cpal의 ALSA). 릴리스 워크플로에 넣어 두었다.
 - **메인 화면(`lib/home/home_screen.dart`)은 항상 Drop Zone(위) + History(아래, 지우기 버튼)로 구성한다.** History가
-  비어 있어도 칸과 제목 줄은 남긴다. 창 전체가 드롭 영역이고 ⌘O/Ctrl+O로 연다. History(`lib/home/file_history.dart`,
+  비어 있어도 칸과 제목 줄은 남긴다. 창 전체가 드롭 영역이고 ⌘O/Ctrl+O로 연다. 녹음 단추([녹음], ⌘R/Ctrl+R)는 Drop Zone 안 [파일 열기] 옆에 둔다(칸 구성은 그대로). History(`lib/home/file_history.dart`,
   설정 키 `file_history`, 최신순 최대 50줄)는 사라진 파일도 "파일 없음"으로 남기며, 지우기는 확인 창 없이 스낵바
   [되돌리기]를 준다. 열면(놓기·고르기·기록 누르기) 첫 파일이 재생 화면(`lib/player/player_screen.dart`)으로 열린다.
 - 렌더링은 Impeller를 끄고 Skia를 쓴다: Windows `windows/runner/main.cpp`의

@@ -260,6 +260,120 @@ abstract class AppLocalizations {
   /// **'파일 열기'**
   String get homeEmptyAction;
 
+  /// No description provided for @homeRecordAction.
+  ///
+  /// In ko, this message translates to:
+  /// **'녹음'**
+  String get homeRecordAction;
+
+  /// No description provided for @recordTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'녹음'**
+  String get recordTitle;
+
+  /// No description provided for @recordStart.
+  ///
+  /// In ko, this message translates to:
+  /// **'녹음 시작'**
+  String get recordStart;
+
+  /// No description provided for @recordStop.
+  ///
+  /// In ko, this message translates to:
+  /// **'멈추고 열기'**
+  String get recordStop;
+
+  /// No description provided for @recordIdleHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'기본 입력 장치로 24비트 WAV를 녹음합니다'**
+  String get recordIdleHint;
+
+  /// No description provided for @recordFormat.
+  ///
+  /// In ko, this message translates to:
+  /// **'{rate} kHz · {channels} · 24비트 WAV'**
+  String recordFormat(String rate, String channels);
+
+  /// No description provided for @recordMono.
+  ///
+  /// In ko, this message translates to:
+  /// **'모노'**
+  String get recordMono;
+
+  /// No description provided for @recordStereo.
+  ///
+  /// In ko, this message translates to:
+  /// **'스테레오'**
+  String get recordStereo;
+
+  /// No description provided for @recordSaveTo.
+  ///
+  /// In ko, this message translates to:
+  /// **'저장 위치'**
+  String get recordSaveTo;
+
+  /// No description provided for @recordDropped.
+  ///
+  /// In ko, this message translates to:
+  /// **'디스크가 따라오지 못해 {seconds}초를 놓쳤어요'**
+  String recordDropped(String seconds);
+
+  /// No description provided for @recordStartFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'녹음을 시작하지 못했어요: {message}'**
+  String recordStartFailed(String message);
+
+  /// No description provided for @recordStopFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'녹음을 저장하지 못했어요: {message}'**
+  String recordStopFailed(String message);
+
+  /// No description provided for @recordDeviceStopped.
+  ///
+  /// In ko, this message translates to:
+  /// **'입력이 멈춰 거기까지 저장했어요: {message}'**
+  String recordDeviceStopped(String message);
+
+  /// No description provided for @recordDiscardTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'녹음을 버릴까요?'**
+  String get recordDiscardTitle;
+
+  /// No description provided for @recordDiscardBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금까지 녹음한 내용은 저장되지 않아요.'**
+  String get recordDiscardBody;
+
+  /// No description provided for @recordDiscard.
+  ///
+  /// In ko, this message translates to:
+  /// **'버리기'**
+  String get recordDiscard;
+
+  /// No description provided for @recordKeep.
+  ///
+  /// In ko, this message translates to:
+  /// **'계속 녹음'**
+  String get recordKeep;
+
+  /// No description provided for @recordClip.
+  ///
+  /// In ko, this message translates to:
+  /// **'클립'**
+  String get recordClip;
+
+  /// No description provided for @recordFilePrefix.
+  ///
+  /// In ko, this message translates to:
+  /// **'녹음'**
+  String get recordFilePrefix;
+
   /// No description provided for @updateCheckMenuItem.
   ///
   /// In ko, this message translates to:

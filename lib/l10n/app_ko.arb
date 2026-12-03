@@ -44,7 +44,63 @@
   "aboutDescription": "오디오 파일을 재생하고 녹음하며, 파형과 스펙트럼으로 소리를 분석합니다. 포맷·샘플레이트 변환과 효과 처리도 한 곳에서 합니다.",
   "homeEmptyTitle": "오디오 파일을 여기에 끌어다 놓으세요",
   "homeEmptyAction": "파일 열기",
-  "updateCheckMenuItem": "업데이트 확인",
+  "homeRecordAction": "녹음",
+  "recordTitle": "녹음",
+  "recordStart": "녹음 시작",
+  "recordStop": "멈추고 열기",
+  "recordIdleHint": "기본 입력 장치로 24비트 WAV를 녹음합니다",
+  "recordFormat": "{rate} kHz · {channels} · 24비트 WAV",
+  "@recordFormat": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      },
+      "channels": {
+        "type": "String"
+      }
+    }
+  },
+  "recordMono": "모노",
+  "recordStereo": "스테레오",
+  "recordSaveTo": "저장 위치",
+  "recordDropped": "디스크가 따라오지 못해 {seconds}초를 놓쳤어요",
+  "@recordDropped": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "recordStartFailed": "녹음을 시작하지 못했어요: {message}",
+  "@recordStartFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "recordStopFailed": "녹음을 저장하지 못했어요: {message}",
+  "@recordStopFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "recordDeviceStopped": "입력이 멈춰 거기까지 저장했어요: {message}",
+  "@recordDeviceStopped": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "recordDiscardTitle": "녹음을 버릴까요?",
+  "recordDiscardBody": "지금까지 녹음한 내용은 저장되지 않아요.",
+  "recordDiscard": "버리기",
+  "recordKeep": "계속 녹음",
+  "recordClip": "클립",
+  "recordFilePrefix": "녹음",  "updateCheckMenuItem": "업데이트 확인",
   "updateChecking": "업데이트를 확인하는 중…",
   "updateAvailableTitle": "새 버전이 있습니다",
   "updateAvailableBody": "{appName} {latest} 버전이 나왔습니다. (현재 {current})",

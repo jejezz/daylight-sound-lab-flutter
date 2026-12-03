@@ -828,3 +828,87 @@ fn zero_crossing_snaps_to_the_nearest_rising_crossing() {
     assert_eq!(nearest_in(&[0.5, 0.4, 0.3], 1), None);
     assert_eq!(nearest_in(&[-0.3, 0.1, 0.4, -0.01, -0.5, 0.2], 3), Some(1), "rising at 1 wins over falling at 3");
 }
+
+/// 녹음 쓰기: 콜백처럼 넣은 i16 스테레오(앞 두 채널만)·모노가 24비트 WAV로 그대로 남고, 버퍼가 차면 버린 만큼 센다.
+#[test]
+fn recording_writes_the_first_two_channels_to_a_24_bit_wav() {
+    use super::record::{push_input, record_without_device, BITS};
+    use std::sync::atomic::Ordering::Relaxed;
+    let dir = std::env::temp_dir().join("sound_lab_engine_tests");
+    std::fs::create_dir_all(&dir).unwrap();
+    let rate = 8000u32;
+
+    // 3채널 장치: 세 번째 채널은 버린다. 128프레임씩 넣는다 (실제 콜백처럼).
+    let dest = dir.join("record_stereo.wav");
+    let _ = std::fs::remove_file(&dest);
+    let (rec, shared) = record_without_device(&dest, rate, 2, move |producer, shared| {
+        let frames: Vec<i16> = (0..rate as i16 / 2).flat_map(|n| [n, -n, 9999]).collect();
+        for block in frames.chunks(128 * 3) {
+            push_input(block, 3, producer, shared);
+        }
+    })
+    .unwrap();
+    assert_eq!((rec.frames, rec.channels, rec.sample_rate), (4000, 2, rate));
+    assert_eq!(shared.captured.load(Relaxed), 4000);
+    assert_eq!(shared.dropped.load(Relaxed), 0);
+    assert!(!super::export::partial_path(&dest).exists(), "renamed into place");
+    let mut src = Source::open(&dest).unwrap();
+    assert_eq!((src.info.channels, src.info.bits_per_sample), (2, Some(BITS as u32)));
+    let out = decode_all(&mut src);
+    assert_eq!(out.len(), 8000);
+    for n in [1usize, 77, 3999] {
+        let want = n as f32 / 32768.0;
+        assert!((out[n * 2] - want).abs() < 1e-5 && (out[n * 2 + 1] + want).abs() < 1e-5, "frame {n}");
+    }
+    let peak = f32::from_bits(shared.peak_bits.load(Relaxed));
+    assert!((peak - 9999.0 / 32768.0).abs() < 1e-4, "the peak counts every channel: {peak}");
+
+    // 모노 장치는 모노 파일.
+    let mono = dir.join("record_mono.wav");
+    let _ = std::fs::remove_file(&mono);
+    let (rec, _) = record_without_device(&mono, rate, 1, move |producer, shared| {
+        let frames: Vec<f32> = (0..800).map(|n| n as f32 / 1000.0 - 0.4).collect();
+        push_input(&frames, 1, producer, shared);
+    })
+    .unwrap();
+    assert_eq!((rec.frames, rec.channels), (800, 1));
+    let out = decode_all(&mut Source::open(&mono).unwrap());
+    assert!((out[2 * 100] - (-0.3)).abs() < 1e-5, "mono is read back as both sides");
+
+    // 버퍼(2초)보다 많이 한꺼번에 넣으면 넘치는 만큼 버린다.
+    let over = dir.join("record_overrun.wav");
+    let _ = std::fs::remove_file(&over);
+    let (rec, shared) = record_without_device(&over, rate, 2, move |producer, shared| {
+        push_input(&vec![0.1f32; rate as usize * 3 * 2], 2, producer, shared);
+    })
+    .unwrap();
+    assert_eq!(rec.frames, rate as u64 * 2);
+    assert_eq!(shared.dropped.load(Relaxed), rate as u64);
+    assert_eq!(shared.captured.load(Relaxed), rate as u64 * 3);
+}
+
+/// 실제 입력 장치로 1초 녹음한다: 파일이 생기고 길이가 맞으며, 버리면 파일이 남지 않는다.
+#[test]
+#[ignore]
+fn records_a_second_from_the_default_input_device() {
+    use super::record::Recorder;
+    let dir = std::env::temp_dir().join("sound_lab_engine_tests");
+    std::fs::create_dir_all(&dir).unwrap();
+    let dest = dir.join("device_record.wav");
+    let _ = std::fs::remove_file(&dest);
+    let rec = Recorder::start(dest.clone()).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1000));
+    let (captured, dropped, _peak, error) = rec.status();
+    assert!(error.is_none(), "{error:?}");
+    assert_eq!(dropped, 0);
+    let done = rec.stop().unwrap();
+    assert!(done.frames >= captured && done.frames > done.sample_rate as u64 * 9 / 10, "{done:?}");
+    let info = super::probe(&dest).unwrap();
+    assert_eq!(info.sample_rate, done.sample_rate);
+
+    let gone = dir.join("device_record_cancel.wav");
+    let rec = Recorder::start(gone.clone()).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    rec.cancel();
+    assert!(!gone.exists() && !super::export::partial_path(&gone).exists());
+}

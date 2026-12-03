@@ -144,6 +144,15 @@ class RustAudioEngine implements AudioEngine {
   int freeDiskBytes(String path) => rust.freeDiskBytes(path: path).toInt();
 
   @override
+  Future<RecordingSession> startRecording(String path) async {
+    try {
+      return _RustRecording(await rust.AudioRecorder.start(path: path));
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
+
+  @override
   ExportTask exportAudio(
     String path,
     String dest, {
@@ -252,6 +261,56 @@ rust.EngineEffects _toEngineEffects(List<FilterStage> effects) {
     fadeInSec: fade?['in'] ?? 0,
     fadeOutSec: fade?['out'] ?? 0,
   );
+}
+
+class _RustRecording implements RecordingSession {
+  _RustRecording(this._recorder);
+
+  final rust.AudioRecorder _recorder;
+  bool _ended = false;
+
+  @override
+  int get sampleRate => _recorder.sampleRate();
+
+  @override
+  int get channels => _recorder.channels();
+
+  @override
+  RecordingStatus status() {
+    final s = _recorder.status();
+    return RecordingStatus(
+      elapsed: Duration(milliseconds: s.elapsedMs),
+      dropped: Duration(milliseconds: s.droppedMs),
+      peak: s.peak,
+      error: s.error,
+    );
+  }
+
+  @override
+  Future<RecordingResult> stop() async {
+    _ended = true;
+    try {
+      final r = await _recorder.stop();
+      return RecordingResult(
+        duration: Duration(milliseconds: r.durationMs),
+        sampleRate: r.sampleRate,
+        channels: r.channels,
+        bytes: r.bytes.toInt(),
+      );
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    } finally {
+      _recorder.dispose();
+    }
+  }
+
+  @override
+  void cancel() {
+    if (_ended) return;
+    _ended = true;
+    _recorder.cancel();
+    _recorder.dispose();
+  }
 }
 
 class _RustSession implements PlaybackSession {
