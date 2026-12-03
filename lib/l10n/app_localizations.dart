@@ -2029,6 +2029,18 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'탭 닫기 ({shortcut})'**
   String tabClose(String shortcut);
+
+  /// No description provided for @noiseBakedHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 칸에 들어가 있어요. 강도를 바꾸거나 끄면 원본에서 다시 만듭니다'**
+  String get noiseBakedHint;
+
+  /// No description provided for @noiseRebuilt.
+  ///
+  /// In ko, this message translates to:
+  /// **'변경{number}을 원본에서 다시 만들었어요'**
+  String noiseRebuilt(int number);
 }
 
 class _AppLocalizationsDelegate

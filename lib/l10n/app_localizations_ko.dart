@@ -1141,4 +1141,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String tabClose(String shortcut) {
     return '탭 닫기 ($shortcut)';
   }
+
+  @override
+  String get noiseBakedHint => '이 칸에 들어가 있어요. 강도를 바꾸거나 끄면 원본에서 다시 만듭니다';
+
+  @override
+  String noiseRebuilt(int number) {
+    return '변경$number을 원본에서 다시 만들었어요';
+  }
 }

@@ -1178,4 +1178,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String tabClose(String shortcut) {
     return 'Close tab ($shortcut)';
   }
+
+  @override
+  String get noiseBakedHint =>
+      'Built into this version. Changing the strength or switching it off rebuilds it from the original';
+
+  @override
+  String noiseRebuilt(int number) {
+    return 'Rebuilt edit $number from the original';
+  }
 }

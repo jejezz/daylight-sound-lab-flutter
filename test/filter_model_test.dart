@@ -159,7 +159,7 @@ void main() {
   group('EditHistory', () {
     EditEntry edit(String name, [int bytes = 100]) => EditEntry(path: name, bytes: bytes, label: name);
 
-    test('adding moves to the new entry; going back and adding drops the later ones', () {
+    test('adding appends and moves to the new entry; earlier entries are kept (each edit is made from the original)', () {
       final h = EditHistory('orig.wav');
       expect(h.current.isOriginal, isTrue);
       h.add(edit('a'));
@@ -167,10 +167,21 @@ void main() {
       expect(h.index, 2);
       expect(h.usedBytes, 200);
       h.select(1);
-      final dropped = h.add(edit('c'));
-      expect(dropped.map((e) => e.path), ['b']);
-      expect(h.entries.map((e) => e.path), ['orig.wav', 'a', 'c']);
-      expect(h.index, 2);
+      h.add(edit('c'));
+      expect(h.entries.map((e) => e.path), ['orig.wav', 'a', 'b', 'c']);
+      expect(h.entries.map((e) => e.number), [0, 1, 2, 3]);
+      expect(h.index, 3);
+    });
+
+    test('replacing rebuilds an entry in place with the same number', () {
+      final h = EditHistory('orig.wav');
+      final a = edit('a');
+      h.add(a);
+      h.add(edit('b'));
+      h.replace(a, edit('a2'));
+      expect(h.entries.map((e) => e.path), ['orig.wav', 'a2', 'b']);
+      expect(h.current.path, 'a2');
+      expect(h.current.number, 1);
     });
 
     test('numbers stay stable when an entry is removed; removing the current one steps back', () {
@@ -192,24 +203,25 @@ void main() {
       expect(h.index, 0, reason: 'removing a later entry keeps the current one');
     });
 
-    test('the count cap blocks only at the end of the line', () {
+    test('the count cap blocks adding but not rebuilding', () {
       final h = EditHistory('orig.wav');
       for (var i = 0; i < EditHistory.hardMaxEdits; i++) {
         h.add(edit('$i'));
       }
       expect(h.blockFor(100, 0), HistoryBlock.count);
       h.select(3);
-      expect(h.blockFor(100, 0), isNull);
+      expect(h.blockFor(100, 0), HistoryBlock.count, reason: 'new edits always go at the end');
+      expect(h.blockFor(100, 0, replacing: h.current), isNull);
     });
 
-    test('the disk share counts the space the dropped entries would free', () {
+    test('the disk share counts the space a rebuilt entry gives back', () {
       final h = EditHistory('orig.wav');
       expect(h.blockFor(600, 1000), HistoryBlock.disk); // 600 > 1000 × 0.5
       expect(h.blockFor(500, 1000), isNull);
       h.add(edit('a', 400));
-      h.select(0);
-      expect(h.blockFor(600, 1000), isNull); // (1000 + 400) × 0.5 = 700
-      expect(h.maxEdits(100, 1000), 7);
+      expect(h.blockFor(600, 1000), HistoryBlock.disk);
+      expect(h.blockFor(600, 1000, replacing: h.current), isNull); // (1000 + 400) × 0.5 = 700
+      expect(h.maxEdits(100, 1000), 6); // 1 + 1000 × 0.5 / 100
       expect(h.maxEdits(1, 1 << 40), EditHistory.hardMaxEdits);
       expect(h.maxEdits(100, 0), EditHistory.hardMaxEdits, reason: 'unknown free space');
     });

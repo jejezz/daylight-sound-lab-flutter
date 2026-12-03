@@ -158,6 +158,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _noiseFailed = false;
   double _noiseStrength = 0.5;
 
+  /// 재생 세션이 연 파일.
+  String? _sessionPath;
+
   /// 프로파일을 사용자가 고른 구간에서 쟀다 (아니면 파일에서 자동으로).
   bool _noiseFromSelection = false;
   bool _noiseRangeFailed = false;
@@ -247,8 +250,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// 변경 기록에 적을 설명: "노이즈 억제 50%, 하이패스 80 Hz · 24 dB/oct, 음량 정규화 −16 LUFS (+4.2 dB)".
   /// 정규화에는 엔진이 실제로 건 이득([result])을 덧붙인다.
-  String _editLabel(AppLocalizations l10n, List<FilterStage> stages, bool noise, ExportResult result) => [
-    if (noise) '${l10n.filterNoise.split(' (').first} ${(_noiseStrength * 100).round()}%',
+  String _editLabel(AppLocalizations l10n, List<FilterStage> stages, bool noise, double strength, ExportResult result) => [
+    if (noise) '${l10n.filterNoise.split(' (').first} ${(strength * 100).round()}%',
     for (final st in stages)
       ['${filterShortName(l10n, st.kind)} ${st.summary}', if (st.kind.isNormalize) ' (${_gainText(l10n, result)})'].join(),
   ].join(', ');
@@ -258,43 +261,134 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return r.gainLimited ? l10n.normalizeGainLimited(db) : l10n.normalizeGain(db);
   }
 
-  /// [지금 반영]: 켜진 필터(와 노이즈 억제)를 지금 칸의 소리 전체에 걸어 새 작업 사본을 만들고 그 칸으로 간다.
+  /// [지금 반영]: 필터 독의 설정 한 벌(필터·이펙트·노이즈 억제)을 **원본에** 걸어 새 변경본을 만들고, 기록 맨 뒤에 붙여 그 칸으로 간다.
+  /// 어느 칸에서 누르든 원본에서 만든다 — 변경본끼리 쌓지 않아서, 같은 설정을 프리셋으로 다른 파일에 걸면 같은 결과가 된다.
   /// 재생하지 않고 엔진이 파일로 처리하며, 끝나면 파형·스펙트로그램이 새 소리로 바뀐다.
   Future<void> _applyFilters() async {
-    if (_applyTask != null || _session == null) return;
+    if (_applyTask != null || _session == null || _noiseMeasuring) return;
+    final l10n = AppLocalizations.of(context);
+    final stages = _filters.stages();
+    final effects = _filters.effects();
+    if (stages.isEmpty && effects.isEmpty && !_noiseOn) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.filterApplyNone)));
+      return;
+    }
+    final noise = _noiseOn ? await _originalNoiseProfile() : null;
+    if (!mounted || (_noiseOn && noise == null)) return;
+    await _bake(
+      stages: stages,
+      effects: effects,
+      noise: noise,
+      strength: _noiseStrength,
+      settings: _filters.snapshot('', noise: noise != null),
+    );
+  }
+
+  /// 변경본에서 노이즈 억제를 바꾼다 (켬/끔·강도·노이즈 기준): 이미 억제된 그 칸의 소리에 한 번 더 걸지 않고,
+  /// 그 칸의 필터 설정은 그대로 두고 노이즈 억제만 바꿔 원본에서 다시 만들어 그 자리에 바꿔 넣는다.
+  Future<void> _rebuildNoise({required bool on}) async {
+    if (_applyTask != null || _noiseMeasuring) return;
+    final entry = _history.current;
+    if (entry.isOriginal) return;
+    final recipe = FilterSettings();
+    if (entry.settings != null) recipe.applyPreset(entry.settings!);
+    final stages = recipe.stages(), effects = recipe.effects();
+    final settings = recipe.snapshot('', noise: on);
+    recipe.dispose();
+    void revert() {
+      if (!mounted || !identical(entry, _history.current)) return;
+      setState(() {
+        _noiseOn = entry.noiseBaked;
+        _noiseStrength = entry.noiseStrength ?? _noiseStrength;
+      });
+    }
+
+    if (!on && stages.isEmpty && effects.isEmpty) {
+      // 노이즈 억제만 있던 칸을 끄면 원본과 같은 소리라 만들 것이 없다.
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).filterApplyNone)));
+      return revert();
+    }
+    final noise = on ? await _originalNoiseProfile() : null;
+    if (!mounted || !identical(entry, _history.current)) return;
+    if (on && noise == null) return revert();
+    final made = await _bake(
+      replace: entry,
+      stages: stages,
+      effects: effects,
+      noise: noise,
+      strength: _noiseStrength,
+      settings: settings,
+    );
+    if (!made) revert();
+  }
+
+  /// 원본의 노이즈 프로파일. 아직 재지 않았으면 원본 전체에서 잰다 (재지 못하면 알리고 null).
+  Future<NoiseProfile?> _originalNoiseProfile() async {
+    if (_noiseProfile != null) return _noiseProfile;
+    setState(() {
+      _noiseMeasuring = true;
+      _noiseFailed = false;
+    });
+    try {
+      final profile = await widget.engine.noiseProfile(widget.path);
+      if (mounted) {
+        setState(() {
+          _noiseProfile = profile;
+          _noiseMeasuring = false;
+        });
+      }
+      return profile;
+    } on AudioOpenException {
+      if (mounted) {
+        setState(() {
+          _noiseMeasuring = false;
+          _noiseFailed = true;
+        });
+      }
+      return null;
+    }
+  }
+
+  /// 원본에 설정 한 벌을 구워 변경본을 만든다. [replace]를 주면 그 칸을 바꾸고(번호 그대로), 아니면 맨 뒤에 붙인다.
+  /// 만든 칸으로 가며, 만들었으면 true.
+  Future<bool> _bake({
+    EditEntry? replace,
+    required List<FilterStage> stages,
+    required List<FilterStage> effects,
+    required NoiseProfile? noise,
+    required double strength,
+    required FilterPreset settings,
+  }) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     void say(String m) => messenger.showSnackBar(SnackBar(content: Text(m)));
-    final stages = _filters.stages();
-    final effects = _filters.effects();
-    final noise = _noiseOn ? _noiseProfile : null;
-    if (stages.isEmpty && effects.isEmpty && noise == null) return say(l10n.filterApplyNone);
     final String dest;
     try {
       dest = _newEditPath();
     } on FileSystemException catch (e) {
-      return say(l10n.filterApplyFailed(e.message));
+      say(l10n.filterApplyFailed(e.message));
+      return false;
     }
     final bytes = _entryBytes;
     _freeDisk = widget.engine.freeDiskBytes(p.dirname(dest));
-    switch (_history.blockFor(bytes, _freeDisk)) {
+    switch (_history.blockFor(bytes, _freeDisk, replacing: replace)) {
       case HistoryBlock.count:
-        return say(l10n.historyBlockedCount(EditHistory.hardMaxEdits));
+        say(l10n.historyBlockedCount(EditHistory.hardMaxEdits));
+        return false;
       case HistoryBlock.disk:
-        return say(l10n.historyBlockedDisk);
+        say(l10n.historyBlockedDisk);
+        return false;
       case null:
     }
-    // 칸을 다시 고르면 필터 독에 되살릴 설정.
-    final settings = _filters.snapshot('', noise: noise != null);
     final task = widget.engine.exportAudio(
-      _workPath,
+      widget.path,
       dest,
       format: ExportFormat.wav,
       startSec: 0,
       spanSec: 0,
       bits: 32,
       noise: noise,
-      strength: _noiseStrength,
+      strength: strength,
       filters: stages,
       effects: effects,
     );
@@ -307,39 +401,40 @@ class _PlayerScreenState extends State<PlayerScreen> {
         setState(() => _applyTask = null);
         say(l10n.filterApplyCancelled);
       }
-      return;
+      return false;
     } on AudioOpenException catch (e) {
       if (mounted) {
         setState(() => _applyTask = null);
         say(l10n.filterApplyFailed(e.message));
       }
-      return;
+      return false;
     }
-    if (!mounted) return;
-    final label = _editLabel(l10n, [...stages, ...effects], noise != null, result);
+    if (!mounted) return false;
+    final label = _editLabel(l10n, [...stages, ...effects], noise != null, strength, result);
     final file = File(dest);
-    final dropped = _history.add(
-      EditEntry(
-        path: dest,
-        bytes: file.existsSync() ? file.lengthSync() : bytes,
-        label: label,
-        settings: settings,
-        noiseStrength: noise != null ? _noiseStrength : null,
-      ),
+    final made = EditEntry(
+      path: dest,
+      bytes: file.existsSync() ? file.lengthSync() : bytes,
+      label: label,
+      settings: settings,
+      noiseStrength: noise != null ? strength : null,
     );
-    // 새 칸을 먼저 적고 나서 버려진 칸을 지운다 (번호가 같아도 파일로 구분한다).
+    if (replace != null && _history.entries.contains(replace)) {
+      _history.replace(replace, made);
+    } else {
+      _history.add(made);
+    }
+    // 새 칸을 먼저 적고 나서 바뀐 칸을 지운다 (번호가 같아도 파일로 구분한다).
     widget.archive?.addEdit(
       widget.path,
-      number: _history.current.number,
+      number: made.number,
       label: label,
       file: dest,
-      bytes: _history.current.bytes,
+      bytes: made.bytes,
       settings: settings,
-      noiseStrength: _history.current.noiseStrength,
+      noiseStrength: made.noiseStrength,
     );
-    for (final e in dropped) {
-      _removeEditFile(e);
-    }
+    if (replace != null) _removeEditFile(replace);
     // 보관함 용량 상한을 넘으면 오래된 다른 원본의 기록부터 지운다 (지금 파일의 기록은 남긴다).
     final pruned = widget.archive?.enforceLimit(keepPath: widget.path) ?? 0;
     if (pruned > 0 && mounted) {
@@ -348,11 +443,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() {
       _applyTask = null;
       _setDock(left: true, open: true); // 반영하면 기록을 보인다
-      _preview = false; // 이제 파일에 들어갔다: 미리듣기를 이어 걸면 두 번 걸린다.
+      // 이제 파일에 들어갔다: 만든 칸을 그대로 듣는다 (미리듣기는 원본에 거는 것이라 끈다).
+      _preview = false;
+      _noiseOn = made.noiseBaked;
     });
-    say(l10n.filterApplied(_history.current.number));
-    // 노이즈 억제를 구워 넣었으면 새 사본에는 다시 걸지 않는다.
-    await _switchSession(keepNoise: noise == null);
+    say(replace != null ? l10n.noiseRebuilt(made.number) : l10n.filterApplied(made.number));
+    await _switchSession();
+    return true;
   }
 
   /// 새 변경본을 쓸 경로: 보관함이 있으면 그 안, 없으면 이 화면의 임시 폴더.
@@ -386,6 +483,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final last = _history.current;
     if (last.settings != null) _filters.applyPreset(last.settings!);
     if (last.noiseStrength != null) _noiseStrength = last.noiseStrength!;
+    _noiseOn = last.noiseBaked;
     _setDock(left: true, open: true);
     return archived.length;
   }
@@ -400,7 +498,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// 기록의 [i]번째 칸으로 간다.
-  /// 필터 독의 값도 그 칸을 만든 설정으로 바꾼다 (원본은 모두 끔). 노이즈 억제 스위치는 재생에 걸린 상태라 그대로 두고 강도만 되살린다.
+  /// 필터 독의 값(노이즈 억제 켬/끔·강도 포함)도 그 칸을 만든 설정으로 바꾼다 (원본은 모두 끔).
   Future<void> _selectHistory(int i) async {
     if (_applyTask != null || i == _history.index) return;
     _history.select(i);
@@ -418,7 +516,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _filters.applyPreset(settings);
     }
     final strength = entry.noiseStrength;
-    if (strength != null) setState(() => _noiseStrength = strength);
+    setState(() {
+      if (strength != null) _noiseStrength = strength;
+      _noiseOn = entry.noiseBaked;
+    });
   }
 
   /// 변경본 하나를 지운다: 확인을 받고 기록에서 빼고 파일을 지운다. 지금 듣던 칸이면 바로 앞 칸으로 옮긴다.
@@ -456,36 +557,33 @@ class _PlayerScreenState extends State<PlayerScreen> {
     messenger.showSnackBar(SnackBar(content: Text(l10n.historyDeleted(name))));
   }
 
-  /// 지금 칸의 파일로 재생 세션을 바꾼다. 위치·재생 여부·음량·반복은 이어 가고, 파형·스펙트로그램은 칸에 남겨 둔 것을 쓴다.
-  /// 노이즈 억제가 켜져 있으면 [keepNoise]일 때 새 파일에서 프로파일을 다시 재서 이어 건다 (프로파일은 파일마다 다르다).
-  /// 반영으로 구워 넣었을 때는 끈다.
-  Future<void> _switchSession({bool keepNoise = true}) async {
+  /// 들을 파일([_playPath])로 재생 세션을 바꾼다. 위치·재생 여부·음량·반복은 이어 가고, 파형·스펙트로그램은 칸에 남겨 둔 것을 쓴다.
+  /// 원본을 들으면 필터 독의 설정을 재생에 건다 (미리듣기의 필터, 켜져 있으면 노이즈 억제). 변경본은 구운 그대로 듣는다.
+  Future<void> _switchSession() async {
     final entry = _history.current;
+    final path = _playPath;
     final pos = _status.position, playing = _status.playing;
     final PlaybackSession next;
     try {
-      next = await widget.engine.open(entry.path);
+      next = await widget.engine.open(path);
     } on AudioOpenException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).filterApplyFailed(e.message))));
       }
       return;
     }
-    if (!mounted || !identical(entry, _history.current)) {
+    if (!mounted || !identical(entry, _history.current) || path != _playPath) {
       next.dispose();
       return;
     }
     final old = _session;
-    final renoise = keepNoise && _noiseOn;
     setState(() {
       _session = next;
+      _sessionPath = path;
       _waveform = entry.waveform;
       _waveformPending = entry.waveform == null;
       _spectrogram = entry.spectrogram;
       _spectrogramPending = entry.spectrogram == null;
-      _noiseOn = false;
-      _noiseProfile = null;
-      _noiseFromSelection = false;
       _noiseFailed = false;
       _noiseRangeFailed = false;
     });
@@ -500,14 +598,25 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _refresh();
     if (entry.waveform == null) unawaited(_loadWaveform());
     if (entry.spectrogram == null) unawaited(_loadSpectrogram());
-    if (renoise) unawaited(_setNoiseReduction(true));
+    if (_noiseOn && !_noiseBaked) unawaited(_setNoiseReduction(true));
   }
 
+  /// 재생 세션이 여는 파일: 원본을 고른 때와 미리듣기 중에는 원본(독의 설정을 재생에 건다), 아니면 고른 변경본.
+  String get _playPath => _noiseBaked ? _history.current.path : widget.path;
+
+  /// 지금 고른 변경본을 구운 그대로 듣고 있다. 이때 노이즈 억제 조작은 재생에 걸지 않고 그 칸을 원본에서 다시 만든다.
+  bool get _noiseBaked => !_preview && !_history.current.isOriginal;
+
   /// 필터 미리듣기를 켜거나 끈다. 켜면 필터 독의 값이 바뀔 때마다 재생에 곧바로 걸린다 ([_pushPreview]).
+  /// 미리듣기는 원본에 독의 설정을 거는 것이라, 변경본을 보고 있으면 원본으로 바꿔 듣고 끄면 그 변경본으로 돌아온다.
   void _setPreview(bool on) {
     if (on == _preview) return;
     setState(() => _preview = on);
-    _pushPreview();
+    if (_sessionPath != _playPath) {
+      unawaited(_switchSession());
+    } else {
+      _pushPreview();
+    }
   }
 
   /// 미리듣기 상태를 엔진에 보낸다: 켜져 있으면 지금 필터 값, 아니면 끔. 꺼진 채로 거듭 끄지는 않는다.
@@ -529,7 +638,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// 프리셋을 고르면 필터 값을 채우고 노이즈 억제를 맞춘다 (미리듣기가 켜져 있으면 바로 들리고, 파일에는 [지금 반영]으로 들어간다).
   void _usePreset(FilterPreset preset) {
     _filters.applyPreset(preset);
-    if (preset.noise != _noiseOn) _setNoiseReduction(preset.noise);
+    if (preset.noise == _noiseOn) return;
+    if (_noiseBaked) {
+      // 변경본을 구운 그대로 듣는 중: 프리셋은 독의 값만 채우고(다음 [지금 반영]에 쓰인다) 그 칸을 다시 만들지 않는다.
+      setState(() => _noiseOn = preset.noise);
+    } else {
+      _setNoiseReduction(preset.noise);
+    }
   }
 
   Future<void> _savePreset(String name) async {
@@ -546,12 +661,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> _open() async {
     final restored = _restoreFromArchive();
     try {
-      final session = await widget.engine.open(_workPath);
+      final path = _playPath;
+      final session = await widget.engine.open(path);
       if (!mounted) {
         session.dispose();
         return;
       }
-      setState(() => _session = session);
+      setState(() {
+        _session = session;
+        _sessionPath = path;
+      });
       if (restored > 0) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).historyRestored(restored))));
       }
@@ -601,6 +720,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Future<void> _setNoiseReduction(bool on) async {
+    if (_noiseBaked) return _rebuildNoise(on: on);
     if (!on) {
       setState(() {
         _noiseOn = false;
@@ -616,7 +736,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (_noiseProfile == null) {
       setState(() => _noiseMeasuring = true);
       try {
-        _noiseProfile = await widget.engine.noiseProfile(_workPath);
+        _noiseProfile = await widget.engine.noiseProfile(widget.path);
       } on AudioOpenException {
         if (mounted) {
           setState(() {
@@ -664,7 +784,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       selectionLabel: selection == null
           ? null
           : '${formatTick(selection.from, 0.001)} – ${formatTick(selection.from + selection.span, 0.001)}',
-      noiseActive: isCurrent && _noiseOn && _noiseProfile != null,
+      // 재생에 걸린 노이즈 억제는 원본에 거는 것이라, 원본 칸을 저장할 때만 고를 수 있다.
+      noiseActive: isCurrent && entry.isOriginal && _noiseOn && _noiseProfile != null,
       sourceRate: _session?.info.sampleRate,
       effectsLabel: effects.isEmpty ? null : [for (final e in effects) '${filterShortName(l10nNow, e.kind)} ${e.summary}'].join(', '),
       // 이 칸을 만들 때 같은 종류의 이펙트를 이미 구워 넣었다: 다시 걸면 페이드가 겹친다.
@@ -812,7 +933,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// 고른 구간을 노이즈로 쓴다: 그 구간에서 프로파일을 새로 재서 켜고 건다.
   Future<void> _useSelectionAsNoise() async {
     final d = _duration;
-    if (_selection.isEmpty || d == null || _noiseMeasuring) return;
+    if (_selection.isEmpty || d == null || _noiseMeasuring || _applyTask != null) return;
     final secs = d.inMicroseconds / 1e6;
     final from = _selection.start * secs, span = _selection.length * secs;
     _accordion.open('filters');
@@ -822,7 +943,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _noiseRangeFailed = false;
     });
     try {
-      final p = await widget.engine.noiseProfileRange(_workPath, startSec: from, spanSec: span);
+      // 노이즈 기준은 늘 원본에서 잰다 (변경본은 이미 노이즈가 줄어 있다; 모든 변경본은 원본에서 만든다).
+      final p = await widget.engine.noiseProfileRange(widget.path, startSec: from, spanSec: span);
       if (!mounted) return;
       setState(() {
         _noiseProfile = p;
@@ -831,7 +953,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
         _noiseFailed = false;
         _noiseMeasuring = false;
       });
-      _applyNoiseReduction();
+      if (_noiseBaked) {
+        await _rebuildNoise(on: true);
+      } else {
+        _applyNoiseReduction();
+      }
     } on AudioOpenException {
       if (mounted) {
         setState(() {
@@ -842,14 +968,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  /// 선택 구간 기준을 버리고 파일에서 자동으로 다시 잰다.
+  /// 선택 구간 기준을 버리고 원본 전체에서 자동으로 다시 잰다 (변경본을 듣는 중이면 그 칸을 다시 만든다).
   void _resetNoiseToAuto() {
     setState(() {
       _noiseProfile = null;
       _noiseFromSelection = false;
       _noiseRangeFailed = false;
-      _noiseOn = false;
     });
+    if (_noiseBaked) {
+      _rebuildNoise(on: true);
+      return;
+    }
+    setState(() => _noiseOn = false);
     _setNoiseReduction(true);
   }
 
@@ -1128,11 +1258,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     settings: _filters,
                     noiseOn: _noiseOn,
                     noiseStrength: _noiseStrength,
-                    noiseBusy: _noiseMeasuring,
+                    noiseBusy: _noiseMeasuring || _applyTask != null,
                     onNoise: _setNoiseReduction,
                     onNoiseStrength: (v) => setState(() => _noiseStrength = v),
                     // 끄는 동안은 소리를 다시 채우지 않고 놓을 때 한 번만 건다.
-                    onNoiseStrengthEnd: (_) => _applyNoiseReduction(),
+                    // 구워 넣은 칸이면 바탕 칸에서 새 강도로 다시 만든다 (이미 억제된 소리에 또 걸지 않는다).
+                    onNoiseStrengthEnd: (_) {
+                      if (!_noiseBaked) return _applyNoiseReduction();
+                      if (_noiseStrength != _history.current.noiseStrength) _rebuildNoise(on: true);
+                    },
                     noiseStatus: _noiseStatus(l10n),
                   ),
                 ),
@@ -1184,6 +1318,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     if (_noiseFailed) {
       return Text(l10n.playerNoiseFailed, key: const ValueKey('noiseFailed'), style: error, maxLines: 2, overflow: TextOverflow.ellipsis);
+    }
+    if (_noiseBaked && _noiseOn && !_noiseFromSelection) {
+      return Text(l10n.noiseBakedHint, key: const ValueKey('noiseBaked'), style: muted, maxLines: 2, overflow: TextOverflow.ellipsis);
     }
     if (_noiseFromSelection) {
       return Row(
@@ -1391,7 +1528,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     SelectionBar(
                       selection: _selection,
                       durationSec: maxMs / 1000,
-                      noiseBusy: _noiseMeasuring,
+                      noiseBusy: _noiseMeasuring || _applyTask != null,
                       onPlay: _playSelection,
                       onUseAsNoise: _useSelectionAsNoise,
                       onToggleSnap: _toggleSnap,

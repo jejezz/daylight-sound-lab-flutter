@@ -541,5 +541,8 @@
   "tabHome": "Home",
   "tabPlaying": "Playing — click to pause",
   "tabClose": "Close tab ({shortcut})",
-  "@tabClose": {"placeholders": {"shortcut": {"type": "String"}}}
+  "@tabClose": {"placeholders": {"shortcut": {"type": "String"}}},
+  "noiseBakedHint": "Built into this version. Changing the strength or switching it off rebuilds it from the original",
+  "noiseRebuilt": "Rebuilt edit {number} from the original",
+  "@noiseRebuilt": {"placeholders": {"number": {"type": "int"}}}
 }

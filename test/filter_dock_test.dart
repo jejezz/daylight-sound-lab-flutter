@@ -114,9 +114,9 @@ void main() {
     expect(find.descendant(of: find.byKey(const ValueKey('historyEntry_1')), matching: find.textContaining('80 Hz')), findsOneWidget);
     expect(find.text('1 / max ${EditHistory.hardMaxEdits}'), findsOneWidget);
 
-    // 두 번째 반영은 변경1에서 이어서 만든다.
+    // 두 번째 반영도 원본에서 만든다 (변경본끼리 쌓지 않는다).
     await _tap(tester, 'filterApply');
-    expect(engine.exportRequests.last.path, req.dest);
+    expect(engine.exportRequests.last.path, _source);
     final second = engine.exportRequests.last.dest;
 
     // 원본으로 돌아가면 원본 파일로 다시 열고, 이미 잰 파형은 다시 재지 않는다.
@@ -125,14 +125,14 @@ void main() {
     expect(engine.opened.last, _source);
     expect(engine.waveformRequests.length, waveforms);
 
-    // 원본을 고르면 필터도 모두 꺼진다. 다시 켜고 새로 반영하면 뒤의 두 칸은 버려진다.
+    // 원본을 고르면 필터도 모두 꺼진다. 다시 켜고 새로 반영하면 맨 뒤에 붙고 앞의 두 칸은 남는다 (설정끼리 견주어 듣는다).
     expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_highPass_switch'))).value, isFalse);
     await _tap(tester, 'stage_highPass_switch');
     await _tap(tester, 'filterApply');
     expect(engine.exportRequests.last.path, _source);
     expect(engine.exportRequests.last.dest, isNot(second));
-    expect(find.byKey(const ValueKey('historyEntry_2')), findsNothing);
-    expect(find.text('1 / max ${EditHistory.hardMaxEdits}'), findsOneWidget);
+    expect(find.byKey(const ValueKey('historyEntry_3')), findsOneWidget);
+    expect(find.text('3 / max ${EditHistory.hardMaxEdits}'), findsOneWidget);
     await _close(tester);
   });
 
@@ -218,32 +218,98 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('noise reduction is baked in and then switched off for the new copy', (tester) async {
+  bool noiseSwitch(WidgetTester tester) => tester.widget<Switch>(find.byKey(const ValueKey('noiseSwitch'))).value;
+
+  testWidgets('noise reduction stays on after apply but is not put on the baked copy again', (tester) async {
     final engine = FakeAudioEngine();
     await _open(tester, engine);
     await _tap(tester, 'noiseSwitch');
     expect(engine.noiseProfileRequests, [_source]);
+    expect(engine.last!.noiseCalls.last.$1, isTrue, reason: 'heard live on the original');
     await _tap(tester, 'filterApply');
-    expect(engine.exportRequests.single.denoise, isTrue);
-    expect(engine.exportRequests.single.filters, isEmpty);
-    expect(tester.widget<Switch>(find.byKey(const ValueKey('noiseSwitch'))).value, isFalse);
+    final req = engine.exportRequests.single;
+    expect(req.path, _source);
+    expect(req.denoise, isTrue);
+    expect(req.filters, isEmpty);
+    expect(engine.opened.last, req.dest);
+    expect(noiseSwitch(tester), isTrue, reason: 'the switch shows what this edit was made with');
+    expect(engine.last!.noiseCalls, isEmpty, reason: 'not reduced a second time');
+    expect(find.byKey(const ValueKey('noiseBaked')), findsOneWidget);
     await _close(tester);
   });
 
-  testWidgets('noise reduction stays on when moving through the history (measured again for that file)', (tester) async {
+  testWidgets('changing the strength on an edit rebuilds that edit from the original, in place', (tester) async {
     final engine = FakeAudioEngine();
     await _open(tester, engine);
     await _tap(tester, 'stage_gain_switch');
-    await _tap(tester, 'filterApply');
-    final copy = engine.exportRequests.single.dest;
     await _tap(tester, 'noiseSwitch');
-    expect(engine.noiseProfileRequests, [copy]);
+    await _tap(tester, 'filterApply');
+    final first = engine.exportRequests.single;
+
+    final slider = find.descendant(of: find.byKey(const ValueKey('noiseStrength')), matching: find.byType(Slider));
+    if (slider.evaluate().isEmpty) await _tap(tester, 'stage_noise_open');
+    await tester.ensureVisible(slider);
+    await tester.drag(slider, const Offset(60, 0));
+    await tester.pumpAndSettle();
+
+    final rebuilt = engine.exportRequests.last;
+    expect(engine.exportRequests, hasLength(2));
+    expect(rebuilt.path, _source, reason: 'made from the original, not from the noise-reduced edit');
+    expect(rebuilt.denoise, isTrue);
+    expect(rebuilt.strength, greaterThan(first.strength));
+    expect(rebuilt.filters.single.kind, FilterKind.gain, reason: 'the edit keeps its filter settings');
+    expect(engine.noiseProfileRequests, [_source], reason: 'the original profile is reused');
+    expect(find.byKey(const ValueKey('historyEntry_1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('historyEntry_2')), findsNothing, reason: 'replaced, not added');
+    expect(engine.opened.last, rebuilt.dest);
+    expect(engine.last!.noiseCalls, isEmpty);
+    expect(noiseSwitch(tester), isTrue);
+
+    // 끄면 노이즈 억제만 뺀 같은 설정으로 원본에서 다시 만든다.
+    await _tap(tester, 'noiseSwitch');
+    expect(engine.exportRequests, hasLength(3));
+    expect(engine.exportRequests.last.path, _source);
+    expect(engine.exportRequests.last.denoise, isFalse);
+    expect(noiseSwitch(tester), isFalse);
+    expect(find.byKey(const ValueKey('historyEntry_2')), findsNothing);
+    await _close(tester);
+  });
+
+  testWidgets('each history entry brings back its own noise switch; the original has none', (tester) async {
+    final engine = FakeAudioEngine();
+    await _open(tester, engine);
+    await _tap(tester, 'noiseSwitch');
+    await _tap(tester, 'filterApply');
+    final edit = engine.exportRequests.single.dest;
 
     await _tap(tester, 'historyEntry_0');
     expect(engine.opened.last, _source);
-    expect(tester.widget<Switch>(find.byKey(const ValueKey('noiseSwitch'))).value, isTrue);
-    expect(engine.noiseProfileRequests, [copy, _source]);
-    expect(engine.last!.noiseCalls.last.$1, isTrue, reason: 'applied to the new session');
+    expect(noiseSwitch(tester), isFalse);
+    expect(engine.last!.noiseCalls, isEmpty);
+
+    await _tap(tester, 'historyEntry_1');
+    expect(engine.opened.last, edit);
+    expect(noiseSwitch(tester), isTrue);
+    expect(engine.last!.noiseCalls, isEmpty);
+    await _close(tester);
+  });
+
+  testWidgets('preview on an edit plays the original with the dock settings, and goes back to the edit when off', (tester) async {
+    final engine = FakeAudioEngine();
+    await _open(tester, engine);
+    await _tap(tester, 'stage_gain_switch');
+    await _tap(tester, 'noiseSwitch');
+    await _tap(tester, 'filterApply');
+    final edit = engine.exportRequests.single.dest;
+
+    await _tap(tester, 'filterPreview');
+    expect(engine.opened.last, _source);
+    expect(engine.last!.filters.single.kind, FilterKind.gain);
+    expect(engine.last!.noiseCalls.last.$1, isTrue);
+
+    await _tap(tester, 'filterPreview');
+    expect(engine.opened.last, edit);
+    expect(engine.last!.noiseCalls, isEmpty);
     await _close(tester);
   });
 

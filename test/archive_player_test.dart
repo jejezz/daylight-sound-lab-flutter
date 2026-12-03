@@ -83,7 +83,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('deleting an entry or dropping later ones removes them from the archive too', (tester) async {
+  testWidgets('deleting an entry removes it from the archive; applying again from the original keeps the others', (tester) async {
     final engine = await open(tester);
     await tap(tester, 'stage_gain_switch');
     await tap(tester, 'filterApply');
@@ -97,13 +97,14 @@ void main() {
     expect(archive.lookup(original).map((e) => e.number), [1, 3]);
     expect(File(files[1]).existsSync(), isFalse);
 
-    // 원본으로 돌아가 새로 반영하면 뒤 칸들은 보관함에서도 사라진다.
+    // 원본으로 돌아가 새로 반영해도 다른 칸은 남고 새 칸이 맨 뒤에 붙는다 (변경본은 저마다 원본에서 만든다).
     await tap(tester, 'historyEntry_0');
     await tap(tester, 'stage_gain_switch');
     await tap(tester, 'filterApply');
-    expect(archive.lookup(original).map((e) => e.number), [1]);
-    expect(File(files[0]).existsSync(), isFalse);
-    expect(File(files[2]).existsSync(), isFalse);
+    expect(engine.exportRequests.last.path, original);
+    expect(archive.lookup(original).map((e) => e.number), [1, 3, 4]);
+    expect(File(files[0]).existsSync(), isTrue);
+    expect(File(files[2]).existsSync(), isTrue);
     await close(tester);
   });
 }
