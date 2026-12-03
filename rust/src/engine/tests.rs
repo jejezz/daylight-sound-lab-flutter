@@ -192,7 +192,7 @@ fn spectrogram_range_finds_the_tone_in_a_narrow_band_with_a_longer_window() {
         ((n as f32 * 1000.0 / 8000.0 * std::f32::consts::TAU).sin() * 0.5 * 32767.0) as i16
     });
     // 0.5 s..1.0 s, 20칸, 창 4096 (1.95 Hz 간격), 900..1100 Hz만.
-    let s = spectrogram::compute_range(&path, 4000, 4000, 20, 4096, 900.0, 1100.0).unwrap();
+    let s = spectrogram::compute_range(&path, 4000, 4000, 20, 4096, Default::default(), 900.0, 1100.0).unwrap();
     assert_eq!((s.columns, s.fft_size), (20, 4096));
     assert_eq!(s.data.len(), (s.columns * s.bins) as usize);
     assert!(s.bins < 120, "only the band is kept: {}", s.bins);
@@ -201,8 +201,36 @@ fn spectrogram_range_finds_the_tone_in_a_narrow_band_with_a_longer_window() {
     let hz = (s.first_bin as usize + peak) as f32 * 8000.0 / 4096.0;
     assert!((hz - 1000.0).abs() < 3.0, "peak at {hz} Hz");
     // 파일 앞(창이 파일 밖)과 이상한 인자도 죽지 않는다.
-    assert!(spectrogram::compute_range(&path, 0, 800, 8, 2048, 0.0, 4000.0).is_ok());
-    assert!(spectrogram::compute_range(&path, 0, 800, 8, 1000, 0.0, 4000.0).is_err());
+    assert!(spectrogram::compute_range(&path, 0, 800, 8, 2048, Default::default(), 0.0, 4000.0).is_ok());
+    assert!(spectrogram::compute_range(&path, 0, 800, 8, 1000, Default::default(), 0.0, 4000.0).is_err());
+}
+
+#[test]
+fn spectrogram_windows_keep_the_tone_level_and_differ_in_leakage() {
+    use super::spectrogram::{self, Window};
+    // 칸 사이에 걸친 주파수(1010 Hz)라 창마다 새는 정도가 갈린다.
+    let path = write_wav_with("sine_windows.wav", 8000, 1, 16000, |n| {
+        ((n as f32 * 1010.0 / 8000.0 * std::f32::consts::TAU).sin() * 0.5 * 32767.0) as i16
+    });
+    let level = |w: Window| {
+        let s = spectrogram::compute_range(&path, 4000, 4000, 4, 1024, w, 0.0, 4000.0).unwrap();
+        let col = &s.data[(2 * s.bins) as usize..][..s.bins as usize];
+        let db = |v: u8| v as f32 / 255.0 * 120.0 - 120.0;
+        let peak = col.iter().copied().max().unwrap();
+        // 톤에서 1 kHz 떨어진 곳(2 kHz 근처)의 세기: 새어 나간 만큼.
+        let far = col[(2010.0 * 1024.0 / 8000.0) as usize];
+        (db(peak), db(far))
+    };
+    let (hann_peak, hann_far) = level(Window::Hann);
+    let (bh_peak, bh_far) = level(Window::BlackmanHarris);
+    let (rect_peak, rect_far) = level(Window::Rectangular);
+    let (ham_peak, _) = level(Window::Hamming);
+    // −6 dBFS 사인: 창마다 보정해 봉우리는 비슷하게 (칸 사이라 조금 깎인다).
+    for (name, p) in [("hann", hann_peak), ("bh", bh_peak), ("rect", rect_peak), ("hamming", ham_peak)] {
+        assert!((-10.5..=-5.0).contains(&p), "{name} peak {p}");
+    }
+    assert!(rect_far > hann_far + 20.0, "rectangular leaks most: {rect_far} vs {hann_far}");
+    assert!(bh_far < hann_far - 20.0 || bh_far <= -119.0, "Blackman-Harris leaks least: {bh_far} vs {hann_far}");
 }
 
 /// 실제 출력 장치로 재생한다 (장치가 없는 CI에서는 돌리지 않는다): `cargo test -- --ignored`.

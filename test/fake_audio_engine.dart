@@ -50,7 +50,7 @@ class FakeAudioEngine implements AudioEngine {
 
   /// 확대 구간 요청 기록: (시작 초, 폭 초, 칸 수). 결과는 구간에 맞춘 톱니(파형)·기울기(스펙트로그램)다.
   final waveformRangeRequests = <(double, double, int)>[];
-  final spectrogramRangeRequests = <({double start, double span, int columns, int fft, double lo, double hi})>[];
+  final spectrogramRangeRequests = <({double start, double span, int columns, int fft, double lo, double hi, SpectrogramWindow window})>[];
 
   @override
   Future<WaveformDetail> waveformRange(String path, {required double startSec, required double spanSec, required int columns}) async {
@@ -74,8 +74,9 @@ class FakeAudioEngine implements AudioEngine {
     required int fftSize,
     required double loHz,
     required double hiHz,
+    SpectrogramWindow window = SpectrogramWindow.hann,
   }) async {
-    spectrogramRangeRequests.add((start: startSec, span: spanSec, columns: columns, fft: fftSize, lo: loHz, hi: hiHz));
+    spectrogramRangeRequests.add((start: startSec, span: spanSec, columns: columns, fft: fftSize, lo: loHz, hi: hiHz, window: window));
     final firstBin = (loHz * fftSize / 44100).floor();
     final bins = (hiHz * fftSize / 44100).ceil() - firstBin + 1;
     return SpectrogramDetail(

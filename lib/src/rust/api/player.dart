@@ -27,7 +27,7 @@ Future<EngineWaveRange> computeWaveformRange({
   columns: columns,
 );
 
-/// [start_sec]부터 [span_sec]초를 [columns]칸, [fft_size] 창(2의 거듭제곱)으로 잰다. 그 구간만 디코딩한다.
+/// [start_sec]부터 [span_sec]초를 [columns]칸, [fft_size] 창(2의 거듭제곱, [window] 함수)으로 잰다. 그 구간만 디코딩한다.
 /// [lo_hz]..[hi_hz] 밖의 주파수는 버린다.
 Future<EngineSpectrogramRange> computeSpectrogramRange({
   required String path,
@@ -35,6 +35,7 @@ Future<EngineSpectrogramRange> computeSpectrogramRange({
   required double spanSec,
   required int columns,
   required int fftSize,
+  required EngineWindow window,
   required double loHz,
   required double hiHz,
 }) => RustLib.instance.api.crateApiPlayerComputeSpectrogramRange(
@@ -43,6 +44,7 @@ Future<EngineSpectrogramRange> computeSpectrogramRange({
   spanSec: spanSec,
   columns: columns,
   fftSize: fftSize,
+  window: window,
   loHz: loHz,
   hiHz: hiHz,
 );
@@ -582,3 +584,6 @@ class EngineWaveRange {
           mins == other.mins &&
           maxs == other.maxs;
 }
+
+/// 스펙트로그램 FFT 창 함수.
+enum EngineWindow { hann, hamming, blackmanHarris, rectangular }

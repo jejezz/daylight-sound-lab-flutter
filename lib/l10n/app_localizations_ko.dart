@@ -371,8 +371,35 @@ class AppLocalizationsKo extends AppLocalizations {
   String get playerSpectrogramTitle => '스펙트로그램';
 
   @override
+  String get playerAmpAxis => '진폭';
+
+  @override
+  String get spectrogramScaleTip => '주파수 축: 선형 ↔ 로그 (로그는 낮은 소리를 넓게 보여요)';
+
+  @override
+  String get spectrogramScaleLinear => '선형';
+
+  @override
+  String get spectrogramScaleLog => '로그';
+
+  @override
+  String get spectrogramSettings => 'FFT 크기·창 함수';
+
+  @override
+  String get spectrogramFftSize => 'FFT 크기 (길수록 주파수는 곱고 시간은 뭉개져요)';
+
+  @override
+  String get spectrogramFftAuto => '자동 (확대에 맞춰)';
+
+  @override
+  String get spectrogramWindow => '창 함수';
+
+  @override
+  String get spectrogramWindowRect => '사각 (창 없음)';
+
+  @override
   String get playerHintTime =>
-      '휠 확대 · Shift+휠 이동 · Shift+끌기 구간 선택 · 구간 끝 끌어 조절';
+      '휠 확대 · Alt+휠 세로 확대 · Shift+휠 이동 · Shift+끌기 구간 선택 · 구간 끝 끌어 조절';
 
   @override
   String get playerHintFreq =>

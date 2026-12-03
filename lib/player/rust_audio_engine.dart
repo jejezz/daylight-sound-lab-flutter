@@ -78,6 +78,7 @@ class RustAudioEngine implements AudioEngine {
     required int fftSize,
     required double loHz,
     required double hiHz,
+    SpectrogramWindow window = SpectrogramWindow.hann,
   }) async {
     try {
       final r = await rust.computeSpectrogramRange(
@@ -86,6 +87,12 @@ class RustAudioEngine implements AudioEngine {
         spanSec: spanSec,
         columns: columns,
         fftSize: fftSize,
+        window: switch (window) {
+          SpectrogramWindow.hann => rust.EngineWindow.hann,
+          SpectrogramWindow.hamming => rust.EngineWindow.hamming,
+          SpectrogramWindow.blackmanHarris => rust.EngineWindow.blackmanHarris,
+          SpectrogramWindow.rectangular => rust.EngineWindow.rectangular,
+        },
         loHz: loHz,
         hiHz: hiHz,
       );

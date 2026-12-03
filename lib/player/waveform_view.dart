@@ -136,6 +136,7 @@ class _WaveformViewState extends State<WaveformView> {
         fraction: widget.fraction,
         onSeek: widget.onSeek,
         onScrub: widget.onScrub,
+        amplitude: true,
         semanticLabel: widget.semanticLabel,
         readout: (f, _) => _readout(f),
         hint: widget.hint,
@@ -153,6 +154,7 @@ class _WaveformViewState extends State<WaveformView> {
               durationSec: view.durationSec,
               start: view.start,
               span: view.span,
+              amp: view.ampZoom,
               fraction: play,
               played: scheme.primary,
               rest: scheme.onSurfaceVariant.withValues(alpha: 0.45),
@@ -173,6 +175,7 @@ class _WaveformPainter extends CustomPainter {
     required this.durationSec,
     required this.start,
     required this.span,
+    required this.amp,
     required this.fraction,
     required this.played,
     required this.rest,
@@ -186,6 +189,9 @@ class _WaveformPainter extends CustomPainter {
 
   /// 보이는 시간 구간 (파일 전체를 0..1로 본 시작과 폭).
   final double start, span;
+
+  /// 세로 배율: 값에 곱해 그리고 화면 밖은 가장자리에서 자른다.
+  final double amp;
   final double fraction;
   final Color played, rest, playhead, baseline;
 
@@ -244,8 +250,8 @@ class _WaveformPainter extends CustomPainter {
   void _paintColumns(Canvas canvas, Size size, ({Float32List mins, Float32List maxs}) c, Paint playedPaint, Paint restPaint, double playX) {
     final mid = size.height / 2;
     for (var x = 0; x < c.mins.length; x++) {
-      var top = mid - c.maxs[x].clamp(-1.0, 1.0) * mid;
-      var bottom = mid - c.mins[x].clamp(-1.0, 1.0) * mid;
+      var top = mid - (c.maxs[x] * amp).clamp(-1.0, 1.0) * mid;
+      var bottom = mid - (c.mins[x] * amp).clamp(-1.0, 1.0) * mid;
       // 무음도 가는 선으로 보이게 한다 (최소 1px).
       if (bottom - top < 1) {
         top = mid - 0.5;
@@ -267,7 +273,7 @@ class _WaveformPainter extends CustomPainter {
     var started = false;
     for (var j = first.clamp(0, n - 1); j <= last.ceil() + 1 && j < n; j++) {
       final x = xOf(j);
-      final yHi = mid - d.maxs[j].clamp(-1.0, 1.0) * mid, yLo = mid - d.mins[j].clamp(-1.0, 1.0) * mid;
+      final yHi = mid - (d.maxs[j] * amp).clamp(-1.0, 1.0) * mid, yLo = mid - (d.mins[j] * amp).clamp(-1.0, 1.0) * mid;
       if (!started) {
         hiPath.moveTo(x, yHi);
         loPath.moveTo(x, yLo);
@@ -291,8 +297,8 @@ class _WaveformPainter extends CustomPainter {
       for (var j = first.clamp(0, n - 1); j <= last.ceil() + 1 && j < n; j++) {
         final x = xOf(j);
         final p = x < playX ? playedPaint : restPaint;
-        canvas.drawCircle(Offset(x, mid - d.maxs[j].clamp(-1.0, 1.0) * mid), 2.5, p);
-        if (d.mins[j] != d.maxs[j]) canvas.drawCircle(Offset(x, mid - d.mins[j].clamp(-1.0, 1.0) * mid), 2.5, p);
+        canvas.drawCircle(Offset(x, mid - (d.maxs[j] * amp).clamp(-1.0, 1.0) * mid), 2.5, p);
+        if (d.mins[j] != d.maxs[j]) canvas.drawCircle(Offset(x, mid - (d.mins[j] * amp).clamp(-1.0, 1.0) * mid), 2.5, p);
       }
     }
   }
@@ -302,6 +308,7 @@ class _WaveformPainter extends CustomPainter {
       old.fraction != fraction ||
       old.start != start ||
       old.span != span ||
+      old.amp != amp ||
       !identical(old.waveform, waveform) ||
       !identical(old.detail, detail) ||
       old.played != played ||

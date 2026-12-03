@@ -22,6 +22,7 @@ import 'filter_panel.dart';
 import 'history_panel.dart';
 import 'selection.dart';
 import 'spectrogram.dart';
+import 'spectrogram_options.dart';
 import 'spectrogram_view.dart';
 import 'user_presets.dart';
 import 'view_range.dart';
@@ -58,10 +59,14 @@ class PlayerScreen extends StatefulWidget {
     this.userPresets,
     this.memoryInterval = const Duration(seconds: 2),
     this.archive,
+    this.spectrogramOptions,
   });
 
   /// 내가 만든 필터 프리셋. 없으면 이 화면이 메모리에만 둔다 (테스트).
   final UserPresets? userPresets;
+
+  /// 스펙트로그램 축·FFT·창 설정 (앱이 설정 저장소와 함께 준다). 없으면 이 화면이 메모리에만 둔다 (테스트).
+  final SpectrogramOptions? spectrogramOptions;
 
   /// 변경본 보관함. 있으면 변경본을 그곳에 두고 다음에 원본을 열 때 기록을 되살린다.
   /// 없으면(테스트) 임시 폴더에 두고 화면을 떠날 때 지운다.
@@ -178,6 +183,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    _specOptions.addListener(_syncFreqScale);
     _selection.addListener(_syncLoop);
     _filters.addListener(_pushPreview);
     _readMemory();
@@ -790,12 +796,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (_view != null) return _view;
     final d = _duration, s = _session;
     if (d == null || s == null || d.inMicroseconds <= 0) return null;
-    return _view = ViewRange(durationSec: d.inMicroseconds / 1e6, sampleRate: s.info.sampleRate);
+    return _view = ViewRange(durationSec: d.inMicroseconds / 1e6, sampleRate: s.info.sampleRate, freqScale: _specOptions.scale);
   }
+
+  late final SpectrogramOptions _specOptions = widget.spectrogramOptions ?? SpectrogramOptions();
+
+  /// 축 설정이 바뀌면 보는 범위에도 건다.
+  void _syncFreqScale() => _view?.setFreqScale(_specOptions.scale);
 
   @override
   void dispose() {
     _view?.dispose();
+    _specOptions.removeListener(_syncFreqScale);
+    if (widget.spectrogramOptions == null) _specOptions.dispose();
     _loopDebounce?.cancel();
     _selection.removeListener(_syncLoop);
     _selection.dispose();
@@ -1204,6 +1217,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         title: l10n.playerWaveformTitle,
                         actions: [
                           TimeZoomGroup(view: view),
+                          AmpZoomGroup(view: view),
                           FollowToggle(follow: _follow, onChanged: (v) => setState(() => _follow = v)),
                         ],
                       ),
@@ -1213,7 +1227,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const AmplitudeGutter(),
+                              AmplitudeGutter(view: view),
                               Expanded(
                                 child: WaveformView(
                                   key: const ValueKey('waveform'),
@@ -1243,6 +1257,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         title: l10n.playerSpectrogramTitle,
                         actions: [
                           if (!hasWave) TimeZoomGroup(view: view),
+                          SpectrogramSettingsButtons(options: _specOptions),
                           FreqZoomGroup(view: view),
                           if (!hasWave) FollowToggle(follow: _follow, onChanged: (v) => setState(() => _follow = v)),
                         ],
@@ -1253,7 +1268,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              FreqGutter(view: view, nyquist: _spectrogram!.nyquist),
+                              FreqGutter(view: view),
                               Expanded(
                                 child: SpectrogramView(
                                   key: const ValueKey('spectrogram'),
@@ -1265,7 +1280,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                   selection: _selection,
                                   onScrub: (f) => setState(() => _dragMs = f * maxMs),
                                   onSeek: seekFraction,
-                                  loadDetail: (start, span, cols, fft, lo, hi) => widget.engine.spectrogramRange(
+                                  options: _specOptions,
+                                  loadDetail: (start, span, cols, fft, lo, hi, window) => widget.engine.spectrogramRange(
                                     _workPath,
                                     startSec: start,
                                     spanSec: span,
@@ -1273,6 +1289,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                     fftSize: fft,
                                     loHz: lo,
                                     hiHz: hi,
+                                    window: window,
                                   ),
                                 ),
                               ),

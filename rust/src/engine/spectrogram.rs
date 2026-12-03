@@ -19,6 +19,40 @@ const FALLBACK_HOP: u64 = 1024;
 /// 0이 되는 값. 255가 0 dBFS (한 칸이 120/255 ≈ 0.47 dB).
 pub const FLOOR_DB: f32 = -120.0;
 
+/// FFT 창 함수. 주엽 폭(주파수 분해능)과 옆엽 높이(새는 정도, 작은 소리를 가리는 정도)를 바꾼다.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Window {
+    /// 무난한 기본값: 옆엽 −31 dB.
+    #[default]
+    Hann,
+    /// 첫 옆엽이 더 낮다(−43 dB) 대신 멀리서는 덜 떨어진다.
+    Hamming,
+    /// 4항 Blackman-Harris: 옆엽 −92 dB — 큰 소리 옆의 작은 성분도 보인다. 주엽이 넓다.
+    BlackmanHarris,
+    /// 창 없음: 주엽이 가장 좁지만 많이 샌다.
+    Rectangular,
+}
+
+impl Window {
+    /// 길이 [n]의 계수 (주기형: FFT 분석용).
+    pub fn coefficients(self, n: usize) -> Vec<f32> {
+        let tau = 2.0 * std::f64::consts::PI;
+        (0..n)
+            .map(|i| {
+                let x = tau * i as f64 / n as f64;
+                (match self {
+                    Window::Hann => 0.5 - 0.5 * x.cos(),
+                    Window::Hamming => 0.54 - 0.46 * x.cos(),
+                    Window::BlackmanHarris => {
+                        0.35875 - 0.48829 * x.cos() + 0.14128 * (2.0 * x).cos() - 0.01168 * (3.0 * x).cos()
+                    }
+                    Window::Rectangular => 1.0,
+                }) as f32
+            })
+            .collect()
+    }
+}
+
 pub struct Spectrogram {
     pub sample_rate: u32,
     pub fft_size: u32,
@@ -42,9 +76,7 @@ pub fn compute(path: &Path) -> Result<Spectrogram> {
     let n = FFT_SIZE;
     let bins = n / 2 + 1;
     let fft: Arc<dyn RealToComplex<f32>> = RealFftPlanner::<f32>::new().plan_fft_forward(n);
-    let window: Vec<f32> = (0..n)
-        .map(|i| 0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / n as f32).cos())
-        .collect();
+    let window = Window::Hann.coefficients(n);
     // 진폭 보정: 0 dBFS 사인파가 0 dB로 나오게 (사인파는 양·음 주파수로 나뉘므로 2배).
     let scale = 2.0 / window.iter().sum::<f32>();
 
@@ -117,14 +149,16 @@ pub struct RangeSpectrogram {
     pub data: Vec<u8>,
 }
 
-/// [start_frame]부터 [frames] 프레임을 [columns]칸으로 나눠 [fft_size] 창으로 잰다. 창이 파일 밖이면 0으로 채운다.
+/// [start_frame]부터 [frames] 프레임을 [columns]칸으로 나눠 [fft_size] 창([window])으로 잰다. 창이 파일 밖이면 0으로 채운다.
 /// 파일을 끝까지 쥐고 있지 않고 흘려보내므로 긴 구간도 메모리를 거의 쓰지 않는다.
+#[allow(clippy::too_many_arguments)]
 pub fn compute_range(
     path: &Path,
     start_frame: u64,
     frames: u64,
     columns: usize,
     fft_size: usize,
+    window: Window,
     lo_hz: f32,
     hi_hz: f32,
 ) -> Result<RangeSpectrogram> {
@@ -141,9 +175,7 @@ pub fn compute_range(
     let bins = last - first + 1;
 
     let fft: Arc<dyn RealToComplex<f32>> = RealFftPlanner::<f32>::new().plan_fft_forward(n);
-    let window: Vec<f32> = (0..n)
-        .map(|i| 0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / n as f32).cos())
-        .collect();
+    let window = window.coefficients(n);
     let scale = 2.0 / window.iter().sum::<f32>();
     let mut input = fft.make_input_vec();
     let mut output = fft.make_output_vec();

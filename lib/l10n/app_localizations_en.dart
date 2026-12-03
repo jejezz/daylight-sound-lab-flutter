@@ -382,8 +382,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerSpectrogramTitle => 'Spectrogram';
 
   @override
+  String get playerAmpAxis => 'Amplitude';
+
+  @override
+  String get spectrogramScaleTip =>
+      'Frequency axis: linear ↔ log (log gives low sounds more room)';
+
+  @override
+  String get spectrogramScaleLinear => 'Linear';
+
+  @override
+  String get spectrogramScaleLog => 'Log';
+
+  @override
+  String get spectrogramSettings => 'FFT size and window';
+
+  @override
+  String get spectrogramFftSize =>
+      'FFT size (longer: finer frequency, blurrier time)';
+
+  @override
+  String get spectrogramFftAuto => 'Auto (follows zoom)';
+
+  @override
+  String get spectrogramWindow => 'Window function';
+
+  @override
+  String get spectrogramWindowRect => 'Rectangular (none)';
+
+  @override
   String get playerHintTime =>
-      'Wheel zoom · Shift+wheel pan · Shift+drag to select · drag its ends to adjust';
+      'Wheel zoom · Alt+wheel vertical zoom · Shift+wheel pan · Shift+drag to select · drag its ends to adjust';
 
   @override
   String get playerHintFreq =>

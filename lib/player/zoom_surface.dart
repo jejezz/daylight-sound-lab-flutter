@@ -10,7 +10,7 @@ import 'view_range.dart';
 /// 파형·스펙트로그램이 함께 쓰는 확대 조작 면: 휠·트랙패드로 확대/이동, 눌러서 이동(끌면 놓을 때 한 번), 가리킨 곳의 읽기값.
 ///
 /// - 휠 = 시간 확대/축소 (가리킨 지점 고정), Shift+휠 = 시간 이동, [frequency]가 켜져 있으면 Alt+휠 = 주파수 확대/축소
-///   (Alt+Shift+휠 = 주파수 이동). 트랙패드는 모으기 = 확대, 두 손가락 밀기 = 이동.
+///   (Alt+Shift+휠 = 주파수 이동), [amplitude]가 켜져 있으면 Alt+휠 = 세로(진폭) 확대/축소. 트랙패드는 모으기 = 확대, 두 손가락 밀기 = 이동.
 /// - 고른 구간의 양 끝은 Shift 없이 끌어 조절한다 (끝에서 [edgeGrab] 픽셀 안이면 잡히고 커서가 바뀐다).
 /// - 위치는 항상 파일 전체 기준 비율(0..1)이다. [builder]는 지금 화면에 맞춰 그린다.
 class ZoomSurface extends StatefulWidget {
@@ -23,6 +23,7 @@ class ZoomSurface extends StatefulWidget {
     this.onScrub,
     this.selection,
     this.frequency = false,
+    this.amplitude = false,
     this.readout,
     this.hint,
     this.semanticLabel,
@@ -43,6 +44,9 @@ class ZoomSurface extends StatefulWidget {
 
   /// 주파수 축 확대를 받는다 (스펙트로그램).
   final bool frequency;
+
+  /// Alt+휠로 세로(진폭)를 확대한다 (파형).
+  final bool amplitude;
 
   /// 가리킨 곳의 읽기값. [fraction]은 파일 전체 기준 시간 비율, [fromBottom]은 아래에서부터의 높이 비율(0..1).
   final String? Function(double fraction, double fromBottom)? readout;
@@ -102,7 +106,9 @@ class _ZoomSurfaceState extends State<ZoomSurface> {
     final kb = HardwareKeyboard.instance;
     final w = math.max(_size.width, 1.0), h = math.max(_size.height, 1.0);
     final factor = math.exp(-delta.dy * 0.003);
-    if (kb.isAltPressed && widget.frequency) {
+    if (kb.isAltPressed && widget.amplitude) {
+      _view.zoomAmp(factor);
+    } else if (kb.isAltPressed && widget.frequency) {
       if (kb.isShiftPressed) {
         _view.panFreq(-delta.dy / h);
       } else {

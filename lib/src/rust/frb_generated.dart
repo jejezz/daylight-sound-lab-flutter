@@ -159,6 +159,7 @@ abstract class RustLibApi extends BaseApi {
     required double spanSec,
     required int columns,
     required int fftSize,
+    required EngineWindow window,
     required double loHz,
     required double hiHz,
   });
@@ -778,6 +779,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required double spanSec,
     required int columns,
     required int fftSize,
+    required EngineWindow window,
     required double loHz,
     required double hiHz,
   }) {
@@ -790,6 +792,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_f_64(spanSec, serializer);
           sse_encode_u_32(columns, serializer);
           sse_encode_u_32(fftSize, serializer);
+          sse_encode_engine_window(window, serializer);
           sse_encode_f_32(loHz, serializer);
           sse_encode_f_32(hiHz, serializer);
           pdeCallFfi(
@@ -804,7 +807,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiPlayerComputeSpectrogramRangeConstMeta,
-        argValues: [path, startSec, spanSec, columns, fftSize, loHz, hiHz],
+        argValues: [
+          path,
+          startSec,
+          spanSec,
+          columns,
+          fftSize,
+          window,
+          loHz,
+          hiHz,
+        ],
         apiImpl: this,
       ),
     );
@@ -819,6 +831,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "spanSec",
           "columns",
           "fftSize",
+          "window",
           "loHz",
           "hiHz",
         ],
@@ -1243,6 +1256,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       mins: dco_decode_list_prim_f_32_strict(arr[3]),
       maxs: dco_decode_list_prim_f_32_strict(arr[4]),
     );
+  }
+
+  @protected
+  EngineWindow dco_decode_engine_window(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return EngineWindow.values[raw as int];
   }
 
   @protected
@@ -1706,6 +1725,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EngineWindow sse_decode_engine_window(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return EngineWindow.values[inner];
+  }
+
+  @protected
   double sse_decode_f_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getFloat32();
@@ -2140,6 +2166,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_f_64(self.spanSec, serializer);
     sse_encode_list_prim_f_32_strict(self.mins, serializer);
     sse_encode_list_prim_f_32_strict(self.maxs, serializer);
+  }
+
+  @protected
+  void sse_encode_engine_window(EngineWindow self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected

@@ -25,6 +25,7 @@ import 'home/home_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'player/audio_engine.dart';
 import 'player/rust_audio_engine.dart';
+import 'player/spectrogram_options.dart';
 import 'player/user_presets.dart';
 import 'settings/app_settings.dart';
 import 'theme/app_theme.dart';
@@ -52,6 +53,7 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final history = FileHistory(prefs);
   final presets = UserPresets(prefs);
+  final spectrogramOptions = SpectrogramOptions(prefs);
   final archive = await _openArchive();
   final engine = await RustAudioEngine.init();
   // 데스크톱이 아니거나 UPDATE_SERVER 가 비어 있으면 null — 업데이트 확인 없음.
@@ -62,7 +64,15 @@ Future<void> main() async {
       service: updates,
       child: EditArchiveScope(
         archive: archive,
-        child: App(settings: settings, history: history, engine: engine, updates: updates, presets: presets, archive: archive),
+        child: App(
+          settings: settings,
+          history: history,
+          engine: engine,
+          updates: updates,
+          presets: presets,
+          archive: archive,
+          spectrogramOptions: spectrogramOptions,
+        ),
       ),
     ),
   );
@@ -122,7 +132,19 @@ Future<Future<void> Function()> _prepareWindow() async {
 }
 
 class App extends StatefulWidget {
-  const App({super.key, required this.settings, required this.history, required this.engine, this.updates, this.presets, this.archive});
+  const App({
+    super.key,
+    required this.settings,
+    required this.history,
+    required this.engine,
+    this.updates,
+    this.presets,
+    this.archive,
+    this.spectrogramOptions,
+  });
+
+  /// 스펙트로그램 보기 설정 (설정 저장소에 둔다).
+  final SpectrogramOptions? spectrogramOptions;
 
   final AppSettings settings;
   final FileHistory history;
@@ -213,6 +235,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
             engine: widget.engine,
             presets: widget.presets,
             archive: widget.archive,
+            spectrogramOptions: widget.spectrogramOptions,
             onAbout: _showAbout,
           ),
         ),
