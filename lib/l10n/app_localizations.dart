@@ -806,6 +806,18 @@ abstract class AppLocalizations {
   /// **'구간 반복'**
   String get playerSelectionLoop;
 
+  /// No description provided for @playerSelectionSnapOn.
+  ///
+  /// In ko, this message translates to:
+  /// **'0점 교차에 맞춤: 켬 (구간 끝에서 딸깍 소리가 나지 않게)'**
+  String get playerSelectionSnapOn;
+
+  /// No description provided for @playerSelectionSnapOff.
+  ///
+  /// In ko, this message translates to:
+  /// **'0점 교차에 맞춤: 끔'**
+  String get playerSelectionSnapOff;
+
   /// No description provided for @playerSelectionAsNoise.
   ///
   /// In ko, this message translates to:

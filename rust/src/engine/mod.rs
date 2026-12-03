@@ -13,6 +13,7 @@ mod resample;
 mod source;
 pub mod spectrogram;
 pub mod waveform;
+pub mod zero_cross;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -229,12 +230,14 @@ impl Player {
         Ok(())
     }
 
-    /// [start_ms]..[end_ms] 구간을 끊김 없이 되풀이한다. 디코더가 구간 끝에서 바로 시작으로 탐색하므로 링 버퍼가 비지
+    /// [start_sec]..[end_sec] 구간을 끊김 없이 되풀이한다. 디코더가 구간 끝에서 바로 시작으로 탐색하므로 링 버퍼가 비지
     /// 않는 한 소리가 끊기지 않는다. 너무 짧거나(10 ms 미만) 뒤집힌 구간은 끄는 것과 같다.
     /// 켜거나 구간을 바꿀 때는 지금 위치(구간 밖이면 시작)부터 버퍼를 다시 채운다.
-    pub fn set_loop(&self, start_ms: u64, end_ms: u64) {
+    /// 시간은 가장 가까운 프레임으로 반올림한다 (0점 교차에 맞춘 끝이 프레임 그대로 지켜지게 초로 받는다).
+    pub fn set_loop(&self, start_sec: f64, end_sec: f64) {
         let rate = self.info.sample_rate as u64;
-        let (s, e) = (start_ms * rate / 1000, end_ms * rate / 1000);
+        let frame = |sec: f64| (sec.max(0.0) * rate as f64).round() as u64;
+        let (s, e) = (frame(start_sec), frame(end_sec));
         let range = (e > s + rate / 100).then_some((s, e));
         if let Some(tx) = &self.commands {
             let _ = tx.send(Command::Loop(range));

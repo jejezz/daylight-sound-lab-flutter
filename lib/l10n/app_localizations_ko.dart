@@ -417,6 +417,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get playerSelectionLoop => '구간 반복';
 
   @override
+  String get playerSelectionSnapOn => '0점 교차에 맞춤: 켬 (구간 끝에서 딸깍 소리가 나지 않게)';
+
+  @override
+  String get playerSelectionSnapOff => '0점 교차에 맞춤: 끔';
+
+  @override
   String get playerSelectionAsNoise => '노이즈로 사용';
 
   @override

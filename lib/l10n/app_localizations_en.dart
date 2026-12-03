@@ -430,6 +430,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerSelectionLoop => 'Loop selection';
 
   @override
+  String get playerSelectionSnapOn =>
+      'Snap to zero crossings: on (no clicks at the edges)';
+
+  @override
+  String get playerSelectionSnapOff => 'Snap to zero crossings: off';
+
+  @override
   String get playerSelectionAsNoise => 'Use as noise';
 
   @override

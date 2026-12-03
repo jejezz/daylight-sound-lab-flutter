@@ -113,6 +113,22 @@ class FakeAudioEngine implements AudioEngine {
     return NoiseProfile(Float32List(513));
   }
 
+  /// 0점 교차 요청 기록(초)과 답. 기본은 그대로 돌려준다(교차 없음). 오류는 [zeroCrossingError]로 낸다.
+  final zeroCrossingRequests = <double>[];
+  double Function(double sec) zeroCrossingAt = (sec) => sec;
+  String? zeroCrossingError;
+
+  /// 걸면 답을 이 Completer가 끝날 때까지 미룬다 (끄는 도중 답이 늦게 오는 경우).
+  Completer<void>? zeroCrossingGate;
+
+  @override
+  Future<double> nearestZeroCrossing(String path, double sec) async {
+    zeroCrossingRequests.add(sec);
+    await zeroCrossingGate?.future;
+    if (zeroCrossingError != null) throw AudioOpenException(zeroCrossingError!);
+    return zeroCrossingAt(sec);
+  }
+
   /// 내보내기 요청 기록과 결과. 오류는 [exportError]로 낸다.
   final exportRequests =
       <
@@ -303,10 +319,14 @@ class FakeSession implements PlaybackSession {
   (Duration, Duration)? loop;
   final loopCalls = <String>[];
 
+  /// 같은 호출을 마이크로초로 (0점 교차에 맞춘 끝이 ms로 깎이지 않는지 본다).
+  final loopCallsUs = <(int, int)>[];
+
   @override
   void setLoop(Duration start, Duration end) {
     loop = (start, end);
     loopCalls.add('set ${start.inMilliseconds}-${end.inMilliseconds}');
+    loopCallsUs.add((start.inMicroseconds, end.inMicroseconds));
   }
 
   @override

@@ -204,6 +204,8 @@
   },
   "playerSelectionPlay": "Play selection",
   "playerSelectionLoop": "Loop selection",
+  "playerSelectionSnapOn": "Snap to zero crossings: on (no clicks at the edges)",
+  "playerSelectionSnapOff": "Snap to zero crossings: off",
   "playerSelectionAsNoise": "Use as noise",
   "playerSelectionClear": "Clear selection",
   "playerNoiseFromSelection": "Based on your selection",

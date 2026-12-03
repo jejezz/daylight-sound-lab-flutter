@@ -22,6 +22,7 @@ class ZoomSurface extends StatefulWidget {
     required this.builder,
     this.onScrub,
     this.selection,
+    this.onSelectionDone,
     this.frequency = false,
     this.amplitude = false,
     this.readout,
@@ -41,6 +42,9 @@ class ZoomSurface extends StatefulWidget {
 
   /// Shift+끌기로 고르는 구간. 있으면 이 면에 칠해 보인다.
   final SelectionRange? selection;
+
+  /// 구간을 고르거나 끝을 끌다가 손을 뗐다 (0점 교차에 맞출 때).
+  final VoidCallback? onSelectionDone;
 
   /// 주파수 축 확대를 받는다 (스펙트로그램).
   final bool frequency;
@@ -182,6 +186,7 @@ class _ZoomSurfaceState extends State<ZoomSurface> {
                   _grabAnchor = null;
                   if (_selectAnchor != null) {
                     _selectAnchor = null;
+                    widget.onSelectionDone?.call();
                     return;
                   }
                   final f = _drag;

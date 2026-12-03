@@ -218,6 +218,12 @@ abstract final class AppIcons {
     IconData(0xe70c, fontFamily: _family),
   );
 
+  /// `magnet`
+  static const snapZero = AppIconData(
+    IconData(0xe681, fontFamily: _family),
+    IconData(0xe680, fontFamily: _family),
+  );
+
   /// `export`
   static const export = AppIconData(
     IconData(0xeaf1, fontFamily: _family),

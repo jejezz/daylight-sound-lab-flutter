@@ -743,7 +743,7 @@ fn loops_a_range_through_the_default_output_device() {
     let path = write_wav("device_loop.wav", 44100, 2, 44100 * 4); // 4 s
     let player = Player::open(path).unwrap();
     player.set_volume(0.05);
-    player.set_loop(500, 1000); // 0.5 s 구간
+    player.set_loop(0.5, 1.0); // 0.5 s 구간
     player.seek(600);
     player.play();
     let t0 = Instant::now();
@@ -803,4 +803,28 @@ fn export_applies_filters_and_keeps_the_length_despite_the_limiter_delay() {
     bad.filters = vec![Stage::HighPass { freq: 1.0, order: 2 }];
     assert!(export_wav(&src, &exported("export_filters_bad.wav"), bad).is_err());
     assert!(!exported("export_filters_bad.wav").exists());
+}
+
+/// 0점 교차: 가장 가까운 올라가는 교차의 |값|이 작은 쪽 프레임에 붙고, 다시 맞춰도 그대로이며, 무음이면 찾지 않는다.
+#[test]
+fn zero_crossing_snaps_to_the_nearest_rising_crossing() {
+    use super::zero_cross::{nearest, nearest_in};
+    let rate = 8000;
+    // 100 Hz(80프레임 주기), 위상 0.3 rad 앞섬: 올라가는 교차는 76.18 + 80k 프레임 (1196과 1197 사이, 1196이 0에 더 가깝다).
+    // 모노: 이 도우미의 스테레오는 오른쪽이 왼쪽의 음수라 평균이 0이 된다.
+    let src = write_wav_with("zero_cross.wav", rate, 1, rate, |n| {
+        (0.5 * (2.0 * std::f64::consts::PI * 100.0 * n as f64 / rate as f64 + 0.3).sin() * 32767.0) as i16
+    });
+    assert_eq!(nearest(&src, 1234, 160).unwrap(), Some(1196), "1196 (−38) beats 1276 (+42)");
+    assert_eq!(nearest(&src, 1196, 160).unwrap(), Some(1196), "snapping twice changes nothing");
+    assert_eq!(nearest(&src, 3, 160).unwrap(), Some(76), "near the start of the file");
+    assert_eq!(nearest(&src, rate as u64 - 2, 160).unwrap(), Some(7996), "near the end of the file (the window stops at the end)");
+
+    let silent = write_wav_with("zero_cross_silent.wav", rate, 1, rate, |_| 0);
+    assert_eq!(nearest(&silent, 4000, 160).unwrap(), Some(4000), "digital silence is already zero");
+
+    // 올라가는 교차가 없으면 내려가는 교차, 아무 교차도 없으면 None.
+    assert_eq!(nearest_in(&[0.5, 0.4, -0.2, -0.3], 0), Some(2));
+    assert_eq!(nearest_in(&[0.5, 0.4, 0.3], 1), None);
+    assert_eq!(nearest_in(&[-0.3, 0.1, 0.4, -0.01, -0.5, 0.2], 3), Some(1), "rising at 1 wins over falling at 3");
 }

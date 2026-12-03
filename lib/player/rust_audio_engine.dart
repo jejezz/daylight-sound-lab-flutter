@@ -132,6 +132,15 @@ class RustAudioEngine implements AudioEngine {
   }
 
   @override
+  Future<double> nearestZeroCrossing(String path, double sec) async {
+    try {
+      return await rust.nearestZeroCrossing(path: path, sec: sec);
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
+
+  @override
   int freeDiskBytes(String path) => rust.freeDiskBytes(path: path).toInt();
 
   @override
@@ -279,7 +288,8 @@ class _RustSession implements PlaybackSession {
   }
 
   @override
-  void setLoop(Duration start, Duration end) => _player.setLoop(startMs: start.inMilliseconds, endMs: end.inMilliseconds);
+  void setLoop(Duration start, Duration end) =>
+      _player.setLoop(startSec: start.inMicroseconds / 1e6, endSec: end.inMicroseconds / 1e6);
 
   @override
   void clearLoop() => _player.clearLoop();

@@ -75,6 +75,7 @@ abstract interface class PlaybackSession {
 
   /// [start]..[end]를 끊김 없이 되풀이한다 (엔진이 구간 끝에서 바로 시작으로 탐색한다). 켜거나 구간을 바꿀 때
   /// 지금 위치(구간 밖이면 시작)부터 버퍼를 다시 채우므로 그때 잠깐 끊길 수 있다.
+  /// 엔진은 가장 가까운 프레임으로 반올림한다 (마이크로초까지 넘기므로 0점 교차에 맞춘 끝이 그대로 지켜진다).
   void setLoop(Duration start, Duration end);
 
   /// 반복을 끈다. 위치는 그대로 이어서 재생한다.
@@ -195,6 +196,10 @@ abstract interface class AudioEngine {
   /// 사용자가 고른 구간([startSec]부터 [spanSec]초)을 노이즈로 보고 프로파일을 잰다.
   /// 한 창(약 1024프레임)보다 짧거나 소리가 없으면 [AudioOpenException].
   Future<NoiseProfile> noiseProfileRange(String path, {required double startSec, required double spanSec});
+
+  /// [sec] 앞뒤 20 ms 안에서 가장 가까운 0점 교차의 시간(초, 프레임 경계). 올라가는 교차를 먼저 고른다.
+  /// 교차가 없으면(무음, 아주 낮은 소리) [sec] 그대로. 읽을 수 없으면 [AudioOpenException].
+  Future<double> nearestZeroCrossing(String path, double sec);
 
   /// [path]의 소리(또는 [startSec]부터 [spanSec]초, [spanSec] <= 0이면 끝까지)를 [dest]에 [format]으로 쓴다.
   /// [bits]는 WAV 16·24(정수 PCM)·32(float), FLAC 16·24. [sampleRate]가 0이면 원본 그대로, 아니면 그 값으로 바꾼다.

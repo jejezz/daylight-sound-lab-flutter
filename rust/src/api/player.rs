@@ -7,7 +7,7 @@ use flutter_rust_bridge::frb;
 
 use crate::engine::filters::{CompressorSpec, Stage};
 use crate::engine::loudness::{Fade, Normalize};
-use crate::engine::{denoise, export, spectrogram};
+use crate::engine::{denoise, export, spectrogram, zero_cross};
 use crate::engine::waveform::{self, FRAMES_PER_PEAK};
 use crate::engine::Player;
 
@@ -92,11 +92,12 @@ impl AudioPlayer {
         self.inner.set_filters(&stages)
     }
 
-    /// [start_ms]..[end_ms]를 끊김 없이 되풀이한다 (디코더가 구간 끝에서 바로 시작으로 탐색한다).
+    /// [start_sec]..[end_sec]를 끊김 없이 되풀이한다 (디코더가 구간 끝에서 바로 시작으로 탐색한다).
+    /// 시간은 초이고 가장 가까운 프레임으로 반올림한다 (0점 교차에 맞춘 끝을 프레임 그대로 지키려고 ms가 아니다).
     /// 켜거나 구간을 바꿀 때 버퍼를 지금 위치부터 다시 채우므로 그때 잠깐 끊길 수 있다.
     #[frb(sync)]
-    pub fn set_loop(&self, start_ms: u32, end_ms: u32) {
-        self.inner.set_loop(start_ms as u64, end_ms as u64);
+    pub fn set_loop(&self, start_sec: f64, end_sec: f64) {
+        self.inner.set_loop(start_sec, end_sec);
     }
 
     #[frb(sync)]
@@ -266,6 +267,18 @@ pub fn compute_noise_profile_range(path: String, start_sec: f64, span_sec: f64) 
     let rate = waveform_rate(&path)?;
     let (start, frames) = frame_range(rate, start_sec, span_sec);
     Ok(EngineNoiseProfile { power: denoise::estimate_range(std::path::Path::new(&path), start, frames)? })
+}
+
+/// [sec] 앞뒤 20 ms 안에서 가장 가까운 0점 교차의 시간(초, 프레임 경계에 놓인다). 올라가는 교차를 먼저 고른다.
+/// 교차가 없으면(무음, 아주 낮은 소리) [sec]를 그대로 돌려준다.
+pub fn nearest_zero_crossing(path: String, sec: f64) -> anyhow::Result<f64> {
+    let rate = waveform_rate(&path)?;
+    let target = (sec.max(0.0) * rate as f64).round() as u64;
+    let radius = (zero_cross::RADIUS_SEC * rate as f64).round() as u64;
+    Ok(match zero_cross::nearest(std::path::Path::new(&path), target, radius)? {
+        Some(f) => f as f64 / rate as f64,
+        None => sec,
+    })
 }
 
 /// 내보내기 결과.

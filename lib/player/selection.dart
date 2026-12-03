@@ -9,12 +9,21 @@ class SelectionRange extends ChangeNotifier {
 
   double? _start, _end;
   bool _loop = false;
+  bool _snap = true;
 
   bool get isEmpty => _start == null;
   double get start => _start ?? 0;
   double get end => _end ?? 0;
   double get length => end - start;
   bool get loop => _loop;
+
+  /// 끌기를 마치면 양 끝을 가까운 0점 교차로 옮긴다 (반복·잘라 내보내기에서 딸깍 소리가 나지 않게). 맞추는 일은 화면이 엔진에 묻는다.
+  bool get snap => _snap;
+  set snap(bool v) {
+    if (v == _snap) return;
+    _snap = v;
+    notifyListeners();
+  }
 
   /// 두 지점 사이를 고른다 (순서는 상관없다).
   void set(double a, double b) {
