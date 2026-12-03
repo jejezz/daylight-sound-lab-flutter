@@ -25,7 +25,8 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   - 스펙트로그램: `rust/src/engine/spectrogram.rs`가 파형처럼 파일을 끝까지 디코딩해(`compute_spectrogram`, 재생과 따로,
     Dart에서는 `Future`) 모노로 섞고 Hann 창 2048(realfft)로 약 1600칸(간격 = 길이÷1600, 최소 256프레임)을 FFT한다.
     크기는 dBFS를 -120..0 → u8로 담은 격자(`data[칸*bins+b]`)다. 대비는 화면이 정한다 — `lib/player/spectrogram.dart`가
-    상위 0.1% 값을 위쪽 끝으로 잡아 그 아래 80 dB를 색으로 입히므로 작은 소리의 파일도 보인다.
+    상위 0.1% 값을 위쪽 끝으로 잡아 그 아래 80 dB를 색으로 입히므로 작은 소리의 파일도 보인다
+    (위쪽 끝은 −50 dBFS 아래로 내려가지 않는다 — `minTopDb`; 무음에 가까운 파일이 온통 밝게 칠해지지 않고 어둡게 보인다).
     `lib/player/spectrogram_view.dart`가 파형 아래에 같은 재생선·눌러 이동으로 그린다(가로 시간, 세로 주파수, 눈금은 Hz).
     전체 격자는 늘 Hann 2048이다 (간격이 창보다 길면 사이는 건너뛴다).
   - 스펙트로그램 설정(`lib/player/spectrogram_options.dart`의 `SpectrogramOptions`, 설정 키 `spectrogram_options`, 앱이 main에서

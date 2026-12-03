@@ -20,11 +20,30 @@ void main() {
   });
 
   test('the top level tracks the loudest region, not a single click', () {
-    // 2000칸 중 하나만 255, 나머지는 100: 0.1%(=2개)를 건너뛰어 100이 위쪽 끝이 된다.
-    final data = Uint8List(2000)..fillRange(0, 2000, 100);
+    // 2000칸 중 하나만 255, 나머지는 200: 0.1%(=2개)를 건너뛰어 200이 위쪽 끝이 된다.
+    final data = Uint8List(2000)..fillRange(0, 2000, 200);
     data[7] = 255;
     final s = Spectrogram(sampleRate: 8000, fftSize: 2048, hop: 4000, bins: 2, columns: 1000, data: data);
-    expect(s.topLevel, 100);
+    expect(s.topLevel, 200);
+  });
+
+  test('a quiet file sets the top as long as it is above the minimum', () {
+    // -40 dBFS 언저리 (값 170): 그대로 위쪽 끝이 된다.
+    final s = _grid([170, 170, 20, 20]);
+    expect(s.topLevel, 170);
+  });
+
+  test('a near-silent file does not pull the top below the minimum, so it stays dark', () {
+    expect(Spectrogram.minTopLevel, 149); // -50 dBFS
+    // 디더뿐인 녹음 (-103 dBFS ≈ 값 36)과 디지털 무음 (0).
+    final s = _grid([36, 36, 0, 0]);
+    expect(s.topLevel, Spectrogram.minTopLevel);
+    final span = Spectrogram.rangeDb / -Spectrogram.floorDb * 255;
+    final table = colorTable(s.topLevel - span, s.topLevel.toDouble());
+    double t(int v) => (v - (s.topLevel - span)) / span;
+    expect(t(0), lessThan(0.25)); // 무음은 거의 검정 (첫 구간 안)
+    expect(t(36), lessThan(0.5)); // 디더는 어두운 쪽 (아래 절반)
+    expect(table[36], isNot(0xfcfdbf));
   });
 
   test('a quiet file still reaches the brightest color', () {
