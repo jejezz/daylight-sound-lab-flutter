@@ -29,5 +29,7 @@
   "zoomOut": "magnifyingGlassMinus",
   "zoomFit": "arrowsInLineHorizontal",
   "follow": "crosshairSimple",
-  "spectrogram": "equalizer"
+  "spectrogram": "equalizer",
+  "loop": "repeat",
+  "selectNoise": "ear"
 }

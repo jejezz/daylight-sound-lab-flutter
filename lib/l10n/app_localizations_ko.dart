@@ -371,8 +371,36 @@ class AppLocalizationsKo extends AppLocalizations {
   String get playerSpectrogramTitle => '스펙트로그램';
 
   @override
-  String get playerHintTime => '휠 확대 · Shift+휠 이동';
+  String get playerHintTime => '휠 확대 · Shift+휠 이동 · Shift+끌기 구간 선택';
 
   @override
-  String get playerHintFreq => '휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동';
+  String get playerHintFreq =>
+      '휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동 · Shift+끌기 구간 선택';
+
+  @override
+  String playerSelectionLength(String seconds) {
+    return '$seconds초';
+  }
+
+  @override
+  String get playerSelectionPlay => '구간 재생';
+
+  @override
+  String get playerSelectionLoop => '구간 반복';
+
+  @override
+  String get playerSelectionAsNoise => '노이즈로 사용';
+
+  @override
+  String get playerSelectionClear => '선택 해제';
+
+  @override
+  String get playerNoiseFromSelection => '선택한 구간 기준';
+
+  @override
+  String get playerNoiseAuto => '자동으로';
+
+  @override
+  String get playerNoiseRangeFailed =>
+      '선택한 구간이 너무 짧거나 소리가 없어요. 노이즈만 있는 구간을 더 길게 골라 보세요.';
 }

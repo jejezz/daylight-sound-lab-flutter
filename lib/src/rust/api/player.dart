@@ -54,6 +54,18 @@ Future<EngineSpectrogram> computeSpectrogram({required String path}) =>
 Future<EngineNoiseProfile> computeNoiseProfile({required String path}) =>
     RustLib.instance.api.crateApiPlayerComputeNoiseProfile(path: path);
 
+/// 사용자가 고른 구간([start_sec]부터 [span_sec]초)을 노이즈로 보고 프로파일을 구한다. 구간이 한 창(1024프레임)보다 짧거나
+/// 디지털 무음뿐이면 오류다.
+Future<EngineNoiseProfile> computeNoiseProfileRange({
+  required String path,
+  required double startSec,
+  required double spanSec,
+}) => RustLib.instance.api.crateApiPlayerComputeNoiseProfileRange(
+  path: path,
+  startSec: startSec,
+  spanSec: spanSec,
+);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioPlayer>>
 abstract class AudioPlayer implements RustOpaqueInterface {
   EngineAudioInfo info();

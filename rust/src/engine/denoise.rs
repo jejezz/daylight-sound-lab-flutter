@@ -33,24 +33,65 @@ fn window() -> Vec<f32> {
 }
 
 /// 파일을 모노로 섞어 [FRAME]길이 창을 [HOP]씩 옮겨 가며 [f]에 준다.
-fn for_each_frame(path: &Path, mut f: impl FnMut(&[f32])) -> Result<()> {
+fn for_each_frame(path: &Path, f: impl FnMut(&[f32])) -> Result<()> {
+    for_each_frame_in(path, 0, None, f)
+}
+
+/// [for_each_frame]인데 프레임 [start]부터 [frames]프레임까지만 (None이면 끝까지).
+fn for_each_frame_in(path: &Path, start: u64, frames: Option<u64>, mut f: impl FnMut(&[f32])) -> Result<()> {
     let mut source = Source::open(path)?;
+    if start > 0 {
+        source.seek_frame(start)?;
+    }
+    let mut left = frames.unwrap_or(u64::MAX);
     let mut pending: Vec<f32> = Vec::with_capacity(FRAME * 2);
     let mut buf = Vec::new();
-    loop {
+    while left > 0 {
         buf.clear();
         if !source.read_stereo(&mut buf)? {
             return Ok(());
         }
-        let (frames, _) = buf.as_chunks::<2>();
-        for frame in frames {
+        let (pairs, _) = buf.as_chunks::<2>();
+        for frame in pairs.iter().take(left.min(pairs.len() as u64) as usize) {
             pending.push((frame[0] + frame[1]) * 0.5);
             if pending.len() == FRAME {
                 f(&pending);
                 pending.drain(..HOP);
             }
         }
+        left = left.saturating_sub(pairs.len() as u64);
     }
+    Ok(())
+}
+
+/// 사용자가 노이즈라고 고른 구간(프레임 [start]부터 [frames]개)의 평균 전력 (길이 [BINS]).
+/// 파일에서 자동으로 고르는 [estimate]와 달리 구간 안의 창을 전부 쓴다 (디지털 무음만 뺀다).
+pub fn estimate_range(path: &Path, start: u64, frames: u64) -> Result<Vec<f32>> {
+    let fft = RealFftPlanner::<f32>::new().plan_fft_forward(FRAME);
+    let w = window();
+    let mut input = fft.make_input_vec();
+    let mut output = fft.make_output_vec();
+    let mut scratch = fft.make_scratch_vec();
+    let mut sum = vec![0.0f64; BINS];
+    let mut count = 0u32;
+    for_each_frame_in(path, start, Some(frames), |frame| {
+        if frame.iter().map(|s| s * s).sum::<f32>() / FRAME as f32 <= SILENCE_ENERGY {
+            return;
+        }
+        for ((dst, &s), &w) in input.iter_mut().zip(frame).zip(&w) {
+            *dst = s * w;
+        }
+        if fft.process_with_scratch(&mut input, &mut output, &mut scratch).is_ok() {
+            for (acc, c) in sum.iter_mut().zip(&output) {
+                *acc += c.norm_sqr() as f64;
+            }
+            count += 1;
+        }
+    })?;
+    if count == 0 {
+        bail!("the selection is too short or silent to measure noise from");
+    }
+    Ok(sum.into_iter().map(|s| (s / count as f64) as f32).collect())
 }
 
 /// 파일에서 노이즈 프로파일(칸마다 평균 전력, 길이 [BINS])을 구한다.

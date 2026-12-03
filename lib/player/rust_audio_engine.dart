@@ -119,6 +119,16 @@ class RustAudioEngine implements AudioEngine {
       throw AudioOpenException(e.message);
     }
   }
+
+  @override
+  Future<NoiseProfile> noiseProfileRange(String path, {required double startSec, required double spanSec}) async {
+    try {
+      final p = await rust.computeNoiseProfileRange(path: path, startSec: startSec, spanSec: spanSec);
+      return NoiseProfile(p.power);
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
 }
 
 class _RustSession implements PlaybackSession {

@@ -184,6 +184,21 @@
   "playerFollow": "Follow the playhead",
   "playerWaveformTitle": "Waveform",
   "playerSpectrogramTitle": "Spectrogram",
-  "playerHintTime": "Wheel zoom · Shift+wheel pan",
-  "playerHintFreq": "Wheel time zoom · Alt+wheel frequency zoom · Shift+wheel pan"
+  "playerHintTime": "Wheel zoom · Shift+wheel pan · Shift+drag to select",
+  "playerHintFreq": "Wheel time zoom · Alt+wheel frequency zoom · Shift+wheel pan · Shift+drag to select",
+  "playerSelectionLength": "{seconds} s",
+  "@playerSelectionLength": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "playerSelectionPlay": "Play selection",
+  "playerSelectionLoop": "Loop selection",
+  "playerSelectionAsNoise": "Use as noise",
+  "playerSelectionClear": "Clear selection",
+  "playerNoiseFromSelection": "Based on your selection",
+  "playerNoiseAuto": "Back to automatic",
+  "playerNoiseRangeFailed": "The selection is too short or silent. Pick a longer stretch that has only noise."
 }

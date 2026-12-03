@@ -221,3 +221,11 @@ pub struct EngineNoiseProfile {
 pub fn compute_noise_profile(path: String) -> anyhow::Result<EngineNoiseProfile> {
     Ok(EngineNoiseProfile { power: denoise::estimate(std::path::Path::new(&path))? })
 }
+
+/// 사용자가 고른 구간([start_sec]부터 [span_sec]초)을 노이즈로 보고 프로파일을 구한다. 구간이 한 창(1024프레임)보다 짧거나
+/// 디지털 무음뿐이면 오류다.
+pub fn compute_noise_profile_range(path: String, start_sec: f64, span_sec: f64) -> anyhow::Result<EngineNoiseProfile> {
+    let rate = waveform_rate(&path)?;
+    let (start, frames) = frame_range(rate, start_sec, span_sec);
+    Ok(EngineNoiseProfile { power: denoise::estimate_range(std::path::Path::new(&path), start, frames)? })
+}

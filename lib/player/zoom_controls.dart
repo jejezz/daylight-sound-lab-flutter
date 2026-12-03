@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 import 'axis_ticks.dart';
+import 'selection.dart';
 import 'view_range.dart';
 
 /// 배율 글자: 1.0×, 12.5×, 340×.
@@ -379,4 +380,88 @@ class _ScrollbarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ScrollbarPainter old) => old.start != start || old.span != span || old.track != track || old.thumb != thumb;
+}
+
+/// 고른 구간이 있을 때 카드 아래에 나오는 줄: 시작–끝·길이, 구간 재생·반복, 노이즈로 사용, 선택 해제.
+class SelectionBar extends StatelessWidget {
+  const SelectionBar({
+    super.key,
+    required this.selection,
+    required this.durationSec,
+    required this.onPlay,
+    required this.onUseAsNoise,
+    required this.noiseBusy,
+  });
+
+  final SelectionRange selection;
+  final double durationSec;
+  final VoidCallback onPlay;
+  final VoidCallback onUseAsNoise;
+
+  /// 노이즈를 재는 중이면 [onUseAsNoise]를 막는다.
+  final bool noiseBusy;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final tabular = theme.textTheme.titleSmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    return AnimatedBuilder(
+      animation: selection,
+      builder: (context, _) {
+        if (selection.isEmpty) return const SizedBox.shrink();
+        final from = selection.start * durationSec, to = selection.end * durationSec;
+        return Container(
+          key: const ValueKey('selectionBar'),
+          decoration: BoxDecoration(
+            color: scheme.primary.withValues(alpha: 0.08),
+            border: Border(top: BorderSide(color: scheme.outlineVariant)),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          child: Row(
+            children: [
+              Text('${formatTick(from, 0.001)} – ${formatTick(to, 0.001)}', key: const ValueKey('selectionRange'), style: tabular),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                l10n.playerSelectionLength((to - from).toStringAsFixed(2)),
+                key: const ValueKey('selectionLength'),
+                style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const Spacer(),
+              IconButton(
+                key: const ValueKey('selectionPlay'),
+                tooltip: l10n.playerSelectionPlay,
+                visualDensity: VisualDensity.compact,
+                icon: const AppIcon(AppIcons.play),
+                onPressed: onPlay,
+              ),
+              IconButton(
+                key: const ValueKey('selectionLoop'),
+                tooltip: l10n.playerSelectionLoop,
+                isSelected: selection.loop,
+                visualDensity: VisualDensity.compact,
+                icon: const AppIcon(AppIcons.loop),
+                selectedIcon: AppIcon(AppIcons.loop, color: scheme.primary),
+                onPressed: () => selection.loop = !selection.loop,
+              ),
+              TextButton.icon(
+                key: const ValueKey('selectionAsNoise'),
+                icon: const AppIcon(AppIcons.selectNoise, size: 18),
+                label: Text(l10n.playerSelectionAsNoise),
+                onPressed: noiseBusy ? null : onUseAsNoise,
+              ),
+              IconButton(
+                key: const ValueKey('selectionClear'),
+                tooltip: l10n.playerSelectionClear,
+                visualDensity: VisualDensity.compact,
+                icon: const AppIcon(AppIcons.close),
+                onPressed: selection.clear,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

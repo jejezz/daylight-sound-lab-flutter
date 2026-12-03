@@ -347,3 +347,22 @@ fn denoise_rejects_a_profile_of_the_wrong_size_and_digital_silence() {
     let path = write_wav_with("digital_silence.wav", 8000, 1, 8000, |_| 0);
     assert!(denoise::estimate(&path).is_err());
 }
+
+#[test]
+fn noise_profile_from_a_chosen_range_measures_that_range_only() {
+    use super::denoise;
+    // 앞 1초는 조용한 잡음(진폭 0.02), 뒤 1초는 큰 잡음(진폭 0.5). 8 kHz.
+    let path = write_wav_with("two_levels.wav", 8000, 1, 16000, |n| {
+        let amp = if n < 8000 { 0.02 } else { 0.5 };
+        (noise(n) * amp * 32767.0) as i16
+    });
+    let quiet = denoise::estimate_range(&path, 0, 8000).unwrap();
+    let loud = denoise::estimate_range(&path, 8000, 8000).unwrap();
+    assert_eq!(quiet.len(), denoise::BINS);
+    let mean = |v: &[f32]| v.iter().sum::<f32>() / v.len() as f32;
+    assert!(mean(&loud) > mean(&quiet) * 100.0, "{} vs {}", mean(&loud), mean(&quiet));
+    // 한 창보다 짧은 구간과 무음은 오류.
+    assert!(denoise::estimate_range(&path, 0, 500).is_err());
+    let silent = write_wav_with("all_silent.wav", 8000, 1, 8000, |_| 0);
+    assert!(denoise::estimate_range(&silent, 0, 8000).is_err());
+}

@@ -98,6 +98,17 @@ class FakeAudioEngine implements AudioEngine {
     return noiseProfileResult ?? NoiseProfile(Float32List(513));
   }
 
+  /// 구간 노이즈 요청 기록: (시작 초, 폭 초). 오류는 [noiseProfileRangeError]로 낸다.
+  final noiseProfileRangeRequests = <(double, double)>[];
+  String? noiseProfileRangeError;
+
+  @override
+  Future<NoiseProfile> noiseProfileRange(String path, {required double startSec, required double spanSec}) async {
+    noiseProfileRangeRequests.add((startSec, spanSec));
+    if (noiseProfileRangeError != null) throw AudioOpenException(noiseProfileRangeError!);
+    return NoiseProfile(Float32List(513));
+  }
+
   Spectrogram _grid() {
     const columns = 40, bins = 65;
     return Spectrogram(

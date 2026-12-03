@@ -725,14 +725,62 @@ abstract class AppLocalizations {
   /// No description provided for @playerHintTime.
   ///
   /// In ko, this message translates to:
-  /// **'휠 확대 · Shift+휠 이동'**
+  /// **'휠 확대 · Shift+휠 이동 · Shift+끌기 구간 선택'**
   String get playerHintTime;
 
   /// No description provided for @playerHintFreq.
   ///
   /// In ko, this message translates to:
-  /// **'휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동'**
+  /// **'휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동 · Shift+끌기 구간 선택'**
   String get playerHintFreq;
+
+  /// No description provided for @playerSelectionLength.
+  ///
+  /// In ko, this message translates to:
+  /// **'{seconds}초'**
+  String playerSelectionLength(String seconds);
+
+  /// No description provided for @playerSelectionPlay.
+  ///
+  /// In ko, this message translates to:
+  /// **'구간 재생'**
+  String get playerSelectionPlay;
+
+  /// No description provided for @playerSelectionLoop.
+  ///
+  /// In ko, this message translates to:
+  /// **'구간 반복'**
+  String get playerSelectionLoop;
+
+  /// No description provided for @playerSelectionAsNoise.
+  ///
+  /// In ko, this message translates to:
+  /// **'노이즈로 사용'**
+  String get playerSelectionAsNoise;
+
+  /// No description provided for @playerSelectionClear.
+  ///
+  /// In ko, this message translates to:
+  /// **'선택 해제'**
+  String get playerSelectionClear;
+
+  /// No description provided for @playerNoiseFromSelection.
+  ///
+  /// In ko, this message translates to:
+  /// **'선택한 구간 기준'**
+  String get playerNoiseFromSelection;
+
+  /// No description provided for @playerNoiseAuto.
+  ///
+  /// In ko, this message translates to:
+  /// **'자동으로'**
+  String get playerNoiseAuto;
+
+  /// No description provided for @playerNoiseRangeFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'선택한 구간이 너무 짧거나 소리가 없어요. 노이즈만 있는 구간을 더 길게 골라 보세요.'**
+  String get playerNoiseRangeFailed;
 }
 
 class _AppLocalizationsDelegate

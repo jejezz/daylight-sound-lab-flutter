@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'audio_engine.dart';
 import 'axis_ticks.dart';
+import 'selection.dart';
 import 'view_range.dart';
 import 'waveform.dart';
 import 'zoom_surface.dart';
@@ -28,10 +29,14 @@ class WaveformView extends StatefulWidget {
     this.height,
     this.semanticLabel,
     this.hint,
+    this.selection,
   });
 
   /// 마우스를 올렸을 때 구석에 뜨는 조작 안내.
   final String? hint;
+
+  /// Shift+끌기로 고르는 구간 (null이면 선택 없음).
+  final SelectionRange? selection;
   final Waveform waveform;
   final ViewRange view;
   final double fraction;
@@ -134,6 +139,7 @@ class _WaveformViewState extends State<WaveformView> {
         semanticLabel: widget.semanticLabel,
         readout: (f, _) => _readout(f),
         hint: widget.hint,
+        selection: widget.selection,
         builder: (context, size, play) {
           if ((size.width - _width).abs() > 0.5) {
             _width = size.width;
