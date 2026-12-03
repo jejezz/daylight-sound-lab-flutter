@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 const _entries = <(List<String> packages, String asset)>[
   (['GowunDodum'], 'assets/licenses/gowun-dodum.txt'),
   (['Phosphor Icons'], 'assets/licenses/phosphor.txt'),
+  (['SQLite'], 'assets/licenses/sqlite.txt'),
   // (['libserialport'], 'assets/licenses/libserialport-lgpl-3.0.txt'),
 ];
 

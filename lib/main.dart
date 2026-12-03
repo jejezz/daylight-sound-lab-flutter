@@ -9,6 +9,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -17,14 +19,15 @@ import 'about/app_menu_bar.dart';
 import 'about/extra_licenses.dart';
 import 'about/rust_licenses.dart';
 import 'app_identity.dart';
+import 'archive/edit_archive.dart';
 import 'home/file_history.dart';
 import 'home/home_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'player/audio_engine.dart';
 import 'player/rust_audio_engine.dart';
+import 'player/user_presets.dart';
 import 'settings/app_settings.dart';
 import 'theme/app_theme.dart';
-import 'player/user_presets.dart';
 import 'update/update_scope.dart';
 import 'update/update_service.dart';
 import 'window/window_placement.dart';
@@ -49,15 +52,37 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final history = FileHistory(prefs);
   final presets = UserPresets(prefs);
+  final archive = await _openArchive();
   final engine = await RustAudioEngine.init();
   // 데스크톱이 아니거나 UPDATE_SERVER 가 비어 있으면 null — 업데이트 확인 없음.
   final updates = await UpdateService.create();
   // UpdateScope 는 MaterialApp 위에 둔다 — 정보 창이 이것을 읽어 "업데이트 확인" 단추를 붙인다.
-  runApp(UpdateScope(service: updates, child: App(settings: settings, history: history, engine: engine, updates: updates, presets: presets)));
+  runApp(
+    UpdateScope(
+      service: updates,
+      child: EditArchiveScope(
+        archive: archive,
+        child: App(settings: settings, history: history, engine: engine, updates: updates, presets: presets, archive: archive),
+      ),
+    ),
+  );
 
   if (showWindow != null) {
     final show = showWindow;
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(show()));
+  }
+}
+
+/// 변경본 보관함을 앱 데이터 폴더(`edits/`)에 연다. 열지 못하면 null — 변경본은 임시 폴더에 두고 화면을 떠날 때 지운다.
+Future<EditArchive?> _openArchive() async {
+  try {
+    final dir = await getApplicationSupportDirectory();
+    final archive = EditArchive.open(Directory(p.join(dir.path, 'edits')));
+    archive.sweepOrphans();
+    return archive;
+  } on Object catch (e) {
+    debugPrint('edit archive unavailable: $e');
+    return null;
   }
 }
 
@@ -79,12 +104,7 @@ Future<Future<void> Function()> _prepareWindow() async {
   if (WindowPlacement.enabled) {
     placement = WindowPlacement(await SharedPreferences.getInstance(), defaultSize: size);
   }
-  final options = WindowOptions(
-    size: size,
-    minimumSize: const Size(960, 600),
-    center: placement == null,
-    title: AppIdentity.displayName,
-  );
+  final options = WindowOptions(size: size, minimumSize: const Size(960, 600), center: placement == null, title: AppIdentity.displayName);
   final placed = Completer<void>();
   windowManager.waitUntilReadyToShow(options, () async {
     await placement?.placeInitially();
@@ -102,7 +122,7 @@ Future<Future<void> Function()> _prepareWindow() async {
 }
 
 class App extends StatefulWidget {
-  const App({super.key, required this.settings, required this.history, required this.engine, this.updates, this.presets});
+  const App({super.key, required this.settings, required this.history, required this.engine, this.updates, this.presets, this.archive});
 
   final AppSettings settings;
   final FileHistory history;
@@ -111,6 +131,9 @@ class App extends StatefulWidget {
 
   /// 내가 만든 필터 프리셋 (설정 저장소에 둔다).
   final UserPresets? presets;
+
+  /// 변경본 보관함 (열지 못하면 null).
+  final EditArchive? archive;
 
   @override
   State<App> createState() => _AppState();
@@ -183,12 +206,15 @@ class _AppState extends State<App> with WidgetsBindingObserver {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           localeResolutionCallback: AppSettings.resolveLocale,
-          builder: (context, child) => AppMenuBar(
+          builder: (context, child) =>
+              AppMenuBar(onAbout: _showAbout, onCheckForUpdates: widget.updates == null ? null : _checkForUpdates, child: child!),
+          home: HomeScreen(
+            history: widget.history,
+            engine: widget.engine,
+            presets: widget.presets,
+            archive: widget.archive,
             onAbout: _showAbout,
-            onCheckForUpdates: widget.updates == null ? null : _checkForUpdates,
-            child: child!,
           ),
-          home: HomeScreen(history: widget.history, engine: widget.engine, presets: widget.presets, onAbout: _showAbout),
         ),
       ),
     );

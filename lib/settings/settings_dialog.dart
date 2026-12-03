@@ -9,12 +9,17 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../archive/archive_section.dart';
+import '../archive/edit_archive.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_icons.dart';
 import 'settings_menus.dart';
 
 enum SettingsSection {
-  appearance(AppIcons.appearance);
+  appearance(AppIcons.appearance),
+
+  /// 변경본 보관함 (앱 고유). 보관함이 없으면(열지 못함·테스트) 보이지 않는다.
+  archive(AppIcons.history);
 
   const SettingsSection(this.icon);
 
@@ -22,6 +27,7 @@ enum SettingsSection {
 
   String label(AppLocalizations l10n) => switch (this) {
         appearance => l10n.settingsSectionAppearance,
+        archive => l10n.settingsSectionArchive,
       };
 }
 
@@ -52,10 +58,16 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final width = math.min(640.0, screen.width - 32);
     final height = (screen.height - 32 - 150).clamp(160.0, 380.0);
     final wide = width >= _wideBreakpoint;
+    final archive = EditArchiveScope.maybeOf(context);
+    final sections = [
+      for (final s in SettingsSection.values)
+        if (s != SettingsSection.archive || archive != null) s,
+    ];
     final content = SingleChildScrollView(
       padding: EdgeInsets.only(left: wide ? 16 : 0, bottom: 16),
       child: switch (_section) {
         SettingsSection.appearance => const _AppearanceSection(),
+        SettingsSection.archive => archive == null ? const SizedBox.shrink() : ArchiveSection(archive: archive),
       },
     );
 
@@ -74,7 +86,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                     width: 160,
                     child: ListView(
                       children: [
-                        for (final s in SettingsSection.values)
+                        for (final s in sections)
                           _SectionTile(
                             selected: s == _section,
                             icon: s.icon,
@@ -95,7 +107,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        for (final s in SettingsSection.values)
+                        for (final s in sections)
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: ChoiceChip(

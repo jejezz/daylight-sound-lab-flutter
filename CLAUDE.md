@@ -90,6 +90,18 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     (원본은 모두 끔) 노이즈 강도도 돌아온다 — 노이즈 스위치는 재생 상태라 그대로 둔다. 반영·내보내기 중에는 기록을 만지지 못한다. 상한: 칸 20개(`EditHistory.hardMaxEdits`, 칸당 메모리 2–6.4 MB) + 디스크 여유의 50%
     (`free_disk_bytes`, `fs4`). 잰 값은 `edit_history.dart` 주석에 있다(60분 스테레오 = 사본 1.2 GB·반영 14 s).
     재생·분석·내보내기는 모두 지금 칸의 파일(`_workPath`)을 쓰고, 화면 위 파일 이름·내보내기 기본 이름은 원본 그대로다.
+  - 변경본 보관함: `lib/archive/edit_archive.dart`의 `EditArchive`. 앱 데이터 폴더(`getApplicationSupportDirectory()/edits/`)에
+    `edits.db`(SQLite, `sqlite3` 패키지 — 네이티브 SQLite는 빌드 훅이 번들한다; `PRAGMA user_version`으로 스키마 판)와
+    `files/<원본 id>/edit-*.wav`를 둔다. 표는 `sources`(경로 키·경로·크기·수정 시각·지문 = 크기 + 앞뒤 1 MB SHA-1)와
+    `edits`(원본 id·번호·설명·필터 설정 JSON·노이즈 강도·파일·크기). 원본을 열면 `lookup`으로 기록을 되살려 **마지막 변경에서
+    이어 간다**(필터 값도 그 칸 것으로). 원본을 옮기거나 이름을 바꾸면 지문으로 다시 찾고, 옛 경로에 같은 파일이 남아 있으면
+    복사본으로 보고 따로 둔다. 같은 경로의 내용이 바뀌었으면 연결하지 않고 "원본 없음"으로 떼어 둔다(크기가 같고 가운데만
+    바뀐 경우는 지문이 못 잡는다). 반영하면 `newEditPath`에 쓰고 `addEdit`, 지우거나 실행 취소로 버리면 `removeEdit`(파일로 찾는다 —
+    번호는 다시 쓰인다). 앱을 열 때 `sweepOrphans`가 기록에 없는 파일·`.partial`을 지운다. 설정 창의 "변경 보관함" 구역
+    (`archive_section.dart`, `EditArchiveScope`)에서 크기·원본별 목록·지우기·원본 없는 기록 지우기. 보관함을 열지 못하면(또는
+    테스트) 변경본은 임시 폴더에 두고 화면을 떠날 때 지운다. 다른 컴퓨터로 옮기는 내보내기(프로젝트 zip)는 아직 없다.
+    홈 화면 기록 줄에는 그 파일의 변경 수·크기 합을 칩으로 보인다(`summaryFor`: DB만 읽는 한 번의 질의, 크기는 반영 때 적어 둔 값.
+    경로로만 찾으므로 옮겨진 원본은 한 번 열어 다시 연결된 뒤에 보인다).
   - 제목줄에 이 프로세스의 메모리(`ProcessInfo.currentRss`, 2초마다)를 보이고, 올리면 최고치(`maxRss`)와 작업 사본 크기가 뜬다.
   - 노이즈 감소: `rust/src/engine/denoise.rs`. `estimate`(`compute_noise_profile`, 재생과 따로 `Future`)가 에너지 하위 10%의 가장
     조용한 창(1024, 디지털 무음 제외)을 노이즈로 보고 칸별 평균 전력(513개)을 구한다. `Denoiser`는 디코더 스레드에서 리샘플 앞에

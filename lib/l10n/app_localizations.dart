@@ -1369,6 +1369,84 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'{name}을(를) 삭제했어요'**
   String historyDeleted(String name);
+
+  /// No description provided for @historyRestored.
+  ///
+  /// In ko, this message translates to:
+  /// **'보관함에서 변경 기록 {n}개를 불러왔어요. 마지막 변경에서 이어 가요.'**
+  String historyRestored(int n);
+
+  /// No description provided for @settingsSectionArchive.
+  ///
+  /// In ko, this message translates to:
+  /// **'변경 보관함'**
+  String get settingsSectionArchive;
+
+  /// No description provided for @archiveHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'[지금 반영]으로 만든 변경본은 여기에 보관돼요. 원본을 다시 열면 변경 기록이 되살아나요.'**
+  String get archiveHint;
+
+  /// No description provided for @archiveUsage.
+  ///
+  /// In ko, this message translates to:
+  /// **'{size} · 원본 {n}개'**
+  String archiveUsage(String size, int n);
+
+  /// No description provided for @archiveEmpty.
+  ///
+  /// In ko, this message translates to:
+  /// **'보관된 변경본이 없어요.'**
+  String get archiveEmpty;
+
+  /// No description provided for @archiveSourceEdits.
+  ///
+  /// In ko, this message translates to:
+  /// **'변경 {n}개 · {size}'**
+  String archiveSourceEdits(int n, String size);
+
+  /// No description provided for @archiveMissing.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본 없음'**
+  String get archiveMissing;
+
+  /// No description provided for @archiveDeleteSource.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 파일의 변경본 지우기'**
+  String get archiveDeleteSource;
+
+  /// No description provided for @archiveDeleteMissing.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본 없는 기록 모두 지우기'**
+  String get archiveDeleteMissing;
+
+  /// No description provided for @archiveDeleteTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name}의 변경본 {n}개를 지울까요?'**
+  String archiveDeleteTitle(String name, int n);
+
+  /// No description provided for @archiveDeleteMissingTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본을 찾을 수 없는 기록 {n}개를 지울까요?'**
+  String archiveDeleteMissingTitle(int n);
+
+  /// No description provided for @archiveDeleteBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'보관함의 소리 파일과 기록을 지웁니다. 되돌릴 수 없어요.'**
+  String get archiveDeleteBody;
+
+  /// No description provided for @archiveFolder.
+  ///
+  /// In ko, this message translates to:
+  /// **'보관 위치: {path}'**
+  String archiveFolder(String path);
 }
 
 class _AppLocalizationsDelegate

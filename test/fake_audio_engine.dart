@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:daylight_sound_lab/player/audio_engine.dart';
@@ -139,7 +140,14 @@ class FakeAudioEngine implements AudioEngine {
   bool holdExport = false;
   bool exportCancelRequested = false;
 
-  void finishExport() => lastExport!.complete(const ExportResult(duration: Duration(seconds: 1), sampleRate: 44100, channels: 2, bytes: 100));
+  /// 켜 두면 내보내기가 끝날 때 목적지에 작은 파일을 실제로 만든다 (보관함 테스트).
+  bool writeExportFiles = false;
+  String? _lastDest;
+
+  void finishExport() {
+    if (writeExportFiles && _lastDest != null) File(_lastDest!).writeAsBytesSync(List.filled(100, 0));
+    lastExport!.complete(const ExportResult(duration: Duration(seconds: 1), sampleRate: 44100, channels: 2, bytes: 100));
+  }
 
   @override
   ExportTask exportAudio(
@@ -167,6 +175,7 @@ class FakeAudioEngine implements AudioEngine {
       filters: filters,
     ));
     exportCancelRequested = false;
+    _lastDest = dest;
     late final ExportTask task;
     task = ExportTask(onCancel: () {
       exportCancelRequested = true;

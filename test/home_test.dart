@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:daylight_sound_lab/archive/edit_archive.dart';
 import 'package:daylight_sound_lab/home/file_history.dart';
 import 'package:daylight_sound_lab/home/home_screen.dart';
 import 'package:daylight_sound_lab/l10n/app_localizations.dart';
@@ -65,13 +66,13 @@ void main() {
     setUp(() => dir = Directory.systemTemp.createTempSync('sound_lab_home'));
     tearDown(() => dir.deleteSync(recursive: true));
 
-    Widget host(FileHistory history, {Locale locale = const Locale('ko')}) => MaterialApp(
-          theme: AppTheme.dark(dense: true),
-          locale: locale,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: HomeScreen(history: history, engine: FakeAudioEngine(), onAbout: () {}),
-        );
+    Widget host(FileHistory history, {Locale locale = const Locale('ko'), EditArchive? archive}) => MaterialApp(
+      theme: AppTheme.dark(dense: true),
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: HomeScreen(history: history, engine: FakeAudioEngine(), onAbout: () {}, archive: archive),
+    );
 
     testWidgets('drop zone and history are shown even when history is empty', (tester) async {
       final h = await _history();
@@ -79,8 +80,37 @@ void main() {
       expect(find.byKey(const ValueKey('dropZone')), findsOneWidget);
       expect(find.text('기록'), findsOneWidget);
       expect(find.text('아직 연 파일이 없습니다. 위에 끌어다 놓거나 [파일 열기]를 누르세요.'), findsOneWidget);
-      final clear = tester.widget<TextButton>(find.ancestor(of: find.text('지우기'), matching: find.byWidgetPredicate((w) => w is TextButton)));
+      final clear = tester.widget<TextButton>(
+        find.ancestor(of: find.text('지우기'), matching: find.byWidgetPredicate((w) => w is TextButton)),
+      );
       expect(clear.onPressed, isNull);
+    });
+
+    testWidgets('a file with archived edits shows their count and total size; it updates when they change', (tester) async {
+      final wav = File(p.join(dir.path, 'take1.wav'))..writeAsBytesSync(List.filled(2048, 1));
+      final plain = File(p.join(dir.path, 'plain.wav'))..writeAsBytesSync(List.filled(2048, 2));
+      final archive = EditArchive.open(Directory(p.join(dir.path, 'archive')));
+      addTearDown(archive.dispose);
+      final files = <String>[];
+      for (var i = 0; i < 2; i++) {
+        files.add(archive.newEditPath(wav.path)!);
+        File(files.last).writeAsBytesSync([0]);
+      }
+      archive.addEdit(wav.path, number: 1, label: 'a', file: files[0], bytes: 3 << 20);
+      archive.addEdit(wav.path, number: 2, label: 'b', file: files[1], bytes: 1 << 20);
+      final h = await _history();
+      await h.addAll([wav.path, plain.path]);
+      await tester.pumpWidget(host(h, locale: const Locale('en'), archive: archive));
+
+      expect(
+        find.descendant(of: find.byKey(ValueKey('homeEdits_${h.entries.first.path}')), matching: find.text('2 edits · 4.0 MB')),
+        findsOneWidget,
+      );
+      expect(find.byKey(ValueKey('homeEdits_${h.entries.last.path}')), findsNothing);
+
+      archive.removeEdit(wav.path, files[0]);
+      await tester.pump();
+      expect(find.text('1 edit · 1.0 MB'), findsOneWidget);
     });
 
     testWidgets('lists files, marks missing ones, clear + undo', (tester) async {
@@ -109,9 +139,6 @@ void main() {
   test('shortFolder', () {
     final home = p.join(p.separator, 'home', 'me');
     expect(shortFolder(p.join(home, 'Music', 'a.wav'), home: home), '~${p.separator}Music');
-    expect(
-      shortFolder(p.join(p.separator, 'v', 'w', 'x', 'y', 'z', 'a.wav'), home: home),
-      '…${p.separator}y${p.separator}z',
-    );
+    expect(shortFolder(p.join(p.separator, 'v', 'w', 'x', 'y', 'z', 'a.wav'), home: home), '…${p.separator}y${p.separator}z');
   });
 }
