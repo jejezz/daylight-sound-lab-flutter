@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use flutter_rust_bridge::frb;
 
+use crate::engine::filters::{CompressorSpec, Stage};
 use crate::engine::{denoise, export, spectrogram};
 use crate::engine::waveform::{self, FRAMES_PER_PEAK};
 use crate::engine::Player;
@@ -256,6 +257,69 @@ pub enum EngineExportFormat {
     Flac,
 }
 
+/// 필터 단계의 종류.
+pub enum EngineFilterKind {
+    HighPass,
+    LowPass,
+    BandPass,
+    Notch,
+    Peak,
+    Gain,
+    Compressor,
+    Limiter,
+}
+
+/// 필터 한 단계. 종류에 필요한 값만 읽고 나머지는 무시한다 (평평한 구조라 Dart에서 다루기 쉽다).
+///
+/// - HighPass·LowPass: [freq], [order](2·4·6·8)
+/// - BandPass·Notch: [freq], [q]
+/// - Peak: [freq], [q], [gain_db]
+/// - Gain: [gain_db]
+/// - Compressor: [threshold_db], [ratio], [attack_ms], [release_ms], [knee_db], [makeup_db]
+/// - Limiter: [ceiling_db], [release_ms]
+pub struct EngineFilterStage {
+    pub kind: EngineFilterKind,
+    pub freq: f32,
+    pub q: f32,
+    pub order: u32,
+    pub gain_db: f32,
+    pub threshold_db: f32,
+    pub ratio: f32,
+    pub attack_ms: f32,
+    pub release_ms: f32,
+    pub knee_db: f32,
+    pub makeup_db: f32,
+    pub ceiling_db: f32,
+}
+
+impl From<EngineFilterStage> for Stage {
+    fn from(f: EngineFilterStage) -> Stage {
+        match f.kind {
+            EngineFilterKind::HighPass => Stage::HighPass { freq: f.freq, order: f.order },
+            EngineFilterKind::LowPass => Stage::LowPass { freq: f.freq, order: f.order },
+            EngineFilterKind::BandPass => Stage::BandPass { freq: f.freq, q: f.q },
+            EngineFilterKind::Notch => Stage::Notch { freq: f.freq, q: f.q },
+            EngineFilterKind::Peak => Stage::Peak { freq: f.freq, q: f.q, gain_db: f.gain_db },
+            EngineFilterKind::Gain => Stage::Gain { db: f.gain_db },
+            EngineFilterKind::Compressor => Stage::Compressor(CompressorSpec {
+                threshold_db: f.threshold_db,
+                ratio: f.ratio,
+                attack_ms: f.attack_ms,
+                release_ms: f.release_ms,
+                knee_db: f.knee_db,
+                makeup_db: f.makeup_db,
+            }),
+            EngineFilterKind::Limiter => Stage::Limiter { ceiling_db: f.ceiling_db, release_ms: f.release_ms },
+        }
+    }
+}
+
+/// [path]가 있는 디스크의 남은 공간(바이트). 알 수 없으면 0.
+#[frb(sync)]
+pub fn free_disk_bytes(path: String) -> u64 {
+    fs4::available_space(std::path::Path::new(&path)).unwrap_or(0)
+}
+
 /// 내보내기 소식의 종류. [Progress] 뒤에 Done·Cancelled·Failed 중 하나가 마지막으로 온다.
 pub enum EngineExportState {
     Progress,
@@ -298,7 +362,7 @@ impl ExportJob {
 
     /// 파일(또는 [start_sec]부터 [span_sec]초; [span_sec] <= 0이면 끝까지)을 [dest]에 쓴다.
     /// WAV는 [bits] 16·24(정수 PCM)·32(float), FLAC은 16·24. [rate]가 0이면 원본 샘플레이트, 아니면 그 값으로 바꾼다.
-    /// [noise_power]가 비어 있지 않으면 재생과 같은 노이즈 감소를 [strength]로 건다.
+    /// [noise_power]가 비어 있지 않으면 재생과 같은 노이즈 감소를 [strength]로 건다. 그 뒤에 [filters]를 차례로 건다.
     /// 끝나기 전에는 [dest]에 아무것도 쓰지 않는다 (`.partial`에 쓰고 이름을 바꾼다).
     /// 결과는 스트림의 마지막 소식(Done·Cancelled·Failed)으로 온다.
     #[allow(clippy::too_many_arguments)]
@@ -313,6 +377,7 @@ impl ExportJob {
         rate: u32,
         noise_power: Vec<f32>,
         strength: f32,
+        filters: Vec<EngineFilterStage>,
         events: crate::frb_generated::StreamSink<EngineExportEvent>,
     ) {
         let outcome = (|| -> anyhow::Result<EngineExportResult> {
@@ -330,6 +395,7 @@ impl ExportJob {
                 bits,
                 rate: (rate > 0).then_some(rate),
                 noise,
+                filters: filters.into_iter().map(Stage::from).collect(),
             };
             let mut progress = |p: f32| {
                 let _ = events.add(EngineExportEvent { progress: p, ..EngineExportEvent::new(EngineExportState::Progress) });

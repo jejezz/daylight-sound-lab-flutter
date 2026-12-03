@@ -8,6 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `frame_range`, `new`, `to_u32`, `waveform_rate`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
 
 /// 파일을 끝까지 디코딩해 파형 피크를 만든다 (재생과 따로 돈다; 긴 파일은 수 초 걸린다).
 Future<EnginePeaks> computeWaveform({required String path}) =>
@@ -66,6 +67,10 @@ Future<EngineNoiseProfile> computeNoiseProfileRange({
   spanSec: spanSec,
 );
 
+/// [path]가 있는 디스크의 남은 공간(바이트). 알 수 없으면 0.
+BigInt freeDiskBytes({required String path}) =>
+    RustLib.instance.api.crateApiPlayerFreeDiskBytes(path: path);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioPlayer>>
 abstract class AudioPlayer implements RustOpaqueInterface {
   void clearLoop();
@@ -107,7 +112,7 @@ abstract class ExportJob implements RustOpaqueInterface {
 
   /// 파일(또는 [start_sec]부터 [span_sec]초; [span_sec] <= 0이면 끝까지)을 [dest]에 쓴다.
   /// WAV는 [bits] 16·24(정수 PCM)·32(float), FLAC은 16·24. [rate]가 0이면 원본 샘플레이트, 아니면 그 값으로 바꾼다.
-  /// [noise_power]가 비어 있지 않으면 재생과 같은 노이즈 감소를 [strength]로 건다.
+  /// [noise_power]가 비어 있지 않으면 재생과 같은 노이즈 감소를 [strength]로 건다. 그 뒤에 [filters]를 차례로 건다.
   /// 끝나기 전에는 [dest]에 아무것도 쓰지 않는다 (`.partial`에 쓰고 이름을 바꾼다).
   /// 결과는 스트림의 마지막 소식(Done·Cancelled·Failed)으로 온다.
   Stream<EngineExportEvent> run({
@@ -120,6 +125,7 @@ abstract class ExportJob implements RustOpaqueInterface {
     required int rate,
     required List<double> noisePower,
     required double strength,
+    required List<EngineFilterStage> filters,
   });
 }
 
@@ -225,6 +231,89 @@ class EngineExportResult {
 
 /// 내보내기 소식의 종류. [Progress] 뒤에 Done·Cancelled·Failed 중 하나가 마지막으로 온다.
 enum EngineExportState { progress, done, cancelled, failed }
+
+/// 필터 단계의 종류.
+enum EngineFilterKind {
+  highPass,
+  lowPass,
+  bandPass,
+  notch,
+  peak,
+  gain,
+  compressor,
+  limiter,
+}
+
+/// 필터 한 단계. 종류에 필요한 값만 읽고 나머지는 무시한다 (평평한 구조라 Dart에서 다루기 쉽다).
+///
+/// - HighPass·LowPass: [freq], [order](2·4·6·8)
+/// - BandPass·Notch: [freq], [q]
+/// - Peak: [freq], [q], [gain_db]
+/// - Gain: [gain_db]
+/// - Compressor: [threshold_db], [ratio], [attack_ms], [release_ms], [knee_db], [makeup_db]
+/// - Limiter: [ceiling_db], [release_ms]
+class EngineFilterStage {
+  final EngineFilterKind kind;
+  final double freq;
+  final double q;
+  final int order;
+  final double gainDb;
+  final double thresholdDb;
+  final double ratio;
+  final double attackMs;
+  final double releaseMs;
+  final double kneeDb;
+  final double makeupDb;
+  final double ceilingDb;
+
+  const EngineFilterStage({
+    required this.kind,
+    required this.freq,
+    required this.q,
+    required this.order,
+    required this.gainDb,
+    required this.thresholdDb,
+    required this.ratio,
+    required this.attackMs,
+    required this.releaseMs,
+    required this.kneeDb,
+    required this.makeupDb,
+    required this.ceilingDb,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      freq.hashCode ^
+      q.hashCode ^
+      order.hashCode ^
+      gainDb.hashCode ^
+      thresholdDb.hashCode ^
+      ratio.hashCode ^
+      attackMs.hashCode ^
+      releaseMs.hashCode ^
+      kneeDb.hashCode ^
+      makeupDb.hashCode ^
+      ceilingDb.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineFilterStage &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          freq == other.freq &&
+          q == other.q &&
+          order == other.order &&
+          gainDb == other.gainDb &&
+          thresholdDb == other.thresholdDb &&
+          ratio == other.ratio &&
+          attackMs == other.attackMs &&
+          releaseMs == other.releaseMs &&
+          kneeDb == other.kneeDb &&
+          makeupDb == other.makeupDb &&
+          ceilingDb == other.ceilingDb;
+}
 
 /// 파일에서 구한 노이즈 프로파일: 주파수 칸마다 평균 전력 (칸 수는 `denoise::BINS`).
 class EngineNoiseProfile {

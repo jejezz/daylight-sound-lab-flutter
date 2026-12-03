@@ -1,0 +1,452 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import '../l10n/app_localizations.dart';
+import '../theme/app_icons.dart';
+import '../theme/app_theme.dart';
+import 'filter_model.dart';
+import 'user_presets.dart';
+
+String filterName(AppLocalizations l10n, FilterKind k) => switch (k) {
+  FilterKind.gain => l10n.filterGain,
+  FilterKind.highPass => l10n.filterHighPass,
+  FilterKind.lowPass => l10n.filterLowPass,
+  FilterKind.bandPass => l10n.filterBandPass,
+  FilterKind.notch => l10n.filterNotch,
+  FilterKind.peak => l10n.filterPeak,
+  FilterKind.compressor => l10n.filterCompressor,
+  FilterKind.limiter => l10n.filterLimiter,
+};
+
+/// 기록에 적는 짧은 이름 (괄호 설명 없이): "하이패스", "컴프레서".
+String filterShortName(AppLocalizations l10n, FilterKind k) => filterName(l10n, k).split(' (').first;
+
+String _paramLabel(AppLocalizations l10n, String key) => switch (key) {
+  'freq' => l10n.paramFreq,
+  'order' => l10n.paramOrder,
+  'q' => l10n.paramQ,
+  'gain' => l10n.paramGain,
+  'threshold' => l10n.paramThreshold,
+  'ratio' => l10n.paramRatio,
+  'attack' => l10n.paramAttack,
+  'release' => l10n.paramRelease,
+  'knee' => l10n.paramKnee,
+  'makeup' => l10n.paramMakeup,
+  'ceiling' => l10n.paramCeiling,
+  _ => key,
+};
+
+/// 프리셋 이름: 기본 프리셋은 번역하고, 내가 만든 것은 이름 그대로.
+String presetName(AppLocalizations l10n, FilterPreset p) => switch (p.id) {
+  'voice' => l10n.presetVoice,
+  'hum50' => l10n.presetHum50,
+  'hum60' => l10n.presetHum60,
+  'radio' => l10n.presetRadio,
+  'muffled' => l10n.presetMuffled,
+  'level' => l10n.presetLevel,
+  _ => p.id,
+};
+
+/// 프리셋 칸: 기본 프리셋 칩과 내가 만든 프리셋 칩, 현재 설정 저장 단추.
+class PresetsSection extends StatelessWidget {
+  const PresetsSection({super.key, required this.userPresets, required this.onPreset, required this.onSave});
+
+  final UserPresets userPresets;
+  final ValueChanged<FilterPreset> onPreset;
+
+  /// 이름을 받아 현재 설정을 저장하라고 알린다.
+  final ValueChanged<String> onSave;
+
+  Future<void> _askName(BuildContext context) async {
+    final name = await showDialog<String>(context: context, builder: (_) => const _PresetNameDialog());
+    if (name != null && name.trim().isNotEmpty) onSave(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    return ListenableBuilder(
+      listenable: userPresets,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.presetHint, style: muted),
+          const SizedBox(height: AppSpacing.sm),
+          Text(l10n.presetsBuiltIn, style: theme.textTheme.labelMedium),
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (final p in filterPresets)
+                ActionChip(key: ValueKey('preset_${p.id}'), label: Text(presetName(l10n, p)), onPressed: () => onPreset(p)),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(l10n.presetsYours, style: theme.textTheme.labelMedium),
+          const SizedBox(height: AppSpacing.xs),
+          if (userPresets.presets.isEmpty)
+            Text(l10n.presetsEmpty, key: const ValueKey('presetsEmpty'), style: muted)
+          else
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                for (final p in userPresets.presets)
+                  InputChip(
+                    key: ValueKey('userPreset_${p.id}'),
+                    label: Text(p.id),
+                    deleteButtonTooltipMessage: l10n.presetDelete,
+                    onPressed: () => onPreset(p),
+                    onDeleted: () => userPresets.delete(p.id),
+                  ),
+              ],
+            ),
+          const SizedBox(height: AppSpacing.sm),
+          TextButton.icon(
+            key: const ValueKey('presetSave'),
+            icon: const AppIcon(AppIcons.add, size: 18),
+            label: Text(l10n.presetSave),
+            onPressed: () => _askName(context),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 프리셋 이름을 묻는 창. 입력 칸의 컨트롤러는 창이 닫히는 애니메이션이 끝날 때까지 살아 있어야 하므로 창이 쥔다.
+class _PresetNameDialog extends StatefulWidget {
+  const _PresetNameDialog();
+
+  @override
+  State<_PresetNameDialog> createState() => _PresetNameDialogState();
+}
+
+class _PresetNameDialogState extends State<_PresetNameDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.presetSave),
+      content: TextField(
+        key: const ValueKey('presetName'),
+        controller: _controller,
+        autofocus: true,
+        maxLength: UserPresets.maxNameLength,
+        decoration: InputDecoration(labelText: l10n.presetNameLabel),
+        onSubmitted: (v) => Navigator.of(context).pop(v),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.exportCancel)),
+        FilledButton(
+          key: const ValueKey('presetNameConfirm'),
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: Text(l10n.presetSaveAction),
+        ),
+      ],
+    );
+  }
+}
+
+/// 필터 칸: 노이즈 억제 + 단계별 켬/끔과 값. 순서는 고정(노이즈 → 게인 → EQ → 컴프레서 → 리미터)이다.
+class FiltersSection extends StatelessWidget {
+  const FiltersSection({
+    super.key,
+    required this.settings,
+    required this.noiseOn,
+    required this.noiseStrength,
+    required this.noiseBusy,
+    required this.onNoise,
+    required this.onNoiseStrength,
+    required this.onNoiseStrengthEnd,
+    this.noiseStatus,
+  });
+
+  final FilterSettings settings;
+  final bool noiseOn;
+  final double noiseStrength;
+
+  /// 노이즈 프로파일을 재는 중.
+  final bool noiseBusy;
+  final ValueChanged<bool> onNoise;
+  final ValueChanged<double> onNoiseStrength;
+
+  /// 강도 슬라이더를 놓았을 때 (재생 소리에 한 번만 다시 건다).
+  final ValueChanged<double> onNoiseStrengthEnd;
+
+  /// 노이즈 줄 아래에 늘 보이는 상태: 재는 중 · 오류 · 선택 구간 기준([자동으로]).
+  final Widget? noiseStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _StageTile(
+            id: 'noise',
+            title: l10n.filterNoise,
+            summary: noiseOn ? '${(noiseStrength * 100).round()}%' : null,
+            enabled: noiseOn,
+            busy: noiseBusy,
+            switchKey: const ValueKey('noiseSwitch'),
+            onEnabled: noiseBusy ? null : onNoise,
+            extra: noiseStatus,
+            body: [
+              _SliderRow(
+                key: const ValueKey('noiseStrength'),
+                label: l10n.paramStrength,
+                valueText: '${(noiseStrength * 100).round()}%',
+                position: noiseStrength,
+                onChanged: noiseOn ? onNoiseStrength : null,
+                onChangeEnd: noiseOn && !noiseBusy ? onNoiseStrengthEnd : null,
+              ),
+            ],
+          ),
+          for (final k in FilterKind.values)
+            _StageTile(
+              id: k.name,
+              title: filterName(l10n, k),
+              summary: settings.isEnabled(k)
+                  ? FilterStage(k, {for (final p in filterParams[k]!) p.key: settings.value(k, p.key)}).summary
+                  : null,
+              enabled: settings.isEnabled(k),
+              onEnabled: (v) => settings.setEnabled(k, v),
+              body: [
+                for (final spec in filterParams[k]!)
+                  _SliderRow(
+                    key: ValueKey('param_${k.name}_${spec.key}'),
+                    label: _paramLabel(l10n, spec.key),
+                    valueText: spec.format(settings.value(k, spec.key)),
+                    position: spec.toUnit(settings.value(k, spec.key)),
+                    divisions: spec.unit == ParamUnit.order ? 3 : null,
+                    onChanged: (t) => settings.setValue(k, spec.key, spec.fromUnit(t)),
+                  ),
+              ],
+            ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              key: const ValueKey('filterReset'),
+              onPressed: () {
+                settings.reset();
+                if (noiseOn) onNoise(false);
+              },
+              child: Text(l10n.filterReset),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StageTile extends StatefulWidget {
+  _StageTile({
+    required this.id,
+    required this.title,
+    required this.summary,
+    required this.enabled,
+    required this.onEnabled,
+    required this.body,
+    this.busy = false,
+    this.switchKey,
+    this.extra,
+  }) : super(key: ValueKey('stage_$id'));
+
+  final Key? switchKey;
+
+  /// 접혀 있어도 머리줄 아래에 보이는 줄 (상태 안내 등).
+  final Widget? extra;
+
+  final String id;
+  final String title;
+  final String? summary;
+  final bool enabled;
+  final bool busy;
+  /// null이면 스위치를 잠근다 (재는 중).
+  final ValueChanged<bool>? onEnabled;
+  final List<Widget> body;
+
+  @override
+  State<_StageTile> createState() => _StageTileState();
+}
+
+class _StageTileState extends State<_StageTile> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5))),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Transform.scale(
+                scale: 0.8,
+                child: Switch(
+                  key: widget.switchKey ?? ValueKey('stage_${widget.id}_switch'),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  value: widget.enabled,
+                  onChanged: widget.onEnabled,
+                ),
+              ),
+              Expanded(
+                child: InkWell(
+                  key: ValueKey('stage_${widget.id}_open'),
+                  onTap: () => setState(() => _open = !_open),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(widget.title, style: theme.textTheme.bodyMedium, overflow: TextOverflow.ellipsis),
+                              if (widget.summary != null)
+                                Text(
+                                  widget.summary!,
+                                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (widget.busy) const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                        AppIcon(_open ? AppIcons.chevronDown : AppIcons.chevronRight, size: 16, color: scheme.onSurfaceVariant),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (widget.extra != null)
+            Padding(padding: const EdgeInsets.only(left: AppSpacing.md, bottom: AppSpacing.sm), child: widget.extra),
+          if (_open)
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.md, bottom: AppSpacing.sm),
+              child: Column(children: widget.body),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SliderRow extends StatelessWidget {
+  const _SliderRow({
+    super.key,
+    required this.label,
+    required this.valueText,
+    required this.position,
+    required this.onChanged,
+    this.onChangeEnd,
+    this.divisions,
+  });
+
+  final String label, valueText;
+
+  /// 0..1.
+  final double position;
+  final int? divisions;
+  final ValueChanged<double>? onChanged;
+  final ValueChanged<double>? onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        SizedBox(
+          width: 64,
+          child: Text(label, style: theme.textTheme.bodySmall, overflow: TextOverflow.ellipsis),
+        ),
+        Expanded(
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(trackHeight: 2, overlayShape: SliderComponentShape.noOverlay),
+            child: Slider(value: position.clamp(0.0, 1.0), divisions: divisions, onChanged: onChanged, onChangeEnd: onChangeEnd),
+          ),
+        ),
+        SizedBox(
+          width: 64,
+          child: Text(
+            valueText,
+            textAlign: TextAlign.end,
+            style: theme.textTheme.bodySmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 독 아래쪽의 [지금 반영] 단추. 반영하는 동안은 진행률과 [중지]로 바뀐다.
+class ApplyFooter extends StatelessWidget {
+  const ApplyFooter({super.key, required this.onApply, required this.progress, required this.onStop});
+
+  final VoidCallback onApply;
+
+  /// 반영 중이면 진행률(0..1), 아니면 null.
+  final ValueListenable<double>? progress;
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (progress == null) ...[
+            FilledButton(key: const ValueKey('filterApply'), onPressed: onApply, child: Text(l10n.filterApply)),
+            const SizedBox(height: AppSpacing.xs),
+            Text(l10n.filterApplyHint, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+          ] else
+            ValueListenableBuilder<double>(
+              valueListenable: progress!,
+              builder: (context, v, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text(l10n.filterApplying((v * 100).floor()), key: const ValueKey('filterProgress'))),
+                      TextButton(key: const ValueKey('filterStop'), onPressed: onStop, child: Text(l10n.playerExportStop)),
+                    ],
+                  ),
+                  LinearProgressIndicator(value: v > 0 ? v : null),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

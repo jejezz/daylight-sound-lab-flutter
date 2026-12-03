@@ -326,5 +326,156 @@
   "playerExportStop": "중지",
   "playerExportCancelled": "내보내기를 중지했어요",
   "exportScopeHas": "선택 구간 있음",
-  "exportScopeNone": "선택 구간 없음"
+  "exportScopeNone": "선택 구간 없음",
+  "editHistoryTitle": "변경 기록",
+  "dockCollapse": "접기",
+  "dockExpand": "펼치기",
+  "dockPresets": "프리셋",
+  "dockFilters": "필터",
+  "historyOriginal": "원본",
+  "historyEditName": "변경{n}",
+  "@historyEditName": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "historyCount": "{n} / 최대 {max}",
+  "@historyCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "historyHint": "고르면 그 상태의 소리로 돌아가요. 돌아간 뒤 새로 반영하면 뒤의 기록은 사라져요.",
+  "historyBlockedCount": "변경 기록은 최대 {max}개까지예요. 앞의 기록으로 돌아가 새로 반영하면 뒤가 지워져요.",
+  "@historyBlockedCount": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBlockedDisk": "디스크 여유가 모자라 더 만들 수 없어요.",
+  "historyDisk": "작업 사본 {size}",
+  "@historyDisk": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "presetVoice": "음성 정리",
+  "presetHum50": "험 제거 50 Hz",
+  "presetHum60": "험 제거 60 Hz",
+  "presetRadio": "라디오 목소리",
+  "presetMuffled": "먹먹하게",
+  "presetLevel": "볼륨 맞추기",
+  "presetsBuiltIn": "기본",
+  "presetsYours": "내 프리셋",
+  "presetsEmpty": "아직 없어요. 아래 필터를 맞춰 두고 저장해 보세요.",
+  "presetHint": "누르면 필터 값만 채워져요. 소리에는 [지금 반영]을 눌러야 적용돼요.",
+  "presetSave": "현재 설정을 프리셋으로 저장",
+  "presetNameLabel": "프리셋 이름",
+  "presetSaveAction": "저장",
+  "presetDelete": "프리셋 삭제",
+  "presetNothingToSave": "저장할 필터가 없어요. 필터를 하나 이상 켜 주세요.",
+  "presetSaved": "{name} 프리셋을 저장했어요",
+  "@presetSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "presetFull": "프리셋은 최대 {max}개까지 저장할 수 있어요.",
+  "@presetFull": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "filterNoise": "노이즈 억제",
+  "filterGain": "게인",
+  "filterHighPass": "하이패스 (저음 깎기)",
+  "filterLowPass": "로우패스 (고음 깎기)",
+  "filterBandPass": "밴드패스",
+  "filterNotch": "노치 (험 제거)",
+  "filterPeak": "EQ 밴드",
+  "filterCompressor": "컴프레서",
+  "filterLimiter": "리미터",
+  "paramFreq": "주파수",
+  "paramOrder": "기울기",
+  "paramQ": "Q",
+  "paramGain": "게인",
+  "paramThreshold": "문턱",
+  "paramRatio": "비율",
+  "paramAttack": "어택",
+  "paramRelease": "릴리스",
+  "paramKnee": "무릎",
+  "paramMakeup": "메이크업",
+  "paramCeiling": "천장",
+  "paramStrength": "강도",
+  "filterApply": "지금 반영",
+  "filterApplyHint": "재생하지 않고 소리에 바로 적용해요. 왼쪽 기록에서 되돌릴 수 있어요.",
+  "filterApplying": "반영하는 중… {percent}%",
+  "@filterApplying": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "filterApplyNone": "켜진 필터가 없어요. 필터를 켜거나 프리셋을 골라 주세요.",
+  "filterApplied": "변경{n}을 만들었어요",
+  "@filterApplied": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "filterApplyFailed": "반영하지 못했어요: {message}",
+  "@filterApplyFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "filterApplyCancelled": "반영을 중지했어요",
+  "filterReset": "모두 끄기",
+  "memoryLabel": "메모리 {size}",
+  "@memoryLabel": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryTooltip": "현재 {current} · 최고 {peak}",
+  "@memoryTooltip": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "peak": {
+        "type": "String"
+      }
+    }
+  },
+  "historySave": "저장",
+  "historyDelete": "삭제",
+  "historyDeleteTitle": "{name}을(를) 삭제할까요?",
+  "@historyDeleteTitle": {"placeholders": {"name": {"type": "String"}}},
+  "historyDeleteBody": "이 변경본의 소리 파일과 기록을 지웁니다. 되돌릴 수 없어요. 뒤의 변경은 그대로 남아요.",
+  "historyDeleteConfirm": "삭제",
+  "historyDeleted": "{name}을(를) 삭제했어요",
+  "@historyDeleted": {"placeholders": {"name": {"type": "String"}}}
 }

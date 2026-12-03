@@ -379,6 +379,7 @@ fn spec(start: u64, frames: Option<u64>, bits: u16) -> super::export::ExportSpec
         bits,
         rate: None,
         noise: None,
+        filters: Vec::new(),
     }
 }
 
@@ -390,7 +391,6 @@ fn export_wav(src: &Path, dest: &Path, spec: super::export::ExportSpec) -> anyho
 
 #[test]
 fn export_24_bit_keeps_every_sample_of_a_16_bit_source() {
-    use super::export;
     let src = write_wav("export_src.wav", 8000, 2, 5000);
     let dest = exported("export_24.wav");
     let done = export_wav(&src, &dest, spec(0, None, 24)).unwrap();
@@ -408,7 +408,6 @@ fn export_24_bit_keeps_every_sample_of_a_16_bit_source() {
 
 #[test]
 fn export_16_bit_is_within_one_step_of_the_source_and_float_is_exact() {
-    use super::export;
     let src = write_wav("export_src16.wav", 8000, 2, 3000);
     let d16 = exported("export_16.wav");
     export_wav(&src, &d16, spec(0, None, 16)).unwrap();
@@ -426,7 +425,6 @@ fn export_16_bit_is_within_one_step_of_the_source_and_float_is_exact() {
 
 #[test]
 fn export_range_and_mono_are_kept() {
-    use super::export;
     let src = write_wav("export_mono.wav", 8000, 1, 4000);
     let dest = exported("export_range.wav");
     let done = export_wav(&src, &dest, spec(1000, Some(500), 24)).unwrap();
@@ -666,4 +664,39 @@ fn loops_a_range_through_the_default_output_device() {
     std::thread::sleep(Duration::from_millis(900));
     let s = player.status();
     assert!(s.position_ms > 1100, "playback should continue past the old loop end: {}", s.position_ms);
+}
+
+#[test]
+fn export_applies_filters_and_keeps_the_length_despite_the_limiter_delay() {
+    use super::filters::Stage;
+    // 40 Hz 웅웅거림(진폭 0.5) + 1 kHz(진폭 0.2), 1초 48 kHz 모노.
+    let rate = 48_000u32;
+    let src = write_wav_with("export_filters.wav", rate, 1, rate, |n| {
+        let t = n as f32 / rate as f32;
+        (((t * 40.0 * std::f32::consts::TAU).sin() * 0.5 + (t * 1000.0 * std::f32::consts::TAU).sin() * 0.2) * 32767.0) as i16
+    });
+    let dest = exported("export_filters_out.wav");
+    let mut s = spec(0, None, 32);
+    s.filters = vec![
+        Stage::HighPass { freq: 200.0, order: 4 },
+        Stage::Gain { db: 6.0 },
+        Stage::Limiter { ceiling_db: -1.0, release_ms: 100.0 },
+    ];
+    let done = export_wav(&src, &dest, s).unwrap();
+    assert_eq!(done.frames, rate as u64, "length is kept even though the limiter delays its output");
+    let out = decode_all(&mut Source::open(&dest).unwrap());
+    let left: Vec<f32> = out.as_chunks::<2>().0.iter().map(|f| f[0]).collect();
+    let peak = left.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+    assert!(peak <= 10f32.powf(-1.0 / 20.0) + 1e-4, "limited: {peak}");
+    // 웅웅거림이 빠졌으니 1 kHz(0.2 × 2 = 0.4) 쪽이 남는다: 뒤 절반의 RMS ≈ 0.4/√2.
+    let tail = &left[left.len() / 2..];
+    let r = (tail.iter().map(|x| (*x as f64).powi(2)).sum::<f64>() / tail.len() as f64).sqrt();
+    assert!((r - 0.283).abs() < 0.03, "rms {r}");
+    // 앞부분이 한 박자 밀리지 않았다: 시작 직후부터 소리가 있다 (지연을 잘랐다).
+    assert!(left[..200].iter().any(|x| x.abs() > 0.05));
+    // 잘못된 필터는 파일을 남기지 않고 실패한다.
+    let mut bad = spec(0, None, 32);
+    bad.filters = vec![Stage::HighPass { freq: 1.0, order: 2 }];
+    assert!(export_wav(&src, &exported("export_filters_bad.wav"), bad).is_err());
+    assert!(!exported("export_filters_bad.wav").exists());
 }

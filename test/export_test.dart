@@ -125,6 +125,9 @@ void main() {
     final engine = FakeAudioEngine();
     final picker = _Picker('/out/x.wav');
     await _open(tester, engine, picker);
+    // 노이즈 억제는 오른쪽 필터 독에 있다.
+    await tester.tap(find.byKey(const ValueKey('dockToggleRight')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('noiseSwitch')));
     await tester.pump();
     await tester.pump();

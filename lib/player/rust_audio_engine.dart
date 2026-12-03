@@ -5,6 +5,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' show AnyhowExcepti
 import '../src/rust/api/player.dart' as rust;
 import '../src/rust/frb_generated.dart';
 import 'audio_engine.dart';
+import 'filter_model.dart';
 import 'spectrogram.dart';
 import 'waveform.dart';
 
@@ -131,6 +132,9 @@ class RustAudioEngine implements AudioEngine {
   }
 
   @override
+  int freeDiskBytes(String path) => rust.freeDiskBytes(path: path).toInt();
+
+  @override
   ExportTask exportAudio(
     String path,
     String dest, {
@@ -141,6 +145,7 @@ class RustAudioEngine implements AudioEngine {
     int sampleRate = 0,
     NoiseProfile? noise,
     double strength = 0.5,
+    List<FilterStage> filters = const [],
   }) {
     final job = rust.ExportJob();
     final task = ExportTask(onCancel: job.cancel);
@@ -158,6 +163,7 @@ class RustAudioEngine implements AudioEngine {
           rate: sampleRate,
           noisePower: noise?.power ?? Float32List(0),
           strength: strength,
+          filters: [for (final f in filters) _toEngineStage(f)],
         )
         .listen(
           (e) {
@@ -183,6 +189,33 @@ class RustAudioEngine implements AudioEngine {
         );
     return task;
   }
+}
+
+rust.EngineFilterStage _toEngineStage(FilterStage f) {
+  double has(String key) => f.values.containsKey(key) || filterParams[f.kind]!.any((p) => p.key == key) ? f[key] : 0;
+  return rust.EngineFilterStage(
+    kind: switch (f.kind) {
+      FilterKind.gain => rust.EngineFilterKind.gain,
+      FilterKind.highPass => rust.EngineFilterKind.highPass,
+      FilterKind.lowPass => rust.EngineFilterKind.lowPass,
+      FilterKind.bandPass => rust.EngineFilterKind.bandPass,
+      FilterKind.notch => rust.EngineFilterKind.notch,
+      FilterKind.peak => rust.EngineFilterKind.peak,
+      FilterKind.compressor => rust.EngineFilterKind.compressor,
+      FilterKind.limiter => rust.EngineFilterKind.limiter,
+    },
+    freq: has('freq'),
+    q: has('q'),
+    order: has('order').round(),
+    gainDb: has('gain'),
+    thresholdDb: has('threshold'),
+    ratio: has('ratio'),
+    attackMs: has('attack'),
+    releaseMs: has('release'),
+    kneeDb: has('knee'),
+    makeupDb: has('makeup'),
+    ceilingDb: has('ceiling'),
+  );
 }
 
 class _RustSession implements PlaybackSession {

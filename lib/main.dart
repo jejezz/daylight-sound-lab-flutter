@@ -24,6 +24,7 @@ import 'player/audio_engine.dart';
 import 'player/rust_audio_engine.dart';
 import 'settings/app_settings.dart';
 import 'theme/app_theme.dart';
+import 'player/user_presets.dart';
 import 'update/update_scope.dart';
 import 'update/update_service.dart';
 import 'window/window_placement.dart';
@@ -45,12 +46,14 @@ Future<void> main() async {
   }
 
   final settings = await AppSettings.load();
-  final history = FileHistory(await SharedPreferences.getInstance());
+  final prefs = await SharedPreferences.getInstance();
+  final history = FileHistory(prefs);
+  final presets = UserPresets(prefs);
   final engine = await RustAudioEngine.init();
   // 데스크톱이 아니거나 UPDATE_SERVER 가 비어 있으면 null — 업데이트 확인 없음.
   final updates = await UpdateService.create();
   // UpdateScope 는 MaterialApp 위에 둔다 — 정보 창이 이것을 읽어 "업데이트 확인" 단추를 붙인다.
-  runApp(UpdateScope(service: updates, child: App(settings: settings, history: history, engine: engine, updates: updates)));
+  runApp(UpdateScope(service: updates, child: App(settings: settings, history: history, engine: engine, updates: updates, presets: presets)));
 
   if (showWindow != null) {
     final show = showWindow;
@@ -99,12 +102,15 @@ Future<Future<void> Function()> _prepareWindow() async {
 }
 
 class App extends StatefulWidget {
-  const App({super.key, required this.settings, required this.history, required this.engine, this.updates});
+  const App({super.key, required this.settings, required this.history, required this.engine, this.updates, this.presets});
 
   final AppSettings settings;
   final FileHistory history;
   final AudioEngine engine;
   final UpdateService? updates;
+
+  /// 내가 만든 필터 프리셋 (설정 저장소에 둔다).
+  final UserPresets? presets;
 
   @override
   State<App> createState() => _AppState();
@@ -182,7 +188,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
             onCheckForUpdates: widget.updates == null ? null : _checkForUpdates,
             child: child!,
           ),
-          home: HomeScreen(history: widget.history, engine: widget.engine, onAbout: _showAbout),
+          home: HomeScreen(history: widget.history, engine: widget.engine, presets: widget.presets, onAbout: _showAbout),
         ),
       ),
     );

@@ -5,6 +5,7 @@
 
 pub mod denoise;
 pub mod export;
+pub mod filters;
 mod output;
 mod resample;
 mod source;

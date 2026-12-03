@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1282163221;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -999349979;
 
 // Section: executor
 
@@ -639,6 +639,8 @@ fn wire__crate__api__player__ExportJob_run_impl(
             let api_rate = <u32>::sse_decode(&mut deserializer);
             let api_noise_power = <Vec<f32>>::sse_decode(&mut deserializer);
             let api_strength = <f32>::sse_decode(&mut deserializer);
+            let api_filters =
+                <Vec<crate::api::player::EngineFilterStage>>::sse_decode(&mut deserializer);
             let api_events = <StreamSink<
                 crate::api::player::EngineExportEvent,
                 flutter_rust_bridge::for_generated::SseCodec,
@@ -672,6 +674,7 @@ fn wire__crate__api__player__ExportJob_run_impl(
                             api_rate,
                             api_noise_power,
                             api_strength,
+                            api_filters,
                             api_events,
                         );
                     })?;
@@ -919,6 +922,36 @@ fn wire__crate__api__player__compute_waveform_range_impl(
         },
     )
 }
+fn wire__crate__api__player__free_disk_bytes_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "free_disk_bytes",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::player::free_disk_bytes(api_path))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__player__init_app_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1118,6 +1151,56 @@ impl SseDecode for crate::api::player::EngineExportState {
     }
 }
 
+impl SseDecode for crate::api::player::EngineFilterKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::player::EngineFilterKind::HighPass,
+            1 => crate::api::player::EngineFilterKind::LowPass,
+            2 => crate::api::player::EngineFilterKind::BandPass,
+            3 => crate::api::player::EngineFilterKind::Notch,
+            4 => crate::api::player::EngineFilterKind::Peak,
+            5 => crate::api::player::EngineFilterKind::Gain,
+            6 => crate::api::player::EngineFilterKind::Compressor,
+            7 => crate::api::player::EngineFilterKind::Limiter,
+            _ => unreachable!("Invalid variant for EngineFilterKind: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::player::EngineFilterStage {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_kind = <crate::api::player::EngineFilterKind>::sse_decode(deserializer);
+        let mut var_freq = <f32>::sse_decode(deserializer);
+        let mut var_q = <f32>::sse_decode(deserializer);
+        let mut var_order = <u32>::sse_decode(deserializer);
+        let mut var_gainDb = <f32>::sse_decode(deserializer);
+        let mut var_thresholdDb = <f32>::sse_decode(deserializer);
+        let mut var_ratio = <f32>::sse_decode(deserializer);
+        let mut var_attackMs = <f32>::sse_decode(deserializer);
+        let mut var_releaseMs = <f32>::sse_decode(deserializer);
+        let mut var_kneeDb = <f32>::sse_decode(deserializer);
+        let mut var_makeupDb = <f32>::sse_decode(deserializer);
+        let mut var_ceilingDb = <f32>::sse_decode(deserializer);
+        return crate::api::player::EngineFilterStage {
+            kind: var_kind,
+            freq: var_freq,
+            q: var_q,
+            order: var_order,
+            gain_db: var_gainDb,
+            threshold_db: var_thresholdDb,
+            ratio: var_ratio,
+            attack_ms: var_attackMs,
+            release_ms: var_releaseMs,
+            knee_db: var_kneeDb,
+            makeup_db: var_makeupDb,
+            ceiling_db: var_ceilingDb,
+        };
+    }
+}
+
 impl SseDecode for crate::api::player::EngineNoiseProfile {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1238,6 +1321,20 @@ impl SseDecode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_i32::<NativeEndian>().unwrap()
+    }
+}
+
+impl SseDecode for Vec<crate::api::player::EngineFilterStage> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::player::EngineFilterStage>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
     }
 }
 
@@ -1371,7 +1468,7 @@ fn pde_ffi_dispatcher_primary_impl(
         19 => {
             wire__crate__api__player__compute_waveform_range_impl(port, ptr, rust_vec_len, data_len)
         }
-        20 => wire__crate__api__player__init_app_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__player__init_app_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1399,6 +1496,7 @@ fn pde_ffi_dispatcher_sync_impl(
         10 => wire__crate__api__player__AudioPlayer_status_impl(ptr, rust_vec_len, data_len),
         11 => wire__crate__api__player__ExportJob_cancel_impl(ptr, rust_vec_len, data_len),
         12 => wire__crate__api__player__ExportJob_new_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__player__free_disk_bytes_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1546,6 +1644,64 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineExportState>
     for crate::api::player::EngineExportState
 {
     fn into_into_dart(self) -> crate::api::player::EngineExportState {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::EngineFilterKind {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::HighPass => 0.into_dart(),
+            Self::LowPass => 1.into_dart(),
+            Self::BandPass => 2.into_dart(),
+            Self::Notch => 3.into_dart(),
+            Self::Peak => 4.into_dart(),
+            Self::Gain => 5.into_dart(),
+            Self::Compressor => 6.into_dart(),
+            Self::Limiter => 7.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::player::EngineFilterKind
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineFilterKind>
+    for crate::api::player::EngineFilterKind
+{
+    fn into_into_dart(self) -> crate::api::player::EngineFilterKind {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::EngineFilterStage {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.kind.into_into_dart().into_dart(),
+            self.freq.into_into_dart().into_dart(),
+            self.q.into_into_dart().into_dart(),
+            self.order.into_into_dart().into_dart(),
+            self.gain_db.into_into_dart().into_dart(),
+            self.threshold_db.into_into_dart().into_dart(),
+            self.ratio.into_into_dart().into_dart(),
+            self.attack_ms.into_into_dart().into_dart(),
+            self.release_ms.into_into_dart().into_dart(),
+            self.knee_db.into_into_dart().into_dart(),
+            self.makeup_db.into_into_dart().into_dart(),
+            self.ceiling_db.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::player::EngineFilterStage
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineFilterStage>
+    for crate::api::player::EngineFilterStage
+{
+    fn into_into_dart(self) -> crate::api::player::EngineFilterStage {
         self
     }
 }
@@ -1823,6 +1979,46 @@ impl SseEncode for crate::api::player::EngineExportState {
     }
 }
 
+impl SseEncode for crate::api::player::EngineFilterKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::player::EngineFilterKind::HighPass => 0,
+                crate::api::player::EngineFilterKind::LowPass => 1,
+                crate::api::player::EngineFilterKind::BandPass => 2,
+                crate::api::player::EngineFilterKind::Notch => 3,
+                crate::api::player::EngineFilterKind::Peak => 4,
+                crate::api::player::EngineFilterKind::Gain => 5,
+                crate::api::player::EngineFilterKind::Compressor => 6,
+                crate::api::player::EngineFilterKind::Limiter => 7,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::player::EngineFilterStage {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::player::EngineFilterKind>::sse_encode(self.kind, serializer);
+        <f32>::sse_encode(self.freq, serializer);
+        <f32>::sse_encode(self.q, serializer);
+        <u32>::sse_encode(self.order, serializer);
+        <f32>::sse_encode(self.gain_db, serializer);
+        <f32>::sse_encode(self.threshold_db, serializer);
+        <f32>::sse_encode(self.ratio, serializer);
+        <f32>::sse_encode(self.attack_ms, serializer);
+        <f32>::sse_encode(self.release_ms, serializer);
+        <f32>::sse_encode(self.knee_db, serializer);
+        <f32>::sse_encode(self.makeup_db, serializer);
+        <f32>::sse_encode(self.ceiling_db, serializer);
+    }
+}
+
 impl SseEncode for crate::api::player::EngineNoiseProfile {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1905,6 +2101,16 @@ impl SseEncode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_i32::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for Vec<crate::api::player::EngineFilterStage> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::player::EngineFilterStage>::sse_encode(item, serializer);
+        }
     }
 }
 

@@ -524,4 +524,235 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exportScopeNone => 'Selection: none';
+
+  @override
+  String get editHistoryTitle => 'Edit history';
+
+  @override
+  String get dockCollapse => 'Collapse';
+
+  @override
+  String get dockExpand => 'Expand';
+
+  @override
+  String get dockPresets => 'Presets';
+
+  @override
+  String get dockFilters => 'Filters';
+
+  @override
+  String get historyOriginal => 'Original';
+
+  @override
+  String historyEditName(int n) {
+    return 'Edit $n';
+  }
+
+  @override
+  String historyCount(int n, int max) {
+    return '$n / max $max';
+  }
+
+  @override
+  String get historyHint =>
+      'Pick one to go back to that sound. If you apply something new after going back, the later edits are dropped.';
+
+  @override
+  String historyBlockedCount(int max) {
+    return 'The history holds up to $max edits. Go back to an earlier one and apply again to drop the later ones.';
+  }
+
+  @override
+  String get historyBlockedDisk =>
+      'Not enough free disk space for another edit.';
+
+  @override
+  String historyDisk(String size) {
+    return 'Working copies $size';
+  }
+
+  @override
+  String get presetVoice => 'Voice cleanup';
+
+  @override
+  String get presetHum50 => 'Hum removal 50 Hz';
+
+  @override
+  String get presetHum60 => 'Hum removal 60 Hz';
+
+  @override
+  String get presetRadio => 'Radio voice';
+
+  @override
+  String get presetMuffled => 'Muffled';
+
+  @override
+  String get presetLevel => 'Even out volume';
+
+  @override
+  String get presetsBuiltIn => 'Built in';
+
+  @override
+  String get presetsYours => 'Your presets';
+
+  @override
+  String get presetsEmpty =>
+      'None yet. Set up the filters below and save them.';
+
+  @override
+  String get presetHint =>
+      'Picking one only fills in the filter values. Press Apply now to change the sound.';
+
+  @override
+  String get presetSave => 'Save current settings as a preset';
+
+  @override
+  String get presetNameLabel => 'Preset name';
+
+  @override
+  String get presetSaveAction => 'Save';
+
+  @override
+  String get presetDelete => 'Delete preset';
+
+  @override
+  String get presetNothingToSave => 'No filters to save. Turn on at least one.';
+
+  @override
+  String presetSaved(String name) {
+    return 'Saved the $name preset';
+  }
+
+  @override
+  String presetFull(int max) {
+    return 'You can save up to $max presets.';
+  }
+
+  @override
+  String get filterNoise => 'Noise suppression';
+
+  @override
+  String get filterGain => 'Gain';
+
+  @override
+  String get filterHighPass => 'High-pass (cut lows)';
+
+  @override
+  String get filterLowPass => 'Low-pass (cut highs)';
+
+  @override
+  String get filterBandPass => 'Band-pass';
+
+  @override
+  String get filterNotch => 'Notch (hum removal)';
+
+  @override
+  String get filterPeak => 'EQ band';
+
+  @override
+  String get filterCompressor => 'Compressor';
+
+  @override
+  String get filterLimiter => 'Limiter';
+
+  @override
+  String get paramFreq => 'Frequency';
+
+  @override
+  String get paramOrder => 'Slope';
+
+  @override
+  String get paramQ => 'Q';
+
+  @override
+  String get paramGain => 'Gain';
+
+  @override
+  String get paramThreshold => 'Threshold';
+
+  @override
+  String get paramRatio => 'Ratio';
+
+  @override
+  String get paramAttack => 'Attack';
+
+  @override
+  String get paramRelease => 'Release';
+
+  @override
+  String get paramKnee => 'Knee';
+
+  @override
+  String get paramMakeup => 'Makeup';
+
+  @override
+  String get paramCeiling => 'Ceiling';
+
+  @override
+  String get paramStrength => 'Strength';
+
+  @override
+  String get filterApply => 'Apply now';
+
+  @override
+  String get filterApplyHint =>
+      'Changes the sound right away, without playing it. You can go back from the history on the left.';
+
+  @override
+  String filterApplying(int percent) {
+    return 'Applying… $percent%';
+  }
+
+  @override
+  String get filterApplyNone =>
+      'No filters are on. Turn one on or pick a preset.';
+
+  @override
+  String filterApplied(int n) {
+    return 'Created edit $n';
+  }
+
+  @override
+  String filterApplyFailed(String message) {
+    return 'Couldn\'t apply: $message';
+  }
+
+  @override
+  String get filterApplyCancelled => 'Apply stopped';
+
+  @override
+  String get filterReset => 'Turn all off';
+
+  @override
+  String memoryLabel(String size) {
+    return 'Memory $size';
+  }
+
+  @override
+  String memoryTooltip(String current, String peak) {
+    return 'Now $current · peak $peak';
+  }
+
+  @override
+  String get historySave => 'Save';
+
+  @override
+  String get historyDelete => 'Delete';
+
+  @override
+  String historyDeleteTitle(String name) {
+    return 'Delete $name?';
+  }
+
+  @override
+  String get historyDeleteBody =>
+      'This removes this edit\'s audio file and its history entry. It can\'t be undone. Later edits are kept.';
+
+  @override
+  String get historyDeleteConfirm => 'Delete';
+
+  @override
+  String historyDeleted(String name) {
+    return 'Deleted $name';
+  }
 }

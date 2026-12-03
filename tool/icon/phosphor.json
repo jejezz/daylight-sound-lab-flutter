@@ -32,5 +32,14 @@
   "spectrogram": "equalizer",
   "loop": "repeat",
   "selectNoise": "ear",
-  "export": "export"
+  "export": "export",
+  "chevronLeft": "caretLeft",
+  "chevronRight": "caretRight",
+  "chevronDown": "caretDown",
+  "presets": "sparkle",
+  "filters": "slidersHorizontal",
+  "memory": "memory",
+  "add": "plus",
+  "original": "fileAudio",
+  "edited": "pencilSimple"
 }

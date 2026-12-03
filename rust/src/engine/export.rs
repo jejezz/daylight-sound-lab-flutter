@@ -16,6 +16,7 @@ use flacenc::error::Verify;
 use flacenc::source::{Context as FlacContext, Fill, FrameBuf};
 
 use super::denoise::Denoiser;
+use super::filters::{Chain, Stage};
 use super::resample::Resampler;
 use super::source::Source;
 
@@ -41,6 +42,8 @@ pub struct ExportSpec {
     pub rate: Option<u32>,
     /// 노이즈 프로파일과 강도. None이면 원본 그대로.
     pub noise: Option<(Vec<f32>, f32)>,
+    /// 노이즈 감소 뒤, 리샘플 앞에 거는 필터 (게인·EQ·컴프레서·리미터 등). 비면 안 건다.
+    pub filters: Vec<Stage>,
 }
 
 pub struct ExportDone {
@@ -121,12 +124,7 @@ fn run(
     if spec.start_frame > 0 {
         source.seek_frame(spec.start_frame)?;
     }
-    let mut denoiser = match &spec.noise {
-        Some((power, strength)) => Some(
-            Denoiser::new(power.clone(), *strength).context("the noise profile does not fit the denoiser")?,
-        ),
-        None => None,
-    };
+    let mut pre = Pre::new(spec, in_rate)?;
     let mut resampler = Resampler::new(in_rate, out_rate)?;
     // 리샘플러의 앞쪽 지연을 잘라 시작이 어긋나지 않게 한다.
     let mut skip = resampler.delay() as u64;
@@ -148,27 +146,14 @@ fn run(
     let mut in_frames: u64 = 0;
     let mut last_pct: i32 = -1;
     let mut buf = Vec::new();
-    let mut stage_a = Vec::new();
     let mut stage_b = Vec::new();
     let mut produced: u64 = 0; // 리샘플러가 내놓은 프레임 (지연 포함)
 
-    // 한 덩어리를 노이즈 감소 → 리샘플 → 출력 순으로 흘린다.
-    let mut push = |chunk: &[f32],
-                    denoiser: &mut Option<Denoiser>,
-                    resampler: &mut Resampler,
-                    sink: &mut Box<dyn Sink>,
-                    skip: &mut u64|
-     -> Result<()> {
-        let denoised: &[f32] = match denoiser.as_mut() {
-            Some(d) => {
-                stage_a.clear();
-                d.process(chunk, &mut stage_a);
-                &stage_a
-            }
-            None => chunk,
-        };
+    // 한 덩어리를 노이즈 감소 → 필터 → 리샘플 → 출력 순으로 흘린다.
+    let mut push = |chunk: &[f32], pre: &mut Pre, resampler: &mut Resampler, sink: &mut Box<dyn Sink>, skip: &mut u64| -> Result<()> {
+        let processed = pre.process(chunk);
         stage_b.clear();
-        resampler.process(denoised, &mut stage_b)?;
+        resampler.process(processed, &mut stage_b)?;
         drain(&mut stage_b, &mut produced, skip, None, sink)
     };
 
@@ -184,7 +169,7 @@ fn run(
         let take = left.min(available) as usize;
         left = left.saturating_sub(available);
         in_frames += take as u64;
-        push(&buf[..take * 2], &mut denoiser, &mut resampler, &mut sink, &mut skip)?;
+        push(&buf[..take * 2], &mut pre, &mut resampler, &mut sink, &mut skip)?;
         if let Some(t) = total_in {
             let pct = ((in_frames.min(t) * 100) / t) as i32;
             if pct != last_pct {
@@ -197,12 +182,9 @@ fn run(
         return Err(Cancelled.into());
     }
 
-    // 꼬리: 노이즈 감소가 쥐고 있는 프레임을 내보내고, 리샘플러에 무음을 먹여 지연된 끝까지 뽑는다.
+    // 꼬리: 노이즈 감소·필터가 쥐고 있는 프레임을 내보내고, 리샘플러에 무음을 먹여 지연된 끝까지 뽑는다.
     let expected = (in_frames as f64 * out_rate as f64 / in_rate as f64).round() as u64;
-    let mut tail = Vec::new();
-    if let Some(d) = denoiser.as_mut() {
-        d.flush(&mut tail);
-    }
+    let mut tail = pre.finish();
     let pad = ((resampler.delay() as f64 * in_rate as f64 / out_rate as f64).ceil() as usize + 2048) * 2;
     tail.resize(tail.len() + pad, 0.0);
     stage_b.clear();
@@ -213,6 +195,62 @@ fn run(
     let (frames, bytes) = sink.finish()?;
     progress(1.0);
     Ok(ExportDone { frames, sample_rate: out_rate, channels, bytes })
+}
+
+/// 리샘플 앞 단계: 노이즈 감소 → 필터 체인. 체인의 지연(리미터의 미리 보기)은 앞을 잘라 길이를 맞춘다.
+struct Pre {
+    denoiser: Option<Denoiser>,
+    chain: Option<Chain>,
+    /// 아직 잘라 내지 못한 체인 지연 프레임.
+    skip: usize,
+    out: Vec<f32>,
+}
+
+impl Pre {
+    fn new(spec: &ExportSpec, rate: u32) -> Result<Self> {
+        let denoiser = match &spec.noise {
+            Some((power, strength)) => Some(
+                Denoiser::new(power.clone(), *strength).context("the noise profile does not fit the denoiser")?,
+            ),
+            None => None,
+        };
+        let chain = if spec.filters.is_empty() { None } else { Some(Chain::new(rate, &spec.filters)?) };
+        let skip = chain.as_ref().map_or(0, |c| c.latency());
+        Ok(Self { denoiser, chain, skip, out: Vec::new() })
+    }
+
+    fn process(&mut self, chunk: &[f32]) -> &[f32] {
+        self.out.clear();
+        match self.denoiser.as_mut() {
+            Some(d) => d.process(chunk, &mut self.out),
+            None => self.out.extend_from_slice(chunk),
+        }
+        if let Some(c) = self.chain.as_mut() {
+            c.process(&mut self.out);
+            let cut = self.skip.min(self.out.len() / 2);
+            self.skip -= cut;
+            self.out.drain(..cut * 2);
+        }
+        &self.out
+    }
+
+    /// 끝: 쥐고 있던 프레임과 (체인 지연만큼 무음을 먹여) 지연된 끝까지 내보낸다.
+    fn finish(&mut self) -> Vec<f32> {
+        let mut tail = Vec::new();
+        if let Some(d) = self.denoiser.as_mut() {
+            d.flush(&mut tail);
+        }
+        if let Some(c) = self.chain.as_mut() {
+            c.process(&mut tail);
+            let mut zeros = vec![0.0; c.latency() * 2];
+            c.process(&mut zeros);
+            tail.extend(zeros);
+            let cut = self.skip.min(tail.len() / 2);
+            self.skip -= cut;
+            tail.drain(..cut * 2);
+        }
+        tail
+    }
 }
 
 /// [frames]에서 앞쪽 지연([skip])을 떼고 (끝에서는 [expected]까지만) 출력으로 보낸다.

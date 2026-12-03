@@ -48,7 +48,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     프레임 단위로 정확하고 버퍼가 비지 않는 한 끊기지 않는다. 위치 표시는 `Shared.loop_wrap_at`·`loop_out_len`으로 되감기를
     따라간다. 켜거나 구간을 바꿀 때는 지금 위치(구간 밖이면 시작)에서 버퍼를 다시 채워 잠깐 끊기므로 화면은 구간 끝을 끄는
     동안 150 ms 디바운스로 한 번만 보낸다)·"노이즈로 사용"(`compute_noise_profile_range` → 그 구간의 창 전체 평균 전력, 한 창(1024프레임)보다 짧거나 무음이면
-    오류)·해제. 노이즈 기준이 선택 구간이면 노이즈 줄에 "선택한 구간 기준 [자동으로]"가 뜬다.
+    오류)·해제. 노이즈 기준이 선택 구간이면 필터 독의 노이즈 억제 줄 아래에 "선택한 구간 기준 [자동으로]"가 뜬다(이때 독을 펼친다).
     구간 끝은 Shift 없이 끌어 조절한다(`zoom_surface.dart`의 `edgeGrab` 8 px 안이면 잡히고 커서가 바뀌며, 반대쪽 끝을 고정하고 끌기라 넘기면 순서가 바뀐다; 양 끝 위쪽에 손잡이를 그린다).
     아직 없는 것: 세로(진폭) 확대, 로그 주파수 축, FFT 크기·창 함수 직접 선택, 0점 교차 맞춤.
   - 내보내기: 컨트롤 줄 왼쪽 [내보내기] → 창(`lib/player/export_dialog.dart`: 범위 전체/선택 구간 · 형식 WAV/FLAC · 비트 수
@@ -65,6 +65,32 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     가변 스트림으로 보고 열지 못한다). `<목적지>.partial`에 쓰고 끝나면 이름을 바꿔 실패·취소해도 반쯤 쓴 파일이나 기존 파일
     손상이 없다. WAV는 4 GiB를 넘으면 오류(RF64 없음). 원본 위에는 덮어쓰지 않는다. MP3·AAC 인코더는 없다(LGPL·특허 — 정적 링크
     규칙상 넣지 않는다).
+  - 필터(DSP): `rust/src/engine/filters.rs`. 스테레오 인터리브 f32를 제자리에서 처리하는 `Effect`와 쌓는 `Chain`(`Stage` 목록).
+    주파수 제어는 `Biquad`(RBJ cookbook, f64 상태, 채널별 독립): 하이패스·로우패스는 버터워스 2·4·6·8차(12 dB/옥타브×차수/2),
+    밴드패스(중심 0 dB)·노치(험 제거)·피킹 EQ(±48 dB). 음량 제어는 `Gain`, `Compressor`(피드포워드, 스테레오 링크, 레벨 검출기
+    어택/릴리스, 문턱·비율·무릎·메이크업), `Limiter`(5 ms 미리 보기: 최솟값 → 같은 길이 이동 평균으로 천장을 **넘지 않음을
+    보장**하고 릴리스로 돌아온다; 그만큼 `latency()`가 생기고 `Chain::process_offline`이 앞을 버리고 끝에 무음을 먹여 길이를
+    맞춘다). 권장 순서: 노이즈 억제(`denoise`) → 게인 → EQ → 컴프레서 → 리미터. 파라미터 범위는 만들 때 검사한다(오류 반환).
+    내보내기 파이프라인(`export.rs`의 `Pre`: `Denoiser` → `Chain`, 리샘플 앞, 지연은 앞을 버리고 끝을 흘려 맞춘다)에 연결했고
+    Dart에는 `EngineFilterStage`(평평한 구조체 + `EngineFilterKind`)로 `ExportJob.run(filters)`에 넘긴다. **실시간 재생에는 걸지 않는다**
+    — 필터는 [지금 반영]으로 파일에 구워 넣는 방식이다.
+  - 필터 화면(UX): 재생 화면 양옆에 접히는 독(`lib/player/dock.dart`의 `CollapsibleDock`, 접으면 44 px 띠). 독이 내용 폭을 720 px
+    아래로 줄이면 독은 내용 위에 떠서 열린다. 오른쪽 독은 `Accordion`(칸을 더하면 기능이 늘어난다 — `AccordionItem`)으로
+    "프리셋"(기본 6개 `filterPresets` + 내 프리셋 `UserPresets`, 설정 키 `filter_presets`, 최대 50개)과 "필터"(노이즈 억제 + 단계별
+    켬/끔·값, `lib/player/filter_model.dart`의 `FilterSettings`·`filterParams`, 화면은 `filter_panel.dart`)를 두고 아래에 [지금 반영].
+    창 폭 1280 이상이면 처음부터 펼친다. 프리셋은 값만 채우고 소리는 [지금 반영]을 눌러야 바뀐다.
+  - [지금 반영]·변경 기록: 지금 칸의 파일에 켜진 필터(+노이즈 억제)를 걸어 임시 폴더(`daylight-sound-lab-*`, 화면을 떠나면 지운다)에
+    32비트 float WAV 작업 사본을 만들고(`exportAudio`, 진행률·중지) 그 파일로 세션을 바꾼다 — 위치·재생·음량·반복은 이어 가고
+    파형·스펙트로그램은 새로 잰다. 노이즈 억제는 구워 넣었으면 끄고, 아니면(기록 칸 이동 포함) 켠 채로 새 파일에서 프로파일을
+    다시 재서 건다. 노이즈 억제 조작은 필터 독에만 있다(메인 화면의 노이즈 줄은 없앴다). 왼쪽 독(`history_panel.dart`, `EditHistory`)에
+    원본 / 변경1(설명) / 변경2… 가 쌓이고 누르면 그 칸으로 돌아간다(파형·스펙트로그램은 칸에 캐시). 돌아간 칸에서 새로 반영하면
+    뒤 칸은 지운다(실행 취소). 칸마다 [저장](내보내기와 같은 창, 그 칸의 파일을 쓴다; 이름에 `-editN`)과
+    [삭제](원본 제외, 확인 창 → 기록에서 빼고 파일 삭제, 지금 칸이면 앞 칸으로; 뒤 칸은 남는다)가 있다. "변경N"의 N은
+    `EditEntry.number`로 지워도 바뀌지 않는다. 칸을 고르면 그 칸을 만든 필터 설정(`EditEntry.settings`)이 필터 독에 다시 채워지고
+    (원본은 모두 끔) 노이즈 강도도 돌아온다 — 노이즈 스위치는 재생 상태라 그대로 둔다. 반영·내보내기 중에는 기록을 만지지 못한다. 상한: 칸 20개(`EditHistory.hardMaxEdits`, 칸당 메모리 2–6.4 MB) + 디스크 여유의 50%
+    (`free_disk_bytes`, `fs4`). 잰 값은 `edit_history.dart` 주석에 있다(60분 스테레오 = 사본 1.2 GB·반영 14 s).
+    재생·분석·내보내기는 모두 지금 칸의 파일(`_workPath`)을 쓰고, 화면 위 파일 이름·내보내기 기본 이름은 원본 그대로다.
+  - 제목줄에 이 프로세스의 메모리(`ProcessInfo.currentRss`, 2초마다)를 보이고, 올리면 최고치(`maxRss`)와 작업 사본 크기가 뜬다.
   - 노이즈 감소: `rust/src/engine/denoise.rs`. `estimate`(`compute_noise_profile`, 재생과 따로 `Future`)가 에너지 하위 10%의 가장
     조용한 창(1024, 디지털 무음 제외)을 노이즈로 보고 칸별 평균 전력(513개)을 구한다. `Denoiser`는 디코더 스레드에서 리샘플 앞에
     스트리밍 STFT(제곱근 Hann, 50% 겹침)로 스펙트럼 감산을 건다(과감산 α=1+2s, 바닥 -(6+24s) dB, 이득은 주파수·시간으로 평활).
