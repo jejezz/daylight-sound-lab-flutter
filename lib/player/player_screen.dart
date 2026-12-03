@@ -11,8 +11,10 @@ import '../window/focus_tint.dart';
 import 'audio_engine.dart';
 import 'spectrogram.dart';
 import 'spectrogram_view.dart';
+import 'view_range.dart';
 import 'waveform.dart';
 import 'waveform_view.dart';
+import 'zoom_controls.dart';
 
 /// 표의 숫자처럼 자릿수를 맞춘다 (fonts.md §4).
 const _tabular = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
@@ -40,6 +42,9 @@ class PlayerScreen extends StatefulWidget {
 class _PlayerScreenState extends State<PlayerScreen> {
   static const _step = Duration(seconds: 5);
 
+  /// 이 높이 이상이면 파형·스펙트로그램이 남는 높이를 다 쓴다. 미만이면 고정 높이로 그리고 스크롤한다.
+  static const _expandMinHeight = 600.0;
+
   PlaybackSession? _session;
   String? _openError;
   PlaybackStatus _status = const PlaybackStatus(
@@ -60,6 +65,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// 파일 전체의 스펙트로그램. 파형과 같이 따로 계산하며, 실패하면 그냥 안 보인다.
   Spectrogram? _spectrogram;
   bool _spectrogramPending = true;
+
+  /// 파형·스펙트로그램이 함께 보는 확대 범위. 길이를 알면 만든다 (배율 1.0 = 전체).
+  ViewRange? _view;
+
+  /// 재생 위치가 화면 끝을 넘어가면 따라간다. 직접 옮겨 둔 화면은 되돌리지 않는다 (넘어가는 순간에만).
+  bool _follow = true;
+  bool _playheadInView = true;
 
   /// 노이즈 감소. 프로파일은 처음 켤 때 파일에서 재서 이어 쓴다.
   bool _noiseOn = false;
@@ -164,10 +176,30 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (status != null && status != _status && mounted) {
       setState(() => _status = status);
     }
+    if (status != null) _followPlayhead(status);
+  }
+
+  /// 확대해 보는 중에 재생 위치가 화면 오른쪽 끝을 넘어가면 그 지점부터 다음 화면을 보인다.
+  void _followPlayhead(PlaybackStatus status) {
+    final v = _view, d = _duration;
+    if (v == null || d == null || d.inMicroseconds <= 0) return;
+    final f = (status.position.inMicroseconds / d.inMicroseconds).clamp(0.0, 1.0);
+    final inView = v.contains(f);
+    if (_follow && status.playing && v.zoom > 1 && _playheadInView && !inView && f > v.end) v.pageTo(f);
+    _playheadInView = v.contains(f);
+  }
+
+  /// 길이를 알게 되면 만든다 (헤더에 길이가 없는 파일은 파형이 오고 나서).
+  ViewRange? get _viewRange {
+    if (_view != null) return _view;
+    final d = _duration, s = _session;
+    if (d == null || s == null || d.inMicroseconds <= 0) return null;
+    return _view = ViewRange(durationSec: d.inMicroseconds / 1e6, sampleRate: s.info.sampleRate);
   }
 
   @override
   void dispose() {
+    _view?.dispose();
     _poll?.cancel();
     _session?.dispose();
     super.dispose();
@@ -227,18 +259,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
             flexibleSpace: const FocusTint(),
             title: Text(l10n.playerTitle),
           ),
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 880),
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                child: _openError != null
-                    ? _OpenError(path: widget.path, message: _openError!)
-                    : _session == null
-                    ? const Center(child: CircularProgressIndicator())
-                    : _body(context, l10n, _session!),
-              ),
-            ),
+          // 창 폭을 다 쓴다: 파형·스펙트로그램은 넓을수록 자세히 보인다.
+          body: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: _openError != null
+                ? Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 880),
+                      child: _OpenError(path: widget.path, message: _openError!),
+                    ),
+                  )
+                : _session == null
+                ? const Center(child: CircularProgressIndicator())
+                : _body(context, l10n, _session!),
           ),
         ),
       ),
@@ -309,14 +342,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final duration = _duration;
     final positionMs = _dragMs ?? _status.position.inMilliseconds.toDouble();
     final maxMs = (duration?.inMilliseconds ?? 0).toDouble();
-    // 창이 낮아 내용이 넘치면 스크롤한다. 넉넉하면 세로 가운데.
+    // 창이 낮아 내용이 넘치면 고정 높이로 그리고 스크롤한다. 넉넉하면 파형·스펙트로그램이 남는 높이를 나눠 쓴다.
     return LayoutBuilder(
-      builder: (context, box) => SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: box.maxHeight),
-          child: _column(context, l10n, session, theme, scheme, info, duration, positionMs, maxMs),
-        ),
-      ),
+      builder: (context, box) {
+        final expand = box.maxHeight >= _expandMinHeight;
+        final column = _column(context, l10n, session, theme, scheme, info, duration, positionMs, maxMs, expand);
+        if (expand) return SizedBox(height: box.maxHeight, child: column);
+        return SingleChildScrollView(child: column);
+      },
     );
   }
 
@@ -330,13 +363,42 @@ class _PlayerScreenState extends State<PlayerScreen> {
     Duration? duration,
     double positionMs,
     double maxMs,
+    bool expand,
   ) {
+    final view = maxMs > 0 ? _viewRange : null;
+    final hasWave = _waveform != null && view != null;
+    final hasSpec = _spectrogram != null && view != null;
+    void seekFraction(double f) {
+      _seek(Duration(milliseconds: (f * maxMs).round()));
+      setState(() => _dragMs = null);
+    }
+
+    final seekSlider = Slider(
+      key: const ValueKey('seek'),
+      value: maxMs <= 0 ? 0 : positionMs.clamp(0, maxMs),
+      max: maxMs <= 0 ? 1 : maxMs,
+      onChanged: maxMs <= 0 ? null : (v) => setState(() => _dragMs = v),
+      onChangeEnd: maxMs <= 0
+          ? null
+          : (v) {
+              _seek(Duration(milliseconds: v.round()));
+              setState(() => _dragMs = null);
+            },
+    );
+
+    // 넉넉한 창에서는 남는 높이를 파형(2)·스펙트로그램(3)이 나눠 쓴다.
+    Widget fill(Widget w, int flex) => expand ? Expanded(flex: flex, child: w) : w;
+    // 눈금 칸과 그림을 한 줄로: 낮은 창에서는 고정 높이를 준다 (stretch는 높이가 정해져야 한다).
+    // 카드 테두리에 그림이 붙지 않도록 양옆을 비운다 (머리줄은 카드 폭을 다 쓴다).
+    Widget inset(Widget w) => Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md), child: w);
+    Widget pane(Widget row, double height, int flex) => expand ? Expanded(flex: flex, child: row) : SizedBox(height: height, child: row);
     return Column(
+      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _FileHeader(path: widget.path, info: info),
-        const SizedBox(height: AppSpacing.xxl),
+        SizedBox(height: expand ? AppSpacing.lg : AppSpacing.xxl),
         if (_status.error != null)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.lg),
@@ -345,49 +407,111 @@ class _PlayerScreenState extends State<PlayerScreen> {
               style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error),
             ),
           ),
-        if (_waveform != null && maxMs > 0)
-          WaveformView(
-            key: const ValueKey('waveform'),
-            waveform: _waveform!,
-            fraction: (positionMs / maxMs).clamp(0.0, 1.0),
-            semanticLabel: l10n.playerWaveform,
-            onScrub: (f) => setState(() => _dragMs = f * maxMs),
-            onSeek: (f) {
-              _seek(Duration(milliseconds: (f * maxMs).round()));
-              setState(() => _dragMs = null);
-            },
+        // 파형을 못 만들었어도 탐색은 막대로 할 수 있어야 한다.
+        if (!hasWave && !_waveformPending && hasSpec) seekSlider,
+        if (hasWave || hasSpec)
+          fill(
+            AnalysisCard(
+              child: Column(
+                mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (hasWave) ...[
+                    PaneHeader(
+                      icon: AppIcons.waveform,
+                      title: l10n.playerWaveformTitle,
+                      actions: [
+                        TimeZoomGroup(view: view),
+                        FollowToggle(follow: _follow, onChanged: (v) => setState(() => _follow = v)),
+                      ],
+                    ),
+                    inset(TimeRuler(view: view)),
+                    pane(
+                      inset(Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const AmplitudeGutter(),
+                          Expanded(
+                            child: WaveformView(
+                              key: const ValueKey('waveform'),
+                              waveform: _waveform!,
+                              view: view,
+                              fraction: (positionMs / maxMs).clamp(0.0, 1.0),
+                              semanticLabel: l10n.playerWaveform,
+                              hint: l10n.playerHintTime,
+                              onScrub: (f) => setState(() => _dragMs = f * maxMs),
+                              onSeek: seekFraction,
+                              loadDetail: (start, span, cols) =>
+                                  widget.engine.waveformRange(widget.path, startSec: start, spanSec: span, columns: cols),
+                            ),
+                          ),
+                        ],
+                      )),
+                      110,
+                      2,
+                    ),
+                  ] else if (_waveformPending)
+                    fill(WaveformPlaceholder(height: expand ? null : 110), 2),
+                  if (hasSpec) ...[
+                    PaneHeader(
+                      icon: AppIcons.spectrogram,
+                      title: l10n.playerSpectrogramTitle,
+                      actions: [
+                        if (!hasWave) TimeZoomGroup(view: view),
+                        FreqZoomGroup(view: view),
+                        if (!hasWave) FollowToggle(follow: _follow, onChanged: (v) => setState(() => _follow = v)),
+                      ],
+                    ),
+                    if (!hasWave) inset(TimeRuler(view: view)),
+                    pane(
+                      inset(Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          FreqGutter(view: view, nyquist: _spectrogram!.nyquist),
+                          Expanded(
+                            child: SpectrogramView(
+                              key: const ValueKey('spectrogram'),
+                              spectrogram: _spectrogram!,
+                              view: view,
+                              fraction: (positionMs / maxMs).clamp(0.0, 1.0),
+                              semanticLabel: l10n.playerSpectrogram,
+                              hint: l10n.playerHintFreq,
+                              onScrub: (f) => setState(() => _dragMs = f * maxMs),
+                              onSeek: seekFraction,
+                              loadDetail: (start, span, cols, fft, lo, hi) => widget.engine.spectrogramRange(
+                                widget.path,
+                                startSec: start,
+                                spanSec: span,
+                                columns: cols,
+                                fftSize: fft,
+                                loHz: lo,
+                                hiHz: hi,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )),
+                      150,
+                      3,
+                    ),
+                  ] else if (_spectrogramPending)
+                    fill(SpectrogramPlaceholder(key: const ValueKey('spectrogramPending'), height: expand ? null : 150), 3),
+                  inset(TimeScrollbar(view: view)),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+              ),
+            ),
+            5,
           )
-        else if (_waveformPending)
-          const WaveformPlaceholder()
-        else
-          Slider(
-            key: const ValueKey('seek'),
-            value: maxMs <= 0 ? 0 : positionMs.clamp(0, maxMs),
-            max: maxMs <= 0 ? 1 : maxMs,
-            onChanged: maxMs <= 0 ? null : (v) => setState(() => _dragMs = v),
-            onChangeEnd: maxMs <= 0
-                ? null
-                : (v) {
-                    _seek(Duration(milliseconds: v.round()));
-                    setState(() => _dragMs = null);
-                  },
-          ),
-        if (_spectrogram != null && maxMs > 0) ...[
-          const SizedBox(height: AppSpacing.md),
-          SpectrogramView(
-            key: const ValueKey('spectrogram'),
-            spectrogram: _spectrogram!,
-            fraction: (positionMs / maxMs).clamp(0.0, 1.0),
-            semanticLabel: l10n.playerSpectrogram,
-            onScrub: (f) => setState(() => _dragMs = f * maxMs),
-            onSeek: (f) {
-              _seek(Duration(milliseconds: (f * maxMs).round()));
-              setState(() => _dragMs = null);
-            },
-          ),
-        ] else if (_spectrogramPending) ...[
-          const SizedBox(height: AppSpacing.md),
-          const SpectrogramPlaceholder(key: ValueKey('spectrogramPending')),
+        else ...[
+          if (_waveformPending)
+            fill(WaveformPlaceholder(height: expand ? null : 110), 2)
+          else
+            seekSlider,
+          if (_spectrogramPending) ...[
+            const SizedBox(height: AppSpacing.sm),
+            fill(SpectrogramPlaceholder(key: const ValueKey('spectrogramPending'), height: expand ? null : 150), 3),
+          ],
         ],
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
@@ -443,7 +567,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.xl),
+        SizedBox(height: expand ? AppSpacing.md : AppSpacing.xl),
         Text(
           l10n.playerShortcutsHint,
           style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),

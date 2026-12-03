@@ -163,6 +163,48 @@ fn waveform_of_silence_is_flat() {
     assert!(p.maxs.iter().all(|x| x.abs() <= 1.0));
 }
 
+#[test]
+fn waveform_range_covers_only_the_requested_frames() {
+    use super::waveform;
+    let path = write_wav("range_peaks.wav", 8000, 2, 10_000);
+    // 프레임 1000..1512를 두 칸으로: 첫 칸은 1000..1256 → 왼쪽 값이 (n%997)*32, n%997은 3..=258.
+    let r = waveform::compute_range(&path, 1000, 512, 2).unwrap();
+    assert_eq!((r.start_frame, r.frames, r.mins.len()), (1000, 512, 2));
+    let expect = left_value(1255) as f32 / 32768.0;
+    assert!((r.maxs[0] - expect).abs() < 1e-3, "{} vs {expect}", r.maxs[0]);
+    assert!((r.mins[0] + expect).abs() < 1e-3);
+    // 칸보다 프레임이 적으면 프레임마다 한 칸, 값은 그 프레임 그대로.
+    let r = waveform::compute_range(&path, 1234, 4, 100).unwrap();
+    assert_eq!(r.maxs.len(), 4);
+    for (i, hi) in r.maxs.iter().enumerate() {
+        assert!((hi - left_value(1234 + i as u32) as f32 / 32768.0).abs() < 1e-3);
+    }
+    // 파일 끝에서는 읽은 만큼만.
+    let r = waveform::compute_range(&path, 9_990, 100, 50).unwrap();
+    assert_eq!(r.frames, 10);
+    assert_eq!(r.mins.len(), 10);
+}
+
+#[test]
+fn spectrogram_range_finds_the_tone_in_a_narrow_band_with_a_longer_window() {
+    use super::spectrogram;
+    let path = write_wav_with("sine_range.wav", 8000, 1, 16000, |n| {
+        ((n as f32 * 1000.0 / 8000.0 * std::f32::consts::TAU).sin() * 0.5 * 32767.0) as i16
+    });
+    // 0.5 s..1.0 s, 20칸, 창 4096 (1.95 Hz 간격), 900..1100 Hz만.
+    let s = spectrogram::compute_range(&path, 4000, 4000, 20, 4096, 900.0, 1100.0).unwrap();
+    assert_eq!((s.columns, s.fft_size), (20, 4096));
+    assert_eq!(s.data.len(), (s.columns * s.bins) as usize);
+    assert!(s.bins < 120, "only the band is kept: {}", s.bins);
+    let col = &s.data[(10 * s.bins) as usize..][..s.bins as usize];
+    let (peak, _) = col.iter().enumerate().max_by_key(|(_, v)| **v).unwrap();
+    let hz = (s.first_bin as usize + peak) as f32 * 8000.0 / 4096.0;
+    assert!((hz - 1000.0).abs() < 3.0, "peak at {hz} Hz");
+    // 파일 앞(창이 파일 밖)과 이상한 인자도 죽지 않는다.
+    assert!(spectrogram::compute_range(&path, 0, 800, 8, 2048, 0.0, 4000.0).is_ok());
+    assert!(spectrogram::compute_range(&path, 0, 800, 8, 1000, 0.0, 4000.0).is_err());
+}
+
 /// 실제 출력 장치로 재생한다 (장치가 없는 CI에서는 돌리지 않는다): `cargo test -- --ignored`.
 #[test]
 #[ignore]

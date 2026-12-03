@@ -81,6 +81,7 @@ void main() {
 
   group('noise reduction', () {
     testWidgets('is off by default and measures the file the first time it is switched on', (tester) async {
+      _tallWindow(tester);
       final engine = FakeAudioEngine();
       await tester.pumpWidget(_host(engine));
       await tester.pump();
@@ -107,6 +108,7 @@ void main() {
     });
 
     testWidgets('the strength is applied once, when the slider is released', (tester) async {
+      _tallWindow(tester);
       final engine = FakeAudioEngine();
       await tester.pumpWidget(_host(engine));
       await tester.pump();
@@ -130,6 +132,7 @@ void main() {
     });
 
     testWidgets('if the noise cannot be measured it stays off and says so', (tester) async {
+      _tallWindow(tester);
       final engine = FakeAudioEngine()..noiseProfileError = 'no sound';
       await tester.pumpWidget(_host(engine));
       await tester.pump();

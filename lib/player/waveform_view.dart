@@ -1,30 +1,48 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'audio_engine.dart';
+import 'axis_ticks.dart';
+import 'view_range.dart';
 import 'waveform.dart';
+import 'zoom_surface.dart';
+
+/// 확대한 구간의 파형을 엔진에 다시 잰다. [startSec]부터 [spanSec]초를 [columns]칸으로.
+typedef WaveformDetailLoader = Future<WaveformDetail> Function(double startSec, double spanSec, int columns);
 
 /// 파형을 그리고 재생 위치를 세로선으로 보인다. 눌러서 그 위치로 가고, 끌면 손을 뗄 때 한 번 간다.
-/// [fraction]은 0..1 (파일 길이에서의 위치). [onSeek]에는 눌렀거나 놓은 지점의 비율(0..1)을 준다.
+/// [view]로 확대·이동한다 (배율 1.0이 전체). 피크보다 가까이 보면 [loadDetail]로 그 구간만 다시 재서
+/// 프레임 하나하나까지 그린다. [fraction]은 0..1 (파일 길이에서의 위치), [onSeek]에는 파일 전체 기준 비율을 준다.
 class WaveformView extends StatefulWidget {
   const WaveformView({
     super.key,
     required this.waveform,
+    required this.view,
     required this.fraction,
     required this.onSeek,
     this.onScrub,
-    this.height = 140,
+    this.loadDetail,
+    this.height,
     this.semanticLabel,
+    this.hint,
   });
 
+  /// 마우스를 올렸을 때 구석에 뜨는 조작 안내.
+  final String? hint;
   final Waveform waveform;
+  final ViewRange view;
   final double fraction;
   final ValueChanged<double> onSeek;
 
   /// 끄는 동안 값이 바뀔 때마다 (위치 표시를 따라가게 하려고). 놓으면 [onSeek]가 불린다.
   final ValueChanged<double>? onScrub;
-  final double height;
+  final WaveformDetailLoader? loadDetail;
+
+  /// null이면 주어진 높이를 다 쓴다.
+  final double? height;
   final String? semanticLabel;
 
   @override
@@ -32,61 +50,123 @@ class WaveformView extends StatefulWidget {
 }
 
 class _WaveformViewState extends State<WaveformView> {
-  double? _drag;
+  WaveformDetail? _detail;
+  Timer? _debounce;
+  int _token = 0;
+  double _width = 0;
 
-  double _toFraction(double dx, double width) => width <= 0 ? 0 : (dx / width).clamp(0.0, 1.0);
+  @override
+  void initState() {
+    super.initState();
+    widget.view.addListener(_schedule);
+  }
+
+  @override
+  void didUpdateWidget(WaveformView old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.view, widget.view)) {
+      old.view.removeListener(_schedule);
+      widget.view.addListener(_schedule);
+      _detail = null;
+    }
+    if (!identical(old.waveform, widget.waveform)) _detail = null;
+  }
+
+  @override
+  void dispose() {
+    widget.view.removeListener(_schedule);
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  /// 확대·이동이 멈추면 (손을 뗀 뒤 잠깐) 보이는 구간을 다시 잰다.
+  void _schedule() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 180), _fetch);
+  }
+
+  Future<void> _fetch() async {
+    final load = widget.loadDetail;
+    if (!mounted || load == null || _width <= 0) return;
+    final v = widget.view, wf = widget.waveform;
+    final dur = v.durationSec;
+    final framesPerPixel = v.span * v.totalFrames / _width;
+    if (framesPerPixel >= wf.framesPerPeak) {
+      // 피크로 충분하다: 가까이 본 구간의 격자는 놓는다.
+      _token++;
+      if (_detail != null) setState(() => _detail = null);
+      return;
+    }
+    final vs = v.start * dur, ve = v.end * dur;
+    final d = _detail;
+    if (d != null && d.covers(vs, ve) && (d.framesPerColumn <= framesPerPixel * 1.1 || d.framesPerColumn <= 1.0001)) return;
+    // 보이는 구간 앞뒤로 반 화면씩 더 재서, 조금 밀어도 다시 재지 않는다.
+    final margin = (ve - vs) / 2;
+    final from = (vs - margin).clamp(0.0, dur), to = (ve + margin).clamp(0.0, dur);
+    final columns = ((to - from) / (ve - vs) * _width).ceil().clamp(1, 8192);
+    final token = ++_token;
+    try {
+      final r = await load(from, to - from, columns);
+      if (mounted && token == _token) setState(() => _detail = r);
+    } on AudioOpenException {
+      // 피크로 계속 그린다.
+    }
+  }
+
+  String _readout(double f) {
+    final v = widget.view;
+    final span = v.span * v.durationSec;
+    return formatTick(f * v.durationSec, timeStep(span, 8) / 20);
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      label: widget.semanticLabel,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final width = box.maxWidth;
-          return MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (d) => widget.onSeek(_toFraction(d.localPosition.dx, width)),
-              onHorizontalDragStart: (d) => _scrub(_toFraction(d.localPosition.dx, width)),
-              onHorizontalDragUpdate: (d) => _scrub(_toFraction(d.localPosition.dx, width)),
-              onHorizontalDragEnd: (_) {
-                final f = _drag;
-                setState(() => _drag = null);
-                if (f != null) widget.onSeek(f);
-              },
-              onHorizontalDragCancel: () => setState(() => _drag = null),
-              child: SizedBox(
-                height: widget.height,
-                width: double.infinity,
-                child: CustomPaint(
-                  painter: _WaveformPainter(
-                    waveform: widget.waveform,
-                    fraction: _drag ?? widget.fraction,
-                    played: scheme.primary,
-                    rest: scheme.onSurfaceVariant.withValues(alpha: 0.45),
-                    playhead: scheme.onSurface,
-                    baseline: scheme.outlineVariant,
-                  ),
-                ),
-              ),
+    final view = widget.view;
+    return SizedBox(
+      height: widget.height,
+      width: double.infinity,
+      child: ZoomSurface(
+        view: view,
+        fraction: widget.fraction,
+        onSeek: widget.onSeek,
+        onScrub: widget.onScrub,
+        semanticLabel: widget.semanticLabel,
+        readout: (f, _) => _readout(f),
+        hint: widget.hint,
+        builder: (context, size, play) {
+          if ((size.width - _width).abs() > 0.5) {
+            _width = size.width;
+            WidgetsBinding.instance.addPostFrameCallback((_) => _schedule());
+          }
+          return CustomPaint(
+            size: Size(size.width, size.height),
+            painter: _WaveformPainter(
+              waveform: widget.waveform,
+              detail: _detail,
+              durationSec: view.durationSec,
+              start: view.start,
+              span: view.span,
+              fraction: play,
+              played: scheme.primary,
+              rest: scheme.onSurfaceVariant.withValues(alpha: 0.45),
+              playhead: scheme.onSurface,
+              baseline: scheme.outlineVariant,
             ),
           );
         },
       ),
     );
   }
-
-  void _scrub(double f) {
-    setState(() => _drag = f);
-    widget.onScrub?.call(f);
-  }
 }
 
 class _WaveformPainter extends CustomPainter {
   _WaveformPainter({
     required this.waveform,
+    required this.detail,
+    required this.durationSec,
+    required this.start,
+    required this.span,
     required this.fraction,
     required this.played,
     required this.rest,
@@ -95,19 +175,27 @@ class _WaveformPainter extends CustomPainter {
   });
 
   final Waveform waveform;
+  final WaveformDetail? detail;
+  final double durationSec;
+
+  /// 보이는 시간 구간 (파일 전체를 0..1로 본 시작과 폭).
+  final double start, span;
   final double fraction;
   final Color played, rest, playhead, baseline;
 
-  // 같은 폭에서 다시 그릴 때(재생 위치만 바뀔 때) 열 계산을 반복하지 않는다.
-  static Waveform? _cachedFor;
+  // 재생 위치만 바뀔 때(같은 구간·폭) 열 계산을 반복하지 않는다.
+  static Object? _cachedSource;
   static int _cachedCount = 0;
+  static double _cachedFrom = -1, _cachedTo = -1;
   static ({Float32List mins, Float32List maxs})? _cached;
 
-  ({Float32List mins, Float32List maxs}) _columns(int count) {
-    if (!identical(_cachedFor, waveform) || _cachedCount != count || _cached == null) {
-      _cached = waveform.columns(count);
-      _cachedFor = waveform;
+  static ({Float32List mins, Float32List maxs}) _group(Object source, Float32List mins, Float32List maxs, int count, double from, double to) {
+    if (!identical(_cachedSource, source) || _cachedCount != count || _cachedFrom != from || _cachedTo != to || _cached == null) {
+      _cached = groupPeaks(mins, maxs, count, from, to);
+      _cachedSource = source;
       _cachedCount = count;
+      _cachedFrom = from;
+      _cachedTo = to;
     }
     return _cached!;
   }
@@ -119,11 +207,37 @@ class _WaveformPainter extends CustomPainter {
     final mid = size.height / 2;
     canvas.drawLine(Offset(0, mid), Offset(size.width, mid), Paint()..color = baseline..strokeWidth = 1);
 
-    final c = _columns(cols);
-    final split = (fraction.clamp(0.0, 1.0) * cols);
+    final end = start + span;
+    final d = detail;
+    final useDetail = d != null && d.covers(start * durationSec, end * durationSec);
+    final playX = (fraction - start) / span * size.width;
     final playedPaint = Paint()..color = played..strokeWidth = 1;
     final restPaint = Paint()..color = rest..strokeWidth = 1;
-    for (var x = 0; x < cols; x++) {
+
+    if (useDetail) {
+      final from = (start * durationSec - d.startSec) / d.spanSec;
+      final to = (end * durationSec - d.startSec) / d.spanSec;
+      final inView = (to - from) * d.length;
+      if (inView * 2 <= cols) {
+        _paintSamples(canvas, size, d, playedPaint, restPaint, playX);
+      } else {
+        final c = _group(d, d.mins, d.maxs, cols, from, to);
+        _paintColumns(canvas, size, c, playedPaint, restPaint, playX);
+      }
+    } else {
+      final c = _group(waveform, waveform.mins, waveform.maxs, cols, start, end);
+      _paintColumns(canvas, size, c, playedPaint, restPaint, playX);
+    }
+
+    if (playX >= 0 && playX <= size.width) {
+      final px = playX.clamp(1.0, size.width - 1);
+      canvas.drawLine(Offset(px, 0), Offset(px, size.height), Paint()..color = playhead..strokeWidth = 2);
+    }
+  }
+
+  void _paintColumns(Canvas canvas, Size size, ({Float32List mins, Float32List maxs}) c, Paint playedPaint, Paint restPaint, double playX) {
+    final mid = size.height / 2;
+    for (var x = 0; x < c.mins.length; x++) {
       var top = mid - c.maxs[x].clamp(-1.0, 1.0) * mid;
       var bottom = mid - c.mins[x].clamp(-1.0, 1.0) * mid;
       // 무음도 가는 선으로 보이게 한다 (최소 1px).
@@ -131,16 +245,59 @@ class _WaveformPainter extends CustomPainter {
         top = mid - 0.5;
         bottom = mid + 0.5;
       }
-      canvas.drawLine(Offset(x + 0.5, top), Offset(x + 0.5, bottom), x < split ? playedPaint : restPaint);
+      canvas.drawLine(Offset(x + 0.5, top), Offset(x + 0.5, bottom), x < playX ? playedPaint : restPaint);
     }
-    final px = (fraction.clamp(0.0, 1.0) * size.width).clamp(1.0, size.width - 1);
-    canvas.drawLine(Offset(px, 0), Offset(px, size.height), Paint()..color = playhead..strokeWidth = 2);
+  }
+
+  /// 칸이 화소보다 드문 끝까지 확대한 모습: 프레임들을 선으로 잇고, 넉넉하면 점을 찍는다.
+  void _paintSamples(Canvas canvas, Size size, WaveformDetail d, Paint playedPaint, Paint restPaint, double playX) {
+    final mid = size.height / 2;
+    final n = d.length;
+    final perColumnPx = size.width / (span * durationSec / d.spanSec * n);
+    final first = ((start * durationSec - d.startSec) / d.spanSec * n).floor() - 1;
+    final last = ((start + span) * durationSec - d.startSec) / d.spanSec * n;
+    double xOf(int j) => ((d.startSec + (j + 0.5) / n * d.spanSec) / durationSec - start) / span * size.width;
+    final hiPath = Path(), loPath = Path();
+    var started = false;
+    for (var j = first.clamp(0, n - 1); j <= last.ceil() + 1 && j < n; j++) {
+      final x = xOf(j);
+      final yHi = mid - d.maxs[j].clamp(-1.0, 1.0) * mid, yLo = mid - d.mins[j].clamp(-1.0, 1.0) * mid;
+      if (!started) {
+        hiPath.moveTo(x, yHi);
+        loPath.moveTo(x, yLo);
+        started = true;
+      } else {
+        hiPath.lineTo(x, yHi);
+        loPath.lineTo(x, yLo);
+      }
+    }
+    for (final path in [hiPath, loPath]) {
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, playX.clamp(0.0, size.width), size.height));
+      canvas.drawPath(path, Paint()..color = played..style = PaintingStyle.stroke..strokeWidth = 1.5);
+      canvas.restore();
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(playX.clamp(0.0, size.width), 0, size.width, size.height));
+      canvas.drawPath(path, Paint()..color = rest.withValues(alpha: 0.9)..style = PaintingStyle.stroke..strokeWidth = 1.5);
+      canvas.restore();
+    }
+    if (perColumnPx >= 6) {
+      for (var j = first.clamp(0, n - 1); j <= last.ceil() + 1 && j < n; j++) {
+        final x = xOf(j);
+        final p = x < playX ? playedPaint : restPaint;
+        canvas.drawCircle(Offset(x, mid - d.maxs[j].clamp(-1.0, 1.0) * mid), 2.5, p);
+        if (d.mins[j] != d.maxs[j]) canvas.drawCircle(Offset(x, mid - d.mins[j].clamp(-1.0, 1.0) * mid), 2.5, p);
+      }
+    }
   }
 
   @override
   bool shouldRepaint(_WaveformPainter old) =>
       old.fraction != fraction ||
+      old.start != start ||
+      old.span != span ||
       !identical(old.waveform, waveform) ||
+      !identical(old.detail, detail) ||
       old.played != played ||
       old.rest != rest ||
       old.playhead != playhead ||
@@ -149,9 +306,9 @@ class _WaveformPainter extends CustomPainter {
 
 /// 파형 계산 중에 보이는 자리표시: 같은 높이의 빈 상자.
 class WaveformPlaceholder extends StatelessWidget {
-  const WaveformPlaceholder({super.key, this.height = 140});
+  const WaveformPlaceholder({super.key, this.height});
 
-  final double height;
+  final double? height;
 
   @override
   Widget build(BuildContext context) {

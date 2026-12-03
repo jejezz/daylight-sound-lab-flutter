@@ -107,6 +107,87 @@ pub fn compute_waveform(path: String) -> anyhow::Result<EnginePeaks> {
     Ok(EnginePeaks { sample_rate: p.sample_rate, frames_per_peak: p.frames_per_peak, mins: p.mins, maxs: p.maxs })
 }
 
+/// 파일의 일부를 가로 `mins.len()`칸으로 다시 묶은 파형 (확대해서 볼 때). 시간은 초 단위다.
+/// 칸 수는 요청보다 적을 수 있다 (구간이 칸보다 짧으면 프레임마다 한 칸, 파일 끝에서 잘리면 읽은 만큼).
+pub struct EngineWaveRange {
+    pub sample_rate: u32,
+    pub start_sec: f64,
+    pub span_sec: f64,
+    pub mins: Vec<f32>,
+    pub maxs: Vec<f32>,
+}
+
+/// [start_sec]부터 [span_sec]초를 [columns]칸으로 묶는다 (그 구간만 디코딩한다).
+pub fn compute_waveform_range(path: String, start_sec: f64, span_sec: f64, columns: u32) -> anyhow::Result<EngineWaveRange> {
+    let rate = waveform_rate(&path)?;
+    let (start, frames) = frame_range(rate, start_sec, span_sec);
+    let r = waveform::compute_range(std::path::Path::new(&path), start, frames, columns as usize)?;
+    Ok(EngineWaveRange {
+        sample_rate: r.sample_rate,
+        start_sec: r.start_frame as f64 / r.sample_rate as f64,
+        span_sec: r.frames as f64 / r.sample_rate as f64,
+        mins: r.mins,
+        maxs: r.maxs,
+    })
+}
+
+fn waveform_rate(path: &str) -> anyhow::Result<u32> {
+    Ok(crate::engine::probe(std::path::Path::new(path))?.sample_rate)
+}
+
+fn frame_range(rate: u32, start_sec: f64, span_sec: f64) -> (u64, u64) {
+    let start = (start_sec.max(0.0) * rate as f64).round() as u64;
+    let frames = ((span_sec.max(0.0) * rate as f64).round() as u64).max(1);
+    (start, frames)
+}
+
+/// 파일의 일부를 더 촘촘하게 다시 잰 스펙트로그램. 주파수는 `first_bin`부터 `bins`칸만 담고,
+/// 칸 c의 주파수 b는 `data[c * bins + b]`, (first_bin + b) * sample_rate / fft_size Hz다.
+pub struct EngineSpectrogramRange {
+    pub sample_rate: u32,
+    pub fft_size: u32,
+    pub first_bin: u32,
+    pub bins: u32,
+    pub columns: u32,
+    pub start_sec: f64,
+    pub span_sec: f64,
+    pub data: Vec<u8>,
+}
+
+/// [start_sec]부터 [span_sec]초를 [columns]칸, [fft_size] 창(2의 거듭제곱)으로 잰다. 그 구간만 디코딩한다.
+/// [lo_hz]..[hi_hz] 밖의 주파수는 버린다.
+pub fn compute_spectrogram_range(
+    path: String,
+    start_sec: f64,
+    span_sec: f64,
+    columns: u32,
+    fft_size: u32,
+    lo_hz: f32,
+    hi_hz: f32,
+) -> anyhow::Result<EngineSpectrogramRange> {
+    let rate = waveform_rate(&path)?;
+    let (start, frames) = frame_range(rate, start_sec, span_sec);
+    let r = spectrogram::compute_range(
+        std::path::Path::new(&path),
+        start,
+        frames,
+        columns as usize,
+        fft_size as usize,
+        lo_hz,
+        hi_hz,
+    )?;
+    Ok(EngineSpectrogramRange {
+        sample_rate: r.sample_rate,
+        fft_size: r.fft_size,
+        first_bin: r.first_bin,
+        bins: r.bins,
+        columns: r.columns,
+        start_sec: r.start_frame as f64 / r.sample_rate as f64,
+        span_sec: r.frames as f64 / r.sample_rate as f64,
+        data: r.data,
+    })
+}
+
 /// 파일 전체의 스펙트로그램 격자. 칸 c의 주파수 b는 `data[c * bins + b]` (0..=255 ↔ -120..=0 dBFS).
 /// 칸 c는 프레임 [c*hop, c*hop+fft_size)의 창이고, 주파수 b는 b*sample_rate/fft_size Hz다.
 pub struct EngineSpectrogram {

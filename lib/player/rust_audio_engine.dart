@@ -66,6 +66,51 @@ class RustAudioEngine implements AudioEngine {
   }
 
   @override
+  Future<WaveformDetail> waveformRange(String path, {required double startSec, required double spanSec, required int columns}) async {
+    try {
+      final r = await rust.computeWaveformRange(path: path, startSec: startSec, spanSec: spanSec, columns: columns);
+      return WaveformDetail(sampleRate: r.sampleRate, startSec: r.startSec, spanSec: r.spanSec, mins: r.mins, maxs: r.maxs);
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
+
+  @override
+  Future<SpectrogramDetail> spectrogramRange(
+    String path, {
+    required double startSec,
+    required double spanSec,
+    required int columns,
+    required int fftSize,
+    required double loHz,
+    required double hiHz,
+  }) async {
+    try {
+      final r = await rust.computeSpectrogramRange(
+        path: path,
+        startSec: startSec,
+        spanSec: spanSec,
+        columns: columns,
+        fftSize: fftSize,
+        loHz: loHz,
+        hiHz: hiHz,
+      );
+      return SpectrogramDetail(
+        sampleRate: r.sampleRate,
+        fftSize: r.fftSize,
+        firstBin: r.firstBin,
+        bins: r.bins,
+        columns: r.columns,
+        startSec: r.startSec,
+        spanSec: r.spanSec,
+        data: r.data,
+      );
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
+
+  @override
   Future<NoiseProfile> noiseProfile(String path) async {
     try {
       final p = await rust.computeNoiseProfile(path: path);

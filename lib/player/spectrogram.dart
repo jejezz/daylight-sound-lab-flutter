@@ -55,25 +55,73 @@ class Spectrogram {
   }
 
   /// 색을 입힌 그림 (가로 = 시간, 세로 = 주파수, 낮은 주파수가 아래).
-  Future<ui.Image> toImage() {
-    final top = topLevel;
-    final span = rangeDb / -floorDb * 255; // 보일 폭을 값 단위로
-    final lut = colorTable(top - span, top.toDouble());
-    final rgba = Uint8List(columns * bins * 4);
-    for (var c = 0; c < columns; c++) {
-      for (var b = 0; b < bins; b++) {
-        final color = lut[data[c * bins + b]];
-        final o = ((bins - 1 - b) * columns + c) * 4;
-        rgba[o] = (color >> 16) & 0xff;
-        rgba[o + 1] = (color >> 8) & 0xff;
-        rgba[o + 2] = color & 0xff;
-        rgba[o + 3] = 0xff;
-      }
-    }
-    final done = Completer<ui.Image>();
-    ui.decodeImageFromPixels(rgba, columns, bins, ui.PixelFormat.rgba8888, done.complete);
-    return done.future;
+  Future<ui.Image> toImage() => gridToImage(data, columns, bins, topLevel);
+}
+
+/// 확대해서 볼 때 그 구간·주파수 대역만 더 촘촘하게 다시 잰 스펙트로그램.
+/// 칸 c의 주파수 b는 `data[c * bins + b]`이고 (firstBin + b) * sampleRate / fftSize Hz다.
+@immutable
+class SpectrogramDetail {
+  const SpectrogramDetail({
+    required this.sampleRate,
+    required this.fftSize,
+    required this.firstBin,
+    required this.bins,
+    required this.columns,
+    required this.startSec,
+    required this.spanSec,
+    required this.data,
+  }) : assert(data.length == bins * columns);
+
+  final int sampleRate;
+  final int fftSize;
+  final int firstBin;
+  final int bins;
+  final int columns;
+  final double startSec;
+  final double spanSec;
+  final Uint8List data;
+
+  double get endSec => startSec + spanSec;
+
+  /// 담은 주파수 대역(Hz): 첫 칸과 마지막 칸의 가운데.
+  double get loHz => firstBin * sampleRate / fftSize;
+  double get hiHz => (firstBin + bins - 1) * sampleRate / fftSize;
+
+  /// 칸 하나의 시간 폭(초).
+  double get secPerColumn => columns == 0 ? double.infinity : spanSec / columns;
+
+  /// 시간 [fromSec]..[toSec]와 주파수 [loHz]..[hiHz]가 모두 이 격자 안이다.
+  bool covers(double fromSec, double toSec, double lo, double hi) {
+    final slack = secPerColumn;
+    final binHz = sampleRate / fftSize;
+    return fromSec >= startSec - slack &&
+        toSec <= endSec + slack &&
+        lo >= loHz - binHz &&
+        hi <= hiHz + binHz;
   }
+
+  Future<ui.Image> toImage(int topLevel) => gridToImage(data, columns, bins, topLevel);
+}
+
+/// [data](칸 먼저, 낮은 주파수부터)를 색 그림으로. [top]이 가장 밝은 값이고 그 아래 [Spectrogram.rangeDb]까지 입힌다.
+Future<ui.Image> gridToImage(Uint8List data, int columns, int bins, int top) {
+  final span = Spectrogram.rangeDb / -Spectrogram.floorDb * 255; // 보일 폭을 값 단위로
+  final lut = colorTable(top - span, top.toDouble());
+  final rgba = Uint8List(columns * bins * 4);
+  for (var c = 0; c < columns; c++) {
+    for (var b = 0; b < bins; b++) {
+      final color = lut[data[c * bins + b]];
+      final o = ((bins - 1 - b) * columns + c) * 4;
+      rgba[o] = (color >> 16) & 0xff;
+      rgba[o + 1] = (color >> 8) & 0xff;
+      rgba[o + 2] = color & 0xff;
+      rgba[o + 3] = 0xff;
+    }
+  }
+  final done = Completer<ui.Image>();
+  ui.decodeImageFromPixels(rgba, columns, bins, ui.PixelFormat.rgba8888, done.complete);
+  return done.future;
 }
 
 // 어두운 바탕에서 밝아지는 색 (낮음 → 높음): 검정 → 남보라 → 자주 → 주황 → 연노랑.

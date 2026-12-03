@@ -147,6 +147,15 @@ impl Source {
         };
         Ok(())
     }
+
+    /// 프레임 번호 [frame]으로 옮긴다 ([seek]는 ms 단위라, 나머지 프레임은 더 버린다).
+    pub fn seek_frame(&mut self, frame: u64) -> Result<()> {
+        let rate = self.info.sample_rate as u64;
+        let ms = frame * 1000 / rate;
+        self.seek(ms)?;
+        self.skip_frames += frame - ms * rate / 1000;
+        Ok(())
+    }
 }
 
 /// 레지스트리의 짧은 이름(소문자)을 화면용으로 바꾼다.

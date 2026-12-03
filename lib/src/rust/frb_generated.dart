@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1610849875;
+  int get rustContentHash => -55226936;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -115,7 +115,24 @@ abstract class RustLibApi extends BaseApi {
     required String path,
   });
 
+  Future<EngineSpectrogramRange> crateApiPlayerComputeSpectrogramRange({
+    required String path,
+    required double startSec,
+    required double spanSec,
+    required int columns,
+    required int fftSize,
+    required double loHz,
+    required double hiHz,
+  });
+
   Future<EnginePeaks> crateApiPlayerComputeWaveform({required String path});
+
+  Future<EngineWaveRange> crateApiPlayerComputeWaveformRange({
+    required String path,
+    required double startSec,
+    required double spanSec,
+    required int columns,
+  });
 
   Future<void> crateApiPlayerInitApp();
 
@@ -434,6 +451,59 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "compute_spectrogram", argNames: ["path"]);
 
   @override
+  Future<EngineSpectrogramRange> crateApiPlayerComputeSpectrogramRange({
+    required String path,
+    required double startSec,
+    required double spanSec,
+    required int columns,
+    required int fftSize,
+    required double loHz,
+    required double hiHz,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          sse_encode_f_64(startSec, serializer);
+          sse_encode_f_64(spanSec, serializer);
+          sse_encode_u_32(columns, serializer);
+          sse_encode_u_32(fftSize, serializer);
+          sse_encode_f_32(loHz, serializer);
+          sse_encode_f_32(hiHz, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 11,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_engine_spectrogram_range,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiPlayerComputeSpectrogramRangeConstMeta,
+        argValues: [path, startSec, spanSec, columns, fftSize, loHz, hiHz],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerComputeSpectrogramRangeConstMeta =>
+      const TaskConstMeta(
+        debugName: "compute_spectrogram_range",
+        argNames: [
+          "path",
+          "startSec",
+          "spanSec",
+          "columns",
+          "fftSize",
+          "loHz",
+          "hiHz",
+        ],
+      );
+
+  @override
   Future<EnginePeaks> crateApiPlayerComputeWaveform({required String path}) {
     return handler.executeNormal(
       NormalTask(
@@ -443,7 +513,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 12,
             port: port_,
           );
         },
@@ -462,6 +532,45 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "compute_waveform", argNames: ["path"]);
 
   @override
+  Future<EngineWaveRange> crateApiPlayerComputeWaveformRange({
+    required String path,
+    required double startSec,
+    required double spanSec,
+    required int columns,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          sse_encode_f_64(startSec, serializer);
+          sse_encode_f_64(spanSec, serializer);
+          sse_encode_u_32(columns, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 13,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_engine_wave_range,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiPlayerComputeWaveformRangeConstMeta,
+        argValues: [path, startSec, spanSec, columns],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerComputeWaveformRangeConstMeta =>
+      const TaskConstMeta(
+        debugName: "compute_waveform_range",
+        argNames: ["path", "startSec", "spanSec", "columns"],
+      );
+
+  @override
   Future<void> crateApiPlayerInitApp() {
     return handler.executeNormal(
       NormalTask(
@@ -470,7 +579,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 14,
             port: port_,
           );
         },
@@ -602,6 +711,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EngineSpectrogramRange dco_decode_engine_spectrogram_range(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    return EngineSpectrogramRange(
+      sampleRate: dco_decode_u_32(arr[0]),
+      fftSize: dco_decode_u_32(arr[1]),
+      firstBin: dco_decode_u_32(arr[2]),
+      bins: dco_decode_u_32(arr[3]),
+      columns: dco_decode_u_32(arr[4]),
+      startSec: dco_decode_f_64(arr[5]),
+      spanSec: dco_decode_f_64(arr[6]),
+      data: dco_decode_list_prim_u_8_strict(arr[7]),
+    );
+  }
+
+  @protected
   EngineStatus dco_decode_engine_status(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -616,7 +743,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EngineWaveRange dco_decode_engine_wave_range(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return EngineWaveRange(
+      sampleRate: dco_decode_u_32(arr[0]),
+      startSec: dco_decode_f_64(arr[1]),
+      spanSec: dco_decode_f_64(arr[2]),
+      mins: dco_decode_list_prim_f_32_strict(arr[3]),
+      maxs: dco_decode_list_prim_f_32_strict(arr[4]),
+    );
+  }
+
+  @protected
   double dco_decode_f_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
+  double dco_decode_f_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as double;
   }
@@ -806,6 +954,31 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EngineSpectrogramRange sse_decode_engine_spectrogram_range(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_sampleRate = sse_decode_u_32(deserializer);
+    var var_fftSize = sse_decode_u_32(deserializer);
+    var var_firstBin = sse_decode_u_32(deserializer);
+    var var_bins = sse_decode_u_32(deserializer);
+    var var_columns = sse_decode_u_32(deserializer);
+    var var_startSec = sse_decode_f_64(deserializer);
+    var var_spanSec = sse_decode_f_64(deserializer);
+    var var_data = sse_decode_list_prim_u_8_strict(deserializer);
+    return EngineSpectrogramRange(
+      sampleRate: var_sampleRate,
+      fftSize: var_fftSize,
+      firstBin: var_firstBin,
+      bins: var_bins,
+      columns: var_columns,
+      startSec: var_startSec,
+      spanSec: var_spanSec,
+      data: var_data,
+    );
+  }
+
+  @protected
   EngineStatus sse_decode_engine_status(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_positionMs = sse_decode_u_32(deserializer);
@@ -821,9 +994,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EngineWaveRange sse_decode_engine_wave_range(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_sampleRate = sse_decode_u_32(deserializer);
+    var var_startSec = sse_decode_f_64(deserializer);
+    var var_spanSec = sse_decode_f_64(deserializer);
+    var var_mins = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_maxs = sse_decode_list_prim_f_32_strict(deserializer);
+    return EngineWaveRange(
+      sampleRate: var_sampleRate,
+      startSec: var_startSec,
+      spanSec: var_spanSec,
+      mins: var_mins,
+      maxs: var_maxs,
+    );
+  }
+
+  @protected
   double sse_decode_f_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getFloat32();
+  }
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getFloat64();
   }
 
   @protected
@@ -1016,6 +1212,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_engine_spectrogram_range(
+    EngineSpectrogramRange self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.sampleRate, serializer);
+    sse_encode_u_32(self.fftSize, serializer);
+    sse_encode_u_32(self.firstBin, serializer);
+    sse_encode_u_32(self.bins, serializer);
+    sse_encode_u_32(self.columns, serializer);
+    sse_encode_f_64(self.startSec, serializer);
+    sse_encode_f_64(self.spanSec, serializer);
+    sse_encode_list_prim_u_8_strict(self.data, serializer);
+  }
+
+  @protected
   void sse_encode_engine_status(EngineStatus self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self.positionMs, serializer);
@@ -1025,9 +1237,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_engine_wave_range(
+    EngineWaveRange self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.sampleRate, serializer);
+    sse_encode_f_64(self.startSec, serializer);
+    sse_encode_f_64(self.spanSec, serializer);
+    sse_encode_list_prim_f_32_strict(self.mins, serializer);
+    sse_encode_list_prim_f_32_strict(self.maxs, serializer);
+  }
+
+  @protected
   void sse_encode_f_32(double self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putFloat32(self);
+  }
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putFloat64(self);
   }
 
   @protected

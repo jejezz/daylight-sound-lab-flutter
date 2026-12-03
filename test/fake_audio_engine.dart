@@ -45,6 +45,48 @@ class FakeAudioEngine implements AudioEngine {
     return spectrogramResult ?? _grid();
   }
 
+  /// 확대 구간 요청 기록: (시작 초, 폭 초, 칸 수). 결과는 구간에 맞춘 톱니(파형)·기울기(스펙트로그램)다.
+  final waveformRangeRequests = <(double, double, int)>[];
+  final spectrogramRangeRequests = <({double start, double span, int columns, int fft, double lo, double hi})>[];
+
+  @override
+  Future<WaveformDetail> waveformRange(String path, {required double startSec, required double spanSec, required int columns}) async {
+    waveformRangeRequests.add((startSec, spanSec, columns));
+    final n = columns < 1 ? 1 : columns;
+    return WaveformDetail(
+      sampleRate: 44100,
+      startSec: startSec,
+      spanSec: spanSec,
+      mins: Float32List.fromList([for (var i = 0; i < n; i++) -0.5]),
+      maxs: Float32List.fromList([for (var i = 0; i < n; i++) 0.5]),
+    );
+  }
+
+  @override
+  Future<SpectrogramDetail> spectrogramRange(
+    String path, {
+    required double startSec,
+    required double spanSec,
+    required int columns,
+    required int fftSize,
+    required double loHz,
+    required double hiHz,
+  }) async {
+    spectrogramRangeRequests.add((start: startSec, span: spanSec, columns: columns, fft: fftSize, lo: loHz, hi: hiHz));
+    final firstBin = (loHz * fftSize / 44100).floor();
+    final bins = (hiHz * fftSize / 44100).ceil() - firstBin + 1;
+    return SpectrogramDetail(
+      sampleRate: 44100,
+      fftSize: fftSize,
+      firstBin: firstBin,
+      bins: bins,
+      columns: columns,
+      startSec: startSec,
+      spanSec: spanSec,
+      data: Uint8List(columns * bins),
+    );
+  }
+
   NoiseProfile? noiseProfileResult;
   String? noiseProfileError;
   final noiseProfileRequests = <String>[];

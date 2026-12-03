@@ -175,6 +175,36 @@ abstract final class AppIcons {
     IconData(0xe45b, fontFamily: _family),
     IconData(0xe45a, fontFamily: _family),
   );
+
+  /// `magnifyingGlassPlus`
+  static const zoomIn = AppIconData(
+    IconData(0xe311, fontFamily: _family),
+    IconData(0xe310, fontFamily: _family),
+  );
+
+  /// `magnifyingGlassMinus`
+  static const zoomOut = AppIconData(
+    IconData(0xe30f, fontFamily: _family),
+    IconData(0xe30e, fontFamily: _family),
+  );
+
+  /// `arrowsInLineHorizontal`
+  static const zoomFit = AppIconData(
+    IconData(0xe531, fontFamily: _family),
+    IconData(0xe530, fontFamily: _family),
+  );
+
+  /// `crosshairSimple`
+  static const follow = AppIconData(
+    IconData(0xe1d9, fontFamily: _family),
+    IconData(0xe1d8, fontFamily: _family),
+  );
+
+  /// `equalizer`
+  static const spectrogram = AppIconData(
+    IconData(0xebbd, fontFamily: _family),
+    IconData(0xebbc, fontFamily: _family),
+  );
 }
 
 /// Duotone 아이콘 하나. 크기와 색은 `Icon`처럼 주변 테마를 따른다.
