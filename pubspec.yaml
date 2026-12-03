@@ -57,6 +57,7 @@ dependencies:
   path_provider: ^2.1.6
   crypto: ^3.0.8
   archive: ^4.7.1
+  ffi: ^2.2.0
 
 dev_dependencies:
   flutter_test:

@@ -1164,4 +1164,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String archiveImportFailed(String message) {
     return 'Could not import: $message';
   }
+
+  @override
+  String get archiveImportCancelled => 'Import stopped';
 }

@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
+import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 
 /// 변경 기록 묶음(zip): 원본 하나의 변경본과 그 설정을 다른 컴퓨터로 옮긴다.
@@ -129,28 +131,121 @@ class BundleException implements Exception {
   String toString() => message;
 }
 
+/// [BundleCancel.cancel]로 멈췄다. 쓰던 파일은 지워졌다.
+class BundleCancelled implements Exception {
+  const BundleCancelled();
+
+  @override
+  String toString() => 'cancelled';
+}
+
+/// 묶음 쓰기·풀기를 멈추는 표. 일은 다른 isolate에서 쉬지 않고 돌아 메시지를 받지 못하므로, 두 쪽이 함께 보는
+/// 네이티브 메모리 한 바이트를 깃발로 쓴다 (쓰는 쪽이 1 MB마다 본다). 끝나면 [dispose]로 돌려준다.
+class BundleCancel {
+  BundleCancel() : _flag = calloc<Uint8>();
+
+  Pointer<Uint8>? _flag;
+  bool _cancelled = false;
+
+  bool get isCancelled => _cancelled;
+
+  /// 멈추라고 알린다 (이미 끝났으면 아무 일도 없다).
+  void cancel() {
+    _cancelled = true;
+    _flag?.value = 1;
+  }
+
+  /// 일이 끝난 뒤(그 Future를 기다린 뒤) 부른다.
+  void dispose() {
+    final f = _flag;
+    _flag = null;
+    if (f != null) calloc.free(f);
+  }
+
+  int? get _address => _flag?.address;
+}
+
+/// 쓰는 파일 핸들: 쓸 때마다 멈춤 깃발을 보고 쓴 바이트 수를 알린다.
+class _WatchedHandle extends AbstractFileHandle {
+  _WatchedHandle(String path, int? flagAddress, this._onWrite)
+    : _inner = FileHandle(path, mode: FileAccess.write),
+      _flag = flagAddress == null ? null : Pointer<Uint8>.fromAddress(flagAddress);
+
+  final FileHandle _inner;
+  final Pointer<Uint8>? _flag;
+  final void Function(int bytes) _onWrite;
+
+  @override
+  int get position => _inner.position;
+
+  @override
+  set position(int p) => _inner.position = p;
+
+  @override
+  int get length => _inner.length;
+
+  @override
+  bool get isOpen => _inner.isOpen;
+
+  @override
+  Future<void> close() => _inner.close();
+
+  @override
+  void closeSync() => _inner.closeSync();
+
+  @override
+  int readInto(Uint8List buffer, [int? length]) => _inner.readInto(buffer, length);
+
+  @override
+  void writeFromSync(List<int> buffer, [int start = 0, int? end]) {
+    if ((_flag?.value ?? 0) != 0) throw const BundleCancelled();
+    _inner.writeFromSync(buffer, start, end);
+    _onWrite((end ?? buffer.length) - start);
+  }
+}
+
+/// 쓴 바이트를 [total]에 견준 진행률로 보낸다 (0.5%마다 한 번).
+void Function(int) _progressSender(SendPort port, int total) {
+  var written = 0, sent = 0;
+  final step = total ~/ 200;
+  return (n) {
+    written += n;
+    if (total > 0 && written - sent >= step) {
+      sent = written;
+      port.send((written / total).clamp(0.0, 1.0));
+    }
+  };
+}
+
 /// [manifest]와 [files](항목 이름 → 디스크 경로)를 [dest]에 zip으로 쓴다. `<dest>.partial`에 쓰고 끝나면 이름을 바꾸므로
-/// 실패해도 반쯤 쓴 파일이나 기존 파일 손상이 없다. [onProgress]는 0..1 (파일 하나를 다 담을 때마다).
-Future<void> writeBundle(String dest, BundleManifest manifest, Map<String, String> files, {void Function(double)? onProgress}) {
+/// 실패하거나 [cancel]로 멈춰도([BundleCancelled]) 반쯤 쓴 파일이나 기존 파일 손상이 없다. [onProgress]는 0..1 (쓴 바이트).
+Future<void> writeBundle(
+  String dest,
+  BundleManifest manifest,
+  Map<String, String> files, {
+  void Function(double)? onProgress,
+  BundleCancel? cancel,
+}) {
   final json = const JsonEncoder.withIndent('  ').convert(manifest.toJson());
+  final flag = cancel?._address;
   return _withProgress(onProgress, (port) {
     final partial = '$dest.partial';
     final total = files.values.fold<int>(0, (a, f) => a + File(f).lengthSync());
-    var done = 0;
     final zip = ZipFileEncoder();
     try {
-      zip.create(partial, level: ZipFileEncoder.store);
+      zip.createWithStream(
+        OutputFileStream.withFileHandle(_WatchedHandle(partial, flag, _progressSender(port, total))),
+        level: ZipFileEncoder.store,
+      );
       zip.addArchiveFile(ArchiveFile.string(BundleManifest.entryName, json));
       for (final e in files.entries) {
-        final f = File(e.value);
-        zip.addFileSync(f, e.key, ZipFileEncoder.store);
-        done += f.lengthSync();
-        port.send(total == 0 ? 1.0 : done / total);
+        zip.addFileSync(File(e.value), e.key, ZipFileEncoder.store);
       }
       zip.closeSync();
       final out = File(partial);
       if (File(dest).existsSync()) File(dest).deleteSync();
       out.renameSync(dest);
+      port.send(1.0);
     } catch (_) {
       try {
         zip.closeSync();
@@ -189,45 +284,46 @@ Future<BundleManifest> readBundleManifest(String zip) => Isolate.run(() {
 });
 
 /// [zip]에서 [entries](항목 이름 → 풀 경로)를 푼다. 하나씩 `<경로>.partial`에 쓰고 이름을 바꾼다.
-/// 항목이 없으면 [BundleException] (그때까지 푼 파일은 지운다).
-Future<void> extractBundle(String zip, Map<String, String> entries, {void Function(double)? onProgress}) =>
-    _withProgress(onProgress, (port) {
-      final input = InputFileStream(zip);
-      final written = <String>[];
-      try {
-        final archive = ZipDecoder().decodeStream(input);
-        final found = {for (final name in entries.keys) name: archive.find(name)};
-        final missing = [
-          for (final e in found.entries)
-            if (e.value == null) e.key,
-        ];
-        if (missing.isNotEmpty) throw BundleException('missing in the bundle: ${missing.join(', ')}');
-        final total = found.values.fold<int>(0, (a, f) => a + f!.size);
-        var done = 0;
-        for (final e in entries.entries) {
-          final file = found[e.key]!;
-          final partial = '${e.value}.partial';
-          final out = OutputFileStream(partial);
-          try {
-            file.writeContent(out);
-          } finally {
-            out.closeSync();
-          }
-          File(partial).renameSync(e.value);
-          written.add(e.value);
-          done += file.size;
-          port.send(total == 0 ? 1.0 : done / total);
+/// 항목이 없으면 [BundleException], [cancel]로 멈추면 [BundleCancelled] (어느 쪽이든 그때까지 푼 파일은 지운다).
+Future<void> extractBundle(String zip, Map<String, String> entries, {void Function(double)? onProgress, BundleCancel? cancel}) {
+  final flag = cancel?._address;
+  return _withProgress(onProgress, (port) {
+    final input = InputFileStream(zip);
+    final written = <String>[];
+    try {
+      final archive = ZipDecoder().decodeStream(input);
+      final found = {for (final name in entries.keys) name: archive.find(name)};
+      final missing = [
+        for (final e in found.entries)
+          if (e.value == null) e.key,
+      ];
+      if (missing.isNotEmpty) throw BundleException('missing in the bundle: ${missing.join(', ')}');
+      final total = found.values.fold<int>(0, (a, f) => a + f!.size);
+      final progress = _progressSender(port, total);
+      for (final e in entries.entries) {
+        final file = found[e.key]!;
+        final partial = '${e.value}.partial';
+        final out = OutputFileStream.withFileHandle(_WatchedHandle(partial, flag, progress));
+        try {
+          file.writeContent(out);
+        } finally {
+          out.closeSync();
         }
-      } catch (_) {
-        for (final path in [...written, for (final p in entries.values) '$p.partial']) {
-          final f = File(path);
-          if (f.existsSync()) f.deleteSync();
-        }
-        rethrow;
-      } finally {
-        input.closeSync();
+        File(partial).renameSync(e.value);
+        written.add(e.value);
       }
-    });
+      port.send(1.0);
+    } catch (_) {
+      for (final path in [...written, for (final p in entries.values) '$p.partial']) {
+        final f = File(path);
+        if (f.existsSync()) f.deleteSync();
+      }
+      rethrow;
+    } finally {
+      input.closeSync();
+    }
+  });
+}
 
 /// 따로 둔 함수: isolate로 보내는 클로저가 [_withProgress]의 지역 변수(진행률 콜백 — 화면 상태와 DB까지 딸려 온다)를
 /// 함께 잡지 않게 한다.

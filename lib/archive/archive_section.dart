@@ -50,6 +50,9 @@ class _ArchiveSectionState extends State<ArchiveSection> {
   String? _busy;
   double _progress = 0;
 
+  /// 지금 하는 일을 멈추는 표 ([중지]).
+  BundleCancel? _cancel;
+
   /// 마지막으로 끝난 일의 결과 (오류면 [_statusError]).
   String? _status;
   bool _statusError = false;
@@ -74,6 +77,13 @@ class _ArchiveSectionState extends State<ArchiveSection> {
     return ok == true;
   }
 
+  @override
+  void dispose() {
+    // 설정 창을 닫으면 하던 일도 멈춘다 (표는 그 일이 끝난 뒤 [_run]이 돌려준다).
+    _cancel?.cancel();
+    super.dispose();
+  }
+
   void _done(String message, {bool error = false}) {
     if (!mounted) return;
     setState(() {
@@ -83,11 +93,22 @@ class _ArchiveSectionState extends State<ArchiveSection> {
     });
   }
 
-  void _start(String label) => setState(() {
-    _busy = label;
-    _progress = 0;
-    _status = null;
-  });
+  /// [label]을 진행 막대에 걸고 [work]를 멈출 수 있게 돌린다. 끝나면(멈춤·오류 포함) 표를 돌려준다.
+  Future<void> _run(String label, Future<void> Function(BundleCancel cancel) work) async {
+    final cancel = BundleCancel();
+    setState(() {
+      _busy = label;
+      _progress = 0;
+      _status = null;
+      _cancel = cancel;
+    });
+    try {
+      await work(cancel);
+    } finally {
+      if (identical(_cancel, cancel)) _cancel = null;
+      cancel.dispose();
+    }
+  }
 
   void _onProgress(double v) {
     if (mounted) setState(() => _progress = v);
@@ -104,46 +125,53 @@ class _ArchiveSectionState extends State<ArchiveSection> {
     var dest = await widget.pickSavePath(l10n.archiveBundleName(p.basenameWithoutExtension(name)));
     if (dest == null || !mounted) return;
     if (p.extension(dest).toLowerCase() != '.zip') dest = '$dest.zip';
-    _start(l10n.archiveExporting);
-    try {
-      await archive.exportSource(s.id, dest, includeSource: include, onProgress: _onProgress);
-      _done(l10n.archiveExported(dest));
-    } on BundleException catch (e) {
-      _done(l10n.archiveExportFailed(e.message), error: true);
-    } on FileSystemException catch (e) {
-      _done(l10n.archiveExportFailed(e.osError?.message ?? e.message), error: true);
-    } on Object catch (e) {
-      // 다른 isolate에서 온 뜻밖의 오류도 막대에 남겨 두지 않는다.
-      _done(l10n.archiveExportFailed('$e'), error: true);
-    }
+    final out = dest;
+    await _run(l10n.archiveExporting, (cancel) async {
+      try {
+        await archive.exportSource(s.id, out, includeSource: include, onProgress: _onProgress, cancel: cancel);
+        _done(l10n.archiveExported(out));
+      } on BundleCancelled {
+        _done(l10n.playerExportCancelled);
+      } on BundleException catch (e) {
+        _done(l10n.archiveExportFailed(e.message), error: true);
+      } on FileSystemException catch (e) {
+        _done(l10n.archiveExportFailed(e.osError?.message ?? e.message), error: true);
+      } on Object catch (e) {
+        // 다른 isolate에서 온 뜻밖의 오류도 막대에 남겨 두지 않는다.
+        _done(l10n.archiveExportFailed('$e'), error: true);
+      }
+    });
   }
 
   Future<void> _import() async {
     final l10n = AppLocalizations.of(context);
     final zip = await widget.pickZip();
     if (zip == null || !mounted) return;
-    _start(l10n.archiveImporting);
-    try {
-      final r = await archive.importBundle(zip, onProgress: _onProgress);
-      _done(
-        [
-          l10n.archiveImported(r.sourceName, r.added),
-          if (r.skipped > 0) l10n.archiveImportSkipped(r.skipped),
-          if (r.extractedSource != null)
-            l10n.archiveImportExtracted(r.extractedSource!)
-          else if (r.sourcePath != null)
-            l10n.archiveImportLinked(r.sourcePath!)
-          else
-            l10n.archiveImportNoSource,
-        ].join('\n'),
-      );
-    } on BundleException catch (e) {
-      _done(l10n.archiveImportFailed(e.message), error: true);
-    } on FileSystemException catch (e) {
-      _done(l10n.archiveImportFailed(e.osError?.message ?? e.message), error: true);
-    } on Object catch (e) {
-      _done(l10n.archiveImportFailed('$e'), error: true);
-    }
+    await _run(l10n.archiveImporting, (cancel) async {
+      try {
+        final r = await archive.importBundle(zip, onProgress: _onProgress, cancel: cancel);
+        _done(
+          [
+            l10n.archiveImported(r.sourceName, r.added),
+            if (r.skipped > 0) l10n.archiveImportSkipped(r.skipped),
+            if (r.extractedSource != null)
+              l10n.archiveImportExtracted(r.extractedSource!)
+            else if (r.sourcePath != null)
+              l10n.archiveImportLinked(r.sourcePath!)
+            else
+              l10n.archiveImportNoSource,
+          ].join('\n'),
+        );
+      } on BundleCancelled {
+        _done(l10n.archiveImportCancelled);
+      } on BundleException catch (e) {
+        _done(l10n.archiveImportFailed(e.message), error: true);
+      } on FileSystemException catch (e) {
+        _done(l10n.archiveImportFailed(e.osError?.message ?? e.message), error: true);
+      } on Object catch (e) {
+        _done(l10n.archiveImportFailed('$e'), error: true);
+      }
+    });
   }
 
   Future<void> _setLimit(int? gb) async {
@@ -216,8 +244,18 @@ class _ArchiveSectionState extends State<ArchiveSection> {
             Text(l10n.archiveLimitHint, style: muted),
             if (busy) ...[
               const SizedBox(height: AppSpacing.sm),
-              Text('${_busy!} ${(_progress * 100).round()}%', key: const ValueKey('archiveBusy'), style: muted),
-              const SizedBox(height: AppSpacing.xs),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('${_busy!} ${(_progress * 100).round()}%', key: const ValueKey('archiveBusy'), style: muted),
+                  ),
+                  TextButton(
+                    key: const ValueKey('archiveStop'),
+                    onPressed: _cancel == null || _cancel!.isCancelled ? null : () => setState(() => _cancel!.cancel()),
+                    child: Text(l10n.playerExportStop),
+                  ),
+                ],
+              ),
               LinearProgressIndicator(key: const ValueKey('archiveProgress'), value: _progress),
             ],
             if (_status != null) ...[

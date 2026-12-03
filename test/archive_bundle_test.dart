@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
 import 'package:daylight_sound_lab/archive/archive_section.dart';
@@ -145,6 +146,67 @@ void main() {
     enc2.closeSync();
     await expectLater(there.importBundle(newer), throwsA(isA<BundleException>().having((e) => e.message, 'message', contains('newer'))));
     expect(there.sources(), isEmpty);
+  });
+
+  test('a stopped export leaves nothing behind, not even over an older bundle', () async {
+    await addEdit(here, original, 1);
+    final zip = p.join(tmp.path, 'out', 'take edits.zip');
+    write('out/take edits.zip', [1, 2, 3]);
+    final cancel = BundleCancel()..cancel();
+    await expectLater(
+      here.exportSource(here.sources().single.id, zip, includeSource: true, cancel: cancel),
+      throwsA(isA<BundleCancelled>()),
+    );
+    cancel.dispose();
+    expect(File(zip).readAsBytesSync(), [1, 2, 3], reason: 'the old file is untouched');
+    expect(File('$zip.partial').existsSync(), isFalse);
+  });
+
+  test('an export can be stopped part way through a large file', () async {
+    final big = write('music/long.wav', Uint8List(64 << 20)..fillRange(0, 64 << 20, 7)).path;
+    await addEdit(here, big, 1);
+    final zip = p.join(tmp.path, 'long edits.zip');
+    final cancel = BundleCancel();
+    final progress = <double>[];
+    await expectLater(
+      here.exportSource(
+        here.sources().single.id,
+        zip,
+        includeSource: true,
+        cancel: cancel,
+        onProgress: (v) {
+          progress.add(v);
+          cancel.cancel();
+        },
+      ),
+      throwsA(isA<BundleCancelled>()),
+    );
+    cancel.dispose();
+    expect(progress, isNotEmpty);
+    expect(progress.last, lessThan(1.0));
+    expect(File(zip).existsSync(), isFalse);
+    expect(File('$zip.partial').existsSync(), isFalse);
+  });
+
+  test('a stopped import adds nothing and removes the original it was unpacking', () async {
+    await addEdit(here, original, 1);
+    final zip = await exportHere(includeSource: true);
+    final cancel = BundleCancel()..cancel();
+    await expectLater(there.importBundle(zip, cancel: cancel), throwsA(isA<BundleCancelled>()));
+    cancel.dispose();
+    expect(there.sources(), isEmpty);
+    expect(Directory(p.dirname(zip)).listSync().map((f) => p.basename(f.path)), ['take edits.zip']);
+
+    // 이 컴퓨터에 원본이 있어 변경본만 풀다가 멈춰도 기록은 그대로다.
+    final copy = File(original).copySync(p.join(tmp.path, 'copy.wav')).path;
+    there.lookup(copy);
+    final cancel2 = BundleCancel()..cancel();
+    final noSource = p.join(tmp.path, 'no source.zip');
+    await here.exportSource(here.sources().single.id, noSource);
+    await expectLater(there.importBundle(noSource, cancel: cancel2), throwsA(isA<BundleCancelled>()));
+    cancel2.dispose();
+    expect(there.lookup(copy), isEmpty);
+    expect(there.usedBytes, 0);
   });
 
   test('over the size limit, the originals edited longest ago go first and the open one stays', () async {

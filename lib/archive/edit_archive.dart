@@ -9,7 +9,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../player/filter_model.dart';
 import 'edit_bundle.dart';
 
-export 'edit_bundle.dart' show BundleException;
+export 'edit_bundle.dart' show BundleCancel, BundleCancelled, BundleException;
 
 /// 보관함에 남은 변경본 하나.
 @immutable
@@ -353,7 +353,14 @@ class EditArchive extends ChangeNotifier {
   // ── 다른 컴퓨터로 옮기기 (zip 묶음, edit_bundle.dart) ──
 
   /// 원본 [sourceId]의 변경 기록을 [dest]에 zip으로 묶는다. [includeSource]면 원본 파일도 담는다 (원본이 그 자리에 있을 때).
-  Future<void> exportSource(int sourceId, String dest, {bool includeSource = false, void Function(double)? onProgress}) async {
+  /// [cancel]로 멈추면 [BundleCancelled]이고 [dest]에는 아무것도 남지 않는다.
+  Future<void> exportSource(
+    int sourceId,
+    String dest, {
+    bool includeSource = false,
+    void Function(double)? onProgress,
+    BundleCancel? cancel,
+  }) async {
     final s = _db.select('SELECT path, path_key, size, fingerprint FROM sources WHERE id = ?', [sourceId]);
     if (s.isEmpty) throw const BundleException('nothing to export');
     final src = s.first;
@@ -392,13 +399,14 @@ class EditArchive extends ChangeNotifier {
       sourceEntry: sourceEntry,
       edits: edits,
     );
-    return writeBundle(dest, manifest, files, onProgress: onProgress);
+    return writeBundle(dest, manifest, files, onProgress: onProgress, cancel: cancel);
   }
 
   /// [zip] 묶음을 들여온다. 같은 원본(크기·지문)이 이미 있으면 그 기록 뒤에 붙이고(같은 칸은 건너뛴다), 없으면 새로 적는다.
   /// 묶음에 원본이 들어 있고 이 컴퓨터에 그 원본이 없으면 zip 옆 폴더에 풀어 연결한다.
   /// 원본이 없으면 기록만 들여오고, 나중에 같은 파일을 열면 지문으로 찾아 이어진다.
-  Future<BundleImport> importBundle(String zip, {void Function(double)? onProgress}) async {
+  /// [cancel]로 멈추면 [BundleCancelled]이고 아무것도 들여오지 않는다 (풀던 원본·변경본은 지운다).
+  Future<BundleImport> importBundle(String zip, {void Function(double)? onProgress, BundleCancel? cancel}) async {
     final m = await readBundleManifest(zip);
     // 이미 아는 원본인가 (경로가 있든 없든 지문으로).
     final known = _db.select('SELECT id, path, path_key FROM sources WHERE size = ? AND fingerprint = ?', [m.size, m.fingerprint]);
@@ -416,7 +424,7 @@ class EditArchive extends ChangeNotifier {
         localPath = same.path;
       } else {
         extracted = _uniquePath(dir, m.sourceName);
-        await extractBundle(zip, {m.sourceEntry!: extracted}, onProgress: (f) => onProgress?.call(f * 0.5));
+        await extractBundle(zip, {m.sourceEntry!: extracted}, onProgress: (f) => onProgress?.call(f * 0.5), cancel: cancel);
         localPath = extracted;
       }
     }
@@ -447,7 +455,22 @@ class EditArchive extends ChangeNotifier {
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final targets = {for (final (i, e) in fresh.indexed) e.entry: p.join(dir.path, 'edit-$stamp-$i.wav')};
     if (fresh.isNotEmpty) {
-      await extractBundle(zip, targets, onProgress: (f) => onProgress?.call(extracted == null ? f : 0.5 + f * 0.5));
+      try {
+        await extractBundle(
+          zip,
+          targets,
+          onProgress: (f) => onProgress?.call(extracted == null ? f : 0.5 + f * 0.5),
+          cancel: cancel,
+        );
+      } catch (_) {
+        // 변경본을 풀지 못했으면(멈춤 포함) 방금 푼 원본과 그 때문에 생긴 빈 기록도 걷어 낸다.
+        if (extracted != null) {
+          final f = File(extracted);
+          if (f.existsSync()) f.deleteSync();
+        }
+        _dropIfEmpty(id);
+        rethrow;
+      }
     }
     for (final e in fresh) {
       _db.execute(
