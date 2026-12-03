@@ -382,9 +382,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerSpectrogramTitle => 'Spectrogram';
 
   @override
-  String get playerHintTime => 'Wheel zoom · Shift+wheel pan';
+  String get playerHintTime =>
+      'Wheel zoom · Shift+wheel pan · Shift+drag to select';
 
   @override
   String get playerHintFreq =>
-      'Wheel time zoom · Alt+wheel frequency zoom · Shift+wheel pan';
+      'Wheel time zoom · Alt+wheel frequency zoom · Shift+wheel pan · Shift+drag to select';
+
+  @override
+  String playerSelectionLength(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get playerSelectionPlay => 'Play selection';
+
+  @override
+  String get playerSelectionLoop => 'Loop selection';
+
+  @override
+  String get playerSelectionAsNoise => 'Use as noise';
+
+  @override
+  String get playerSelectionClear => 'Clear selection';
+
+  @override
+  String get playerNoiseFromSelection => 'Based on your selection';
+
+  @override
+  String get playerNoiseAuto => 'Back to automatic';
+
+  @override
+  String get playerNoiseRangeFailed =>
+      'The selection is too short or silent. Pick a longer stretch that has only noise.';
 }

@@ -42,13 +42,17 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     보이는 범위 앞뒤·위아래 반 화면씩 더 재서(밀어도 다시 안 잰다) 손을 뗀 뒤 180 ms 뒤에 한 번 부르고, 오는 동안은 기존 격자를
     늘려 그린다. 스펙트로그램 FFT 창은 주파수 배율에 따라 2048→16384로 길어진다(`SpectrogramView.fftFor`). 파형은 칸이 화소보다
     2배 넘게 드물면(프레임 단위) 샘플을 선으로 잇고 점을 찍는다. 가리킨 곳에는 시간(·주파수·dB) 읽기값이 뜬다.
-    아직 없는 것: 세로(진폭) 확대, 로그 주파수 축, FFT 크기·창 함수 직접 선택, 구간 선택.
+    구간 선택: Shift+끌기(`zoom_surface.dart`, 누른 지점이 시작점)로 `lib/player/selection.dart`의 `SelectionRange`(0..1 비율)를 정하고
+    두 그림에 옅게 칠한다. 카드 아래 `SelectionBar`에서 구간 재생·반복(Dart가 50 ms 폴링으로 끝에 닿으면 시작으로 seek — Rust 쪽 정밀
+    반복은 아직 없다)·"노이즈로 사용"(`compute_noise_profile_range` → 그 구간의 창 전체 평균 전력, 한 창(1024프레임)보다 짧거나 무음이면
+    오류)·해제. 노이즈 기준이 선택 구간이면 노이즈 줄에 "선택한 구간 기준 [자동으로]"가 뜬다.
+    아직 없는 것: 세로(진폭) 확대, 로그 주파수 축, FFT 크기·창 함수 직접 선택, 선택 구간 끝 끌어 조절, Rust 쪽 정밀 반복.
   - 노이즈 감소: `rust/src/engine/denoise.rs`. `estimate`(`compute_noise_profile`, 재생과 따로 `Future`)가 에너지 하위 10%의 가장
     조용한 창(1024, 디지털 무음 제외)을 노이즈로 보고 칸별 평균 전력(513개)을 구한다. `Denoiser`는 디코더 스레드에서 리샘플 앞에
     스트리밍 STFT(제곱근 Hann, 50% 겹침)로 스펙트럼 감산을 건다(과감산 α=1+2s, 바닥 -(6+24s) dB, 이득은 주파수·시간으로 평활).
     `AudioPlayer.set_noise_reduction(전력, 강도)`(빈 배열이면 끔)는 `Command::Denoise`를 보내고 디코더가 지금 위치로 다시 탐색해
     버퍼를 새로 채운다(잠깐 끊긴다). 프로파일은 Dart가 들고 있다가 켤 때마다 넘긴다. 스펙트로그램·파형은 원본 그대로다.
-    프로파일을 잘 뽑으려면 파일에 노이즈만 있는 구간이 있어야 하며, 없으면 덜 줄인다(구간을 직접 고르는 기능은 아직 없다).
+    프로파일을 잘 뽑으려면 파일에 노이즈만 있는 구간이 있어야 하며, 없으면 덜 줄인다(구간을 직접 고르려면 Shift+끌기로 선택 → "노이즈로 사용").
   - 시간은 API에서 ms 단위 u32다(Dart `int`). 화면은 `lib/player/audio_engine.dart` 인터페이스만 보고,
     위젯 테스트는 `test/fake_audio_engine.dart`를 쓴다.
   - 테스트: `cd rust && cargo test`(장치 불필요), 실제 장치 재생은 `cargo test -- --ignored`.

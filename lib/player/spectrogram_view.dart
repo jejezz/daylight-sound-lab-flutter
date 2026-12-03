@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import 'audio_engine.dart';
 import 'axis_ticks.dart';
 import 'spectrogram.dart';
+import 'selection.dart';
 import 'view_range.dart';
 import 'zoom_surface.dart';
 
@@ -37,10 +38,14 @@ class SpectrogramView extends StatefulWidget {
     this.height,
     this.semanticLabel,
     this.hint,
+    this.selection,
   });
 
   /// 마우스를 올렸을 때 구석에 뜨는 조작 안내.
   final String? hint;
+
+  /// Shift+끌기로 고르는 구간 (null이면 선택 없음).
+  final SelectionRange? selection;
   final Spectrogram spectrogram;
   final ViewRange view;
   final double fraction;
@@ -218,6 +223,7 @@ class _SpectrogramViewState extends State<SpectrogramView> {
           semanticLabel: widget.semanticLabel,
           readout: _readout,
           hint: widget.hint,
+          selection: widget.selection,
           builder: (context, size, play) {
             if ((size.width - _size.width).abs() > 0.5 || (size.height - _size.height).abs() > 0.5) {
               _size = size;

@@ -9,6 +9,7 @@ import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 import '../window/focus_tint.dart';
 import 'audio_engine.dart';
+import 'selection.dart';
 import 'spectrogram.dart';
 import 'spectrogram_view.dart';
 import 'view_range.dart';
@@ -69,6 +70,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// 파형·스펙트로그램이 함께 보는 확대 범위. 길이를 알면 만든다 (배율 1.0 = 전체).
   ViewRange? _view;
 
+  /// Shift+끌기로 고른 구간. 반복·노이즈 기준으로 쓴다.
+  final _selection = SelectionRange();
+
   /// 재생 위치가 화면 끝을 넘어가면 따라간다. 직접 옮겨 둔 화면은 되돌리지 않는다 (넘어가는 순간에만).
   bool _follow = true;
   bool _playheadInView = true;
@@ -78,6 +82,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _noiseMeasuring = false;
   bool _noiseFailed = false;
   double _noiseStrength = 0.5;
+
+  /// 프로파일을 사용자가 고른 구간에서 쟀다 (아니면 파일에서 자동으로).
+  bool _noiseFromSelection = false;
+  bool _noiseRangeFailed = false;
   NoiseProfile? _noiseProfile;
 
   @override
@@ -176,7 +184,74 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (status != null && status != _status && mounted) {
       setState(() => _status = status);
     }
-    if (status != null) _followPlayhead(status);
+    if (status != null) {
+      _followPlayhead(status);
+      _loopSelection(status);
+    }
+  }
+
+  /// 구간 반복: 재생 위치가 구간 끝에 닿으면 시작으로 되돌린다 (위치를 50 ms마다 읽으므로 끝이 그만큼 번질 수 있다).
+  void _loopSelection(PlaybackStatus status) {
+    final d = _duration;
+    if (!_selection.loop || _selection.isEmpty || !status.playing || d == null || d.inMicroseconds <= 0) return;
+    final f = status.position.inMicroseconds / d.inMicroseconds;
+    if (f >= _selection.end) _seekFraction(_selection.start);
+  }
+
+  void _seekFraction(double f) {
+    final d = _duration;
+    if (d == null) return;
+    _seek(Duration(microseconds: (f * d.inMicroseconds).round()));
+  }
+
+  /// 구간 재생: 구간 시작으로 가서 재생한다.
+  void _playSelection() {
+    if (_selection.isEmpty) return;
+    _seekFraction(_selection.start);
+    _session?.play();
+    _refresh();
+  }
+
+  /// 고른 구간을 노이즈로 쓴다: 그 구간에서 프로파일을 새로 재서 켜고 건다.
+  Future<void> _useSelectionAsNoise() async {
+    final d = _duration;
+    if (_selection.isEmpty || d == null || _noiseMeasuring) return;
+    final secs = d.inMicroseconds / 1e6;
+    final from = _selection.start * secs, span = _selection.length * secs;
+    setState(() {
+      _noiseMeasuring = true;
+      _noiseRangeFailed = false;
+    });
+    try {
+      final p = await widget.engine.noiseProfileRange(widget.path, startSec: from, spanSec: span);
+      if (!mounted) return;
+      setState(() {
+        _noiseProfile = p;
+        _noiseFromSelection = true;
+        _noiseOn = true;
+        _noiseFailed = false;
+        _noiseMeasuring = false;
+      });
+      _applyNoiseReduction();
+    } on AudioOpenException {
+      if (mounted) {
+        setState(() {
+          _noiseMeasuring = false;
+          _noiseRangeFailed = true;
+        });
+      }
+    }
+  }
+
+  /// 선택 구간 기준을 버리고 파일에서 자동으로 다시 잰다.
+  void _resetNoiseToAuto() {
+    setState(() {
+      _noiseProfile = null;
+      _noiseFromSelection = false;
+      _noiseRangeFailed = false;
+      _noiseOn = false;
+    });
+    _setNoiseReduction(true);
   }
 
   /// 확대해 보는 중에 재생 위치가 화면 오른쪽 끝을 넘어가면 그 지점부터 다음 화면을 보인다.
@@ -200,6 +275,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void dispose() {
     _view?.dispose();
+    _selection.dispose();
     _poll?.cancel();
     _session?.dispose();
     super.dispose();
@@ -278,6 +354,41 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
+  /// 노이즈 줄의 상태 칸: 재는 중 · 오류 · 선택 구간 기준([자동으로]) 가운데 하나, 아니면 빈 칸.
+  Widget _noiseStatus(AppLocalizations l10n, ThemeData theme, ColorScheme scheme) {
+    final muted = theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
+    final error = theme.textTheme.bodyMedium?.copyWith(color: scheme.error);
+    if (_noiseMeasuring) {
+      return Row(
+        children: [
+          const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+          const SizedBox(width: AppSpacing.sm),
+          Flexible(child: Text(l10n.playerNoiseAnalyzing, key: const ValueKey('noiseMeasuring'), style: muted, overflow: TextOverflow.ellipsis)),
+        ],
+      );
+    }
+    if (_noiseRangeFailed) {
+      return Text(l10n.playerNoiseRangeFailed, key: const ValueKey('noiseRangeFailed'), style: error, maxLines: 2, overflow: TextOverflow.ellipsis);
+    }
+    if (_noiseFailed) {
+      return Text(l10n.playerNoiseFailed, key: const ValueKey('noiseFailed'), style: error, maxLines: 2, overflow: TextOverflow.ellipsis);
+    }
+    if (_noiseFromSelection) {
+      return Row(
+        children: [
+          Flexible(child: Text(l10n.playerNoiseFromSelection, key: const ValueKey('noiseFromSelection'), style: muted, overflow: TextOverflow.ellipsis)),
+          TextButton(
+            key: const ValueKey('noiseAuto'),
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+            onPressed: _resetNoiseToAuto,
+            child: Text(l10n.playerNoiseAuto),
+          ),
+        ],
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
   /// 노이즈 감소 스위치와 강도. 켜면 파일의 가장 조용한 구간을 노이즈로 재고, 재생 소리에만 건다.
   Widget _noiseControl(AppLocalizations l10n, ThemeData theme, ColorScheme scheme) {
     return Padding(
@@ -295,16 +406,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
               const SizedBox(width: AppSpacing.sm),
               Text(l10n.playerNoiseReduction, style: theme.textTheme.titleMedium),
               const SizedBox(width: AppSpacing.md),
-              if (_noiseMeasuring) ...[
-                const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  l10n.playerNoiseAnalyzing,
-                  key: const ValueKey('noiseMeasuring'),
-                  style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-              ],
-              const Spacer(),
+              // 상태는 한 칸에 번갈아 보인다: 줄이 늘고 줄어 화면이 출렁이지 않게 한다.
+              Expanded(child: Align(alignment: Alignment.centerLeft, child: _noiseStatus(l10n, theme, scheme))),
               Text(l10n.playerNoiseStrength, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
               SizedBox(
                 width: 160,
@@ -320,12 +423,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ),
             ],
           ),
-          if (_noiseFailed)
-            Text(
-              l10n.playerNoiseFailed,
-              key: const ValueKey('noiseFailed'),
-              style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error),
-            ),
         ],
       ),
     );
@@ -439,6 +536,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               fraction: (positionMs / maxMs).clamp(0.0, 1.0),
                               semanticLabel: l10n.playerWaveform,
                               hint: l10n.playerHintTime,
+                              selection: _selection,
                               onScrub: (f) => setState(() => _dragMs = f * maxMs),
                               onSeek: seekFraction,
                               loadDetail: (start, span, cols) =>
@@ -476,6 +574,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               fraction: (positionMs / maxMs).clamp(0.0, 1.0),
                               semanticLabel: l10n.playerSpectrogram,
                               hint: l10n.playerHintFreq,
+                              selection: _selection,
                               onScrub: (f) => setState(() => _dragMs = f * maxMs),
                               onSeek: seekFraction,
                               loadDetail: (start, span, cols, fft, lo, hi) => widget.engine.spectrogramRange(
@@ -498,6 +597,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     fill(SpectrogramPlaceholder(key: const ValueKey('spectrogramPending'), height: expand ? null : 150), 3),
                   inset(TimeScrollbar(view: view)),
                   const SizedBox(height: AppSpacing.sm),
+                  SelectionBar(
+                    selection: _selection,
+                    durationSec: maxMs / 1000,
+                    noiseBusy: _noiseMeasuring,
+                    onPlay: _playSelection,
+                    onUseAsNoise: _useSelectionAsNoise,
+                  ),
                 ],
               ),
             ),

@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'selection.dart';
 import 'view_range.dart';
 
 /// 파형·스펙트로그램이 함께 쓰는 확대 조작 면: 휠·트랙패드로 확대/이동, 눌러서 이동(끌면 놓을 때 한 번), 가리킨 곳의 읽기값.
@@ -19,6 +20,7 @@ class ZoomSurface extends StatefulWidget {
     required this.onSeek,
     required this.builder,
     this.onScrub,
+    this.selection,
     this.frequency = false,
     this.readout,
     this.hint,
@@ -34,6 +36,9 @@ class ZoomSurface extends StatefulWidget {
   final double fraction;
   final ValueChanged<double> onSeek;
   final ValueChanged<double>? onScrub;
+
+  /// Shift+끌기로 고르는 구간. 있으면 이 면에 칠해 보인다.
+  final SelectionRange? selection;
 
   /// 주파수 축 확대를 받는다 (스펙트로그램).
   final bool frequency;
@@ -51,6 +56,10 @@ class ZoomSurface extends StatefulWidget {
 
 class _ZoomSurfaceState extends State<ZoomSurface> {
   double? _drag;
+  double? _selectAnchor;
+
+  /// 누른 지점: 끌기로 인식되기까지 움직인 거리만큼 선택이 밀리지 않게 시작점으로 쓴다.
+  double? _downDx;
   Offset? _hover;
   Size _size = Size.zero;
   double _lastScale = 1;
@@ -121,20 +130,57 @@ class _ZoomSurfaceState extends State<ZoomSurface> {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (d) => widget.onSeek(_toFraction(d.localPosition.dx)),
-                onHorizontalDragStart: (d) => _scrub(_toFraction(d.localPosition.dx)),
-                onHorizontalDragUpdate: (d) => _scrub(_toFraction(d.localPosition.dx)),
+                // Shift를 누르고 끌면 구간 선택, 그냥 끌면 위치 이동.
+                onHorizontalDragDown: (d) => _downDx = d.localPosition.dx,
+                onHorizontalDragStart: (d) {
+                  final f = _toFraction(d.localPosition.dx);
+                  if (widget.selection != null && HardwareKeyboard.instance.isShiftPressed) {
+                    _selectAnchor = _toFraction(_downDx ?? d.localPosition.dx);
+                    widget.selection!.set(_selectAnchor!, f);
+                  } else {
+                    _scrub(f);
+                  }
+                },
+                onHorizontalDragUpdate: (d) {
+                  final f = _toFraction(d.localPosition.dx);
+                  final a = _selectAnchor;
+                  if (a != null) {
+                    widget.selection!.set(a, f);
+                  } else {
+                    _scrub(f);
+                  }
+                },
                 onHorizontalDragEnd: (_) {
+                  if (_selectAnchor != null) {
+                    _selectAnchor = null;
+                    return;
+                  }
                   final f = _drag;
                   setState(() => _drag = null);
                   if (f != null) widget.onSeek(f);
                 },
-                onHorizontalDragCancel: () => setState(() => _drag = null),
+                onHorizontalDragCancel: () {
+                  _selectAnchor = null;
+                  setState(() => _drag = null);
+                },
                 child: AnimatedBuilder(
-                  animation: _view,
+                  animation: Listenable.merge([_view, widget.selection]),
                   builder: (context, _) => Stack(
                     fit: StackFit.passthrough,
                     children: [
                       widget.builder(context, _size, _drag ?? widget.fraction),
+                      if (widget.selection != null && !widget.selection!.isEmpty)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              painter: _SelectionPainter(
+                                from: (widget.selection!.start - _view.start) / _view.span,
+                                to: (widget.selection!.end - _view.start) / _view.span,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                        ),
                       if (_hover != null && widget.readout != null) _hoverLayer(context),
                     ],
                   ),
@@ -191,4 +237,27 @@ class _ZoomSurfaceState extends State<ZoomSurface> {
       ),
     );
   }
+}
+
+/// 고른 구간을 옅게 칠하고 양 끝에 선을 긋는다 ([from]·[to]는 화면 폭에 대한 비율, 화면 밖이면 잘린다).
+class _SelectionPainter extends CustomPainter {
+  _SelectionPainter({required this.from, required this.to, required this.color});
+
+  final double from, to;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (to < 0 || from > 1) return;
+    final x0 = from.clamp(0.0, 1.0) * size.width, x1 = to.clamp(0.0, 1.0) * size.width;
+    canvas.drawRect(Rect.fromLTRB(x0, 0, x1, size.height), Paint()..color = color.withValues(alpha: 0.22));
+    final edge = Paint()
+      ..color = color
+      ..strokeWidth = 2;
+    if (from >= 0 && from <= 1) canvas.drawLine(Offset(x0, 0), Offset(x0, size.height), edge);
+    if (to >= 0 && to <= 1) canvas.drawLine(Offset(x1, 0), Offset(x1, size.height), edge);
+  }
+
+  @override
+  bool shouldRepaint(_SelectionPainter old) => old.from != from || old.to != to || old.color != color;
 }

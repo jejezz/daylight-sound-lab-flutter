@@ -250,6 +250,21 @@
   "playerFollow": "재생 위치 따라가기",
   "playerWaveformTitle": "파형",
   "playerSpectrogramTitle": "스펙트로그램",
-  "playerHintTime": "휠 확대 · Shift+휠 이동",
-  "playerHintFreq": "휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동"
+  "playerHintTime": "휠 확대 · Shift+휠 이동 · Shift+끌기 구간 선택",
+  "playerHintFreq": "휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동 · Shift+끌기 구간 선택",
+  "playerSelectionLength": "{seconds}초",
+  "@playerSelectionLength": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "playerSelectionPlay": "구간 재생",
+  "playerSelectionLoop": "구간 반복",
+  "playerSelectionAsNoise": "노이즈로 사용",
+  "playerSelectionClear": "선택 해제",
+  "playerNoiseFromSelection": "선택한 구간 기준",
+  "playerNoiseAuto": "자동으로",
+  "playerNoiseRangeFailed": "선택한 구간이 너무 짧거나 소리가 없어요. 노이즈만 있는 구간을 더 길게 골라 보세요."
 }

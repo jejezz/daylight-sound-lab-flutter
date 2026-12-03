@@ -112,6 +112,10 @@ abstract interface class AudioEngine {
   /// 파일에서 가장 조용한 구간을 노이즈로 보고 프로파일을 잰다 (파일을 끝까지 읽는다).
   /// 소리가 없거나 읽을 수 없으면 [AudioOpenException].
   Future<NoiseProfile> noiseProfile(String path);
+
+  /// 사용자가 고른 구간([startSec]부터 [spanSec]초)을 노이즈로 보고 프로파일을 잰다.
+  /// 한 창(약 1024프레임)보다 짧거나 소리가 없으면 [AudioOpenException].
+  Future<NoiseProfile> noiseProfileRange(String path, {required double startSec, required double spanSec});
 }
 
 class AudioOpenException implements Exception {
