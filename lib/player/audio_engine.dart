@@ -80,6 +80,17 @@ abstract interface class PlaybackSession {
   void dispose();
 }
 
+/// 내보내기 결과.
+@immutable
+class ExportResult {
+  const ExportResult({required this.duration, required this.sampleRate, required this.channels, required this.bytes});
+
+  final Duration duration;
+  final int sampleRate;
+  final int channels;
+  final int bytes;
+}
+
 /// 오디오 엔진. 실제 구현은 Rust([RustAudioEngine]), 테스트는 가짜를 쓴다.
 abstract interface class AudioEngine {
   /// 파일을 열고 출력 장치를 준비한다. 재생은 [PlaybackSession.play]로 시작한다.
@@ -116,6 +127,19 @@ abstract interface class AudioEngine {
   /// 사용자가 고른 구간([startSec]부터 [spanSec]초)을 노이즈로 보고 프로파일을 잰다.
   /// 한 창(약 1024프레임)보다 짧거나 소리가 없으면 [AudioOpenException].
   Future<NoiseProfile> noiseProfileRange(String path, {required double startSec, required double spanSec});
+
+  /// [path]의 소리(또는 [startSec]부터 [spanSec]초, [spanSec] <= 0이면 끝까지)를 [dest] WAV로 쓴다.
+  /// [bits]는 16·24(정수 PCM)·32(float). [noise]가 있으면 재생과 같은 노이즈 감소를 [strength]로 건다.
+  /// 끝나기 전에는 [dest]에 아무것도 쓰지 않는다. 쓸 수 없으면 [AudioOpenException].
+  Future<ExportResult> exportWav(
+    String path,
+    String dest, {
+    required double startSec,
+    required double spanSec,
+    required int bits,
+    NoiseProfile? noise,
+    double strength = 0.5,
+  });
 }
 
 class AudioOpenException implements Exception {

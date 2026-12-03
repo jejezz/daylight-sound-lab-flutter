@@ -366,3 +366,99 @@ fn noise_profile_from_a_chosen_range_measures_that_range_only() {
     let silent = write_wav_with("all_silent.wav", 8000, 1, 8000, |_| 0);
     assert!(denoise::estimate_range(&silent, 0, 8000).is_err());
 }
+
+fn exported(name: &str) -> PathBuf {
+    std::env::temp_dir().join("sound_lab_engine_tests").join(name)
+}
+
+fn spec(start: u64, frames: Option<u64>, bits: u16) -> super::export::ExportSpec {
+    super::export::ExportSpec { start_frame: start, frames, bits, noise: None }
+}
+
+#[test]
+fn export_24_bit_keeps_every_sample_of_a_16_bit_source() {
+    use super::export;
+    let src = write_wav("export_src.wav", 8000, 2, 5000);
+    let dest = exported("export_24.wav");
+    let done = export::export_wav(&src, &dest, spec(0, None, 24)).unwrap();
+    assert_eq!((done.frames, done.sample_rate, done.channels), (5000, 8000, 2));
+    assert_eq!(done.bytes, std::fs::metadata(&dest).unwrap().len());
+    let mut back = Source::open(&dest).unwrap();
+    assert_eq!(back.info.bits_per_sample, Some(24));
+    let out = decode_all(&mut back);
+    assert_eq!(out.len(), 5000 * 2);
+    for n in [0u32, 1, 996, 997, 4999] {
+        assert_eq!(as_i16(out[n as usize * 2]), left_value(n), "frame {n}");
+        assert_eq!(as_i16(out[n as usize * 2 + 1]), -left_value(n));
+    }
+}
+
+#[test]
+fn export_16_bit_is_within_one_step_of_the_source_and_float_is_exact() {
+    use super::export;
+    let src = write_wav("export_src16.wav", 8000, 2, 3000);
+    let d16 = exported("export_16.wav");
+    export::export_wav(&src, &d16, spec(0, None, 16)).unwrap();
+    let out = decode_all(&mut Source::open(&d16).unwrap());
+    for n in 0..3000u32 {
+        let diff = (as_i16(out[n as usize * 2]) as i32 - left_value(n) as i32).abs();
+        assert!(diff <= 2, "frame {n}: {diff}"); // 디더가 최하위 비트 한두 개를 흔든다
+    }
+    let d32 = exported("export_32f.wav");
+    export::export_wav(&src, &d32, spec(0, None, 32)).unwrap();
+    let out = decode_all(&mut Source::open(&d32).unwrap()); // float은 비트 수가 머리말에 안 나온다 — 값이 그대로인지로 본다
+    let orig = decode_all(&mut Source::open(&src).unwrap());
+    assert_eq!(out, orig);
+}
+
+#[test]
+fn export_range_and_mono_are_kept() {
+    use super::export;
+    let src = write_wav("export_mono.wav", 8000, 1, 4000);
+    let dest = exported("export_range.wav");
+    let done = export::export_wav(&src, &dest, spec(1000, Some(500), 24)).unwrap();
+    assert_eq!((done.frames, done.channels), (500, 1));
+    let mut back = Source::open(&dest).unwrap();
+    assert_eq!(back.info.channels, 1);
+    let out = decode_all(&mut back);
+    assert_eq!(out.len(), 500 * 2, "decoder gives mono as two equal sides");
+    assert_eq!(as_i16(out[0]), left_value(1000));
+    assert_eq!(as_i16(out[998]), left_value(1499));
+    // 파일 끝을 넘겨 달라고 하면 있는 만큼만.
+    let done = export::export_wav(&src, &dest, spec(3900, Some(1000), 16)).unwrap();
+    assert_eq!(done.frames, 100);
+}
+
+#[test]
+fn export_with_noise_reduction_keeps_the_length_and_lowers_the_noise() {
+    use super::{denoise, export};
+    // 잡음만 있는 3초 (8 kHz).
+    let src = write_wav_with("export_noise.wav", 8000, 1, 24000, |n| (noise(n) * 0.2 * 32767.0) as i16);
+    let profile = denoise::estimate_range(&src, 0, 24000).unwrap();
+    let dest = exported("export_denoised.wav");
+    let mut s = spec(0, None, 32);
+    s.noise = Some((profile, 1.0));
+    let done = export::export_wav(&src, &dest, s).unwrap();
+    assert_eq!(done.frames, 24000);
+    let before = rms(&decode_all(&mut Source::open(&src).unwrap()));
+    let after = rms(&decode_all(&mut Source::open(&dest).unwrap()));
+    assert!(after < before * 0.5, "{after} vs {before}");
+}
+
+#[test]
+fn export_failure_leaves_no_partial_file_and_never_touches_an_existing_one() {
+    use super::export;
+    let src = write_wav("export_fail_src.wav", 8000, 1, 1000);
+    let dest = exported("export_fail.wav");
+    std::fs::write(&dest, b"keep me").unwrap();
+    assert!(export::export_wav(&src, &dest, spec(0, None, 12)).is_err(), "bad bit depth");
+    assert_eq!(std::fs::read(&dest).unwrap(), b"keep me");
+    let bad_profile = super::export::ExportSpec { start_frame: 0, frames: None, bits: 16, noise: Some((vec![1.0; 3], 0.5)) };
+    assert!(export::export_wav(&src, &dest, bad_profile).is_err());
+    assert_eq!(std::fs::read(&dest).unwrap(), b"keep me");
+    assert!(!exported("export_fail.wav.partial").exists());
+    let not_audio = exported("export_not_audio.txt");
+    std::fs::write(&not_audio, b"hello").unwrap();
+    assert!(export::export_wav(&not_audio, &dest, spec(0, None, 16)).is_err());
+    assert!(!exported("export_fail.wav.partial").exists());
+}

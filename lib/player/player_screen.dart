@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -9,6 +10,8 @@ import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 import '../window/focus_tint.dart';
 import 'audio_engine.dart';
+import 'axis_ticks.dart';
+import 'export_dialog.dart';
 import 'selection.dart';
 import 'spectrogram.dart';
 import 'spectrogram_view.dart';
@@ -20,6 +23,17 @@ import 'zoom_controls.dart';
 /// 표의 숫자처럼 자릿수를 맞춘다 (fonts.md §4).
 const _tabular = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
 
+/// 내보낼 파일의 저장 위치를 사용자에게 묻는다. 취소하면 null. 기본은 운영체제의 "저장" 창이다.
+typedef SavePathPicker = Future<String?> Function(String suggestedName);
+
+Future<String?> pickWavSavePath(String suggestedName) async {
+  final location = await getSaveLocation(
+    suggestedName: suggestedName,
+    acceptedTypeGroups: const [XTypeGroup(label: 'WAV', extensions: ['wav'])],
+  );
+  return location?.path;
+}
+
 /// 파일 하나를 재생하는 화면. 열기 → 정보·탐색 막대·재생 단추.
 /// 단축키: Space 재생/일시정지, ←/→ 5초, Home 처음으로, Esc 돌아가기.
 class PlayerScreen extends StatefulWidget {
@@ -28,10 +42,14 @@ class PlayerScreen extends StatefulWidget {
     required this.path,
     required this.engine,
     this.pollInterval = const Duration(milliseconds: 50),
+    this.pickSavePath = pickWavSavePath,
   });
 
   final String path;
   final AudioEngine engine;
+
+  /// 내보낼 곳을 고르는 창. 테스트에서 바꾼다.
+  final SavePathPicker pickSavePath;
 
   /// 위치를 읽는 간격. 테스트에서 줄이거나 늘린다.
   final Duration pollInterval;
@@ -86,6 +104,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// 프로파일을 사용자가 고른 구간에서 쟀다 (아니면 파일에서 자동으로).
   bool _noiseFromSelection = false;
   bool _noiseRangeFailed = false;
+
+  bool _exporting = false;
   NoiseProfile? _noiseProfile;
 
   @override
@@ -187,6 +207,50 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (status != null) {
       _followPlayhead(status);
       _loopSelection(status);
+    }
+  }
+
+  /// 내보내기: 범위·형식을 묻고, 저장 위치를 묻고, 엔진이 쓴다 (재생은 계속된다).
+  Future<void> _export() async {
+    final d = _duration;
+    if (_exporting || d == null) return;
+    final secs = d.inMicroseconds / 1e6;
+    final selection = _selection.isEmpty ? null : (from: _selection.start * secs, span: _selection.length * secs);
+    final choice = await showExportDialog(
+      context,
+      selectionLabel: selection == null
+          ? null
+          : '${formatTick(selection.from, 0.001)} – ${formatTick(selection.from + selection.span, 0.001)}',
+      noiseActive: _noiseOn && _noiseProfile != null,
+    );
+    if (choice == null || !mounted) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final base = p.basenameWithoutExtension(widget.path);
+    final name = '$base${choice.denoise ? '-denoised' : ''}${choice.selectionOnly ? '-clip' : ''}.wav';
+    final picked = await widget.pickSavePath(name);
+    if (picked == null || !mounted) return;
+    final dest = picked.toLowerCase().endsWith('.wav') ? picked : '$picked.wav';
+    if (p.equals(dest, widget.path)) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.playerExportSameFile)));
+      return;
+    }
+    setState(() => _exporting = true);
+    try {
+      await widget.engine.exportWav(
+        widget.path,
+        dest,
+        startSec: choice.selectionOnly && selection != null ? selection.from : 0,
+        spanSec: choice.selectionOnly && selection != null ? selection.span : 0,
+        bits: choice.bits,
+        noise: choice.denoise ? _noiseProfile : null,
+        strength: _noiseStrength,
+      );
+      messenger.showSnackBar(SnackBar(content: Text(l10n.playerExported(p.basename(dest)))));
+    } on AudioOpenException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.playerExportFailed(e.message))));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
     }
   }
 
@@ -642,7 +706,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
         const SizedBox(height: AppSpacing.lg),
         Row(
           children: [
-            const Spacer(),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const ValueKey('exportButton'),
+                  icon: _exporting
+                      ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const AppIcon(AppIcons.export, size: 18),
+                  label: Text(_exporting ? l10n.playerExporting : l10n.playerExport),
+                  onPressed: _exporting ? null : _export,
+                ),
+              ),
+            ),
             IconButton(
               tooltip: l10n.playerRestart,
               icon: const AppIcon(AppIcons.skipBack),

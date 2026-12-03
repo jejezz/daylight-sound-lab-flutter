@@ -266,5 +266,38 @@
   "playerSelectionClear": "선택 해제",
   "playerNoiseFromSelection": "선택한 구간 기준",
   "playerNoiseAuto": "자동으로",
-  "playerNoiseRangeFailed": "선택한 구간이 너무 짧거나 소리가 없어요. 노이즈만 있는 구간을 더 길게 골라 보세요."
+  "playerNoiseRangeFailed": "선택한 구간이 너무 짧거나 소리가 없어요. 노이즈만 있는 구간을 더 길게 골라 보세요.",
+  "playerExport": "내보내기",
+  "playerExporting": "내보내는 중…",
+  "exportTitle": "WAV로 내보내기",
+  "exportScope": "범위",
+  "exportScopeAll": "전체",
+  "exportScopeSelection": "선택 구간",
+  "exportFormat": "형식",
+  "exportBits16": "16비트",
+  "exportBits24": "24비트",
+  "exportBits32": "32비트 float",
+  "exportHint16": "CD 음질. 디더를 걸어 양자화 잡음을 흩뜨려요.",
+  "exportHint24": "작업용 고음질. 16비트 원본은 값이 그대로 보존돼요.",
+  "exportHint32": "float 그대로. 작업 중간 파일에 알맞아요.",
+  "exportDenoise": "노이즈 감소 적용",
+  "exportAction": "내보내기",
+  "exportCancel": "취소",
+  "playerExported": "{name}을(를) 내보냈어요",
+  "@playerExported": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "playerExportFailed": "내보내지 못했어요: {message}",
+  "@playerExportFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "playerExportSameFile": "원본 파일 위에는 덮어쓸 수 없어요. 다른 이름을 고르세요."
 }

@@ -4,6 +4,7 @@
 //! 버퍼를 비우고 확인하게 한 뒤 디코더가 새 위치에서 다시 채운다.
 
 pub mod denoise;
+pub mod export;
 mod output;
 mod resample;
 mod source;

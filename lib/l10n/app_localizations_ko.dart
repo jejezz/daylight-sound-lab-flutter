@@ -403,4 +403,65 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get playerNoiseRangeFailed =>
       '선택한 구간이 너무 짧거나 소리가 없어요. 노이즈만 있는 구간을 더 길게 골라 보세요.';
+
+  @override
+  String get playerExport => '내보내기';
+
+  @override
+  String get playerExporting => '내보내는 중…';
+
+  @override
+  String get exportTitle => 'WAV로 내보내기';
+
+  @override
+  String get exportScope => '범위';
+
+  @override
+  String get exportScopeAll => '전체';
+
+  @override
+  String get exportScopeSelection => '선택 구간';
+
+  @override
+  String get exportFormat => '형식';
+
+  @override
+  String get exportBits16 => '16비트';
+
+  @override
+  String get exportBits24 => '24비트';
+
+  @override
+  String get exportBits32 => '32비트 float';
+
+  @override
+  String get exportHint16 => 'CD 음질. 디더를 걸어 양자화 잡음을 흩뜨려요.';
+
+  @override
+  String get exportHint24 => '작업용 고음질. 16비트 원본은 값이 그대로 보존돼요.';
+
+  @override
+  String get exportHint32 => 'float 그대로. 작업 중간 파일에 알맞아요.';
+
+  @override
+  String get exportDenoise => '노이즈 감소 적용';
+
+  @override
+  String get exportAction => '내보내기';
+
+  @override
+  String get exportCancel => '취소';
+
+  @override
+  String playerExported(String name) {
+    return '$name을(를) 내보냈어요';
+  }
+
+  @override
+  String playerExportFailed(String message) {
+    return '내보내지 못했어요: $message';
+  }
+
+  @override
+  String get playerExportSameFile => '원본 파일 위에는 덮어쓸 수 없어요. 다른 이름을 고르세요.';
 }

@@ -66,6 +66,27 @@ Future<EngineNoiseProfile> computeNoiseProfileRange({
   spanSec: spanSec,
 );
 
+/// 파일(또는 [start_sec]부터 [span_sec]초; [span_sec] <= 0이면 끝까지)을 [dest] WAV로 쓴다.
+/// [bits]는 16·24(정수 PCM) 또는 32(float). [noise_power]가 비어 있지 않으면 재생과 같은 노이즈 감소를 [strength]로 건다.
+/// 재생과 따로 돌고 길이에 비례해 걸린다. 끝나기 전에는 [dest]에 아무것도 쓰지 않는다 (`.partial`에 쓰고 이름을 바꾼다).
+Future<EngineExportResult> exportWav({
+  required String path,
+  required String dest,
+  required double startSec,
+  required double spanSec,
+  required int bits,
+  required List<double> noisePower,
+  required double strength,
+}) => RustLib.instance.api.crateApiPlayerExportWav(
+  path: path,
+  dest: dest,
+  startSec: startSec,
+  spanSec: spanSec,
+  bits: bits,
+  noisePower: noisePower,
+  strength: strength,
+);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioPlayer>>
 abstract class AudioPlayer implements RustOpaqueInterface {
   EngineAudioInfo info();
@@ -126,6 +147,38 @@ class EngineAudioInfo {
           channels == other.channels &&
           bitsPerSample == other.bitsPerSample &&
           durationMs == other.durationMs;
+}
+
+/// 내보내기 결과.
+class EngineExportResult {
+  final int durationMs;
+  final int sampleRate;
+  final int channels;
+  final BigInt bytes;
+
+  const EngineExportResult({
+    required this.durationMs,
+    required this.sampleRate,
+    required this.channels,
+    required this.bytes,
+  });
+
+  @override
+  int get hashCode =>
+      durationMs.hashCode ^
+      sampleRate.hashCode ^
+      channels.hashCode ^
+      bytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineExportResult &&
+          runtimeType == other.runtimeType &&
+          durationMs == other.durationMs &&
+          sampleRate == other.sampleRate &&
+          channels == other.channels &&
+          bytes == other.bytes;
 }
 
 /// 파일에서 구한 노이즈 프로파일: 주파수 칸마다 평균 전력 (칸 수는 `denoise::BINS`).
