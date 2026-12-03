@@ -25,6 +25,13 @@ class Spectrogram {
   /// 화면이 보이는 세기의 폭(dB). 가장 센 곳에서 이만큼 아래까지 색을 입힌다.
   static const rangeDb = 80.0;
 
+  /// 대비의 위쪽 끝은 이보다 낮아지지 않는다 (dBFS). 무음에 가까운 파일(디더·바닥 잡음뿐)이 위쪽 끝을
+  /// 끌어내려 화면 전체가 가장 밝은 색으로 칠해지지 않게 한다 — 그런 파일은 어둡게 보인다.
+  static const minTopDb = -50.0;
+
+  /// [minTopDb]를 값(0..255)으로.
+  static final int minTopLevel = ((minTopDb - floorDb) / -floorDb * 255).round();
+
   final int sampleRate;
   final int fftSize;
   final int hop;
@@ -41,7 +48,7 @@ class Spectrogram {
   Duration get duration => Duration(microseconds: columns * hop * 1000000 ~/ sampleRate);
 
   /// 대비의 위쪽 끝: 거의 가장 센 값(상위 0.1%)이라 한두 점의 클릭 소리에 끌려가지 않는다.
-  /// 작은 소리의 파일도 이 값을 기준으로 색이 입혀져 보인다.
+  /// 작은 소리의 파일도 이 값을 기준으로 색이 입혀져 보인다. 다만 [minTopLevel]보다 낮아지지는 않는다.
   int get topLevel {
     if (data.isEmpty) return 255;
     final hist = List<int>.filled(256, 0);
@@ -50,11 +57,11 @@ class Spectrogram {
     }
     final skip = data.length ~/ 1000;
     var seen = 0;
-    for (var v = 255; v > 0; v--) {
+    for (var v = 255; v > minTopLevel; v--) {
       seen += hist[v];
       if (seen > skip) return v;
     }
-    return 0;
+    return minTopLevel;
   }
 
   /// 색을 입힌 그림 (가로 = 시간, 세로 = 주파수, 낮은 주파수가 아래).
