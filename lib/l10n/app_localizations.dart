@@ -287,7 +287,7 @@ abstract class AppLocalizations {
   /// No description provided for @recordIdleHint.
   ///
   /// In ko, this message translates to:
-  /// **'기본 입력 장치로 24비트 WAV를 녹음합니다'**
+  /// **'레벨을 확인하고 녹음을 시작하세요 · 24비트 WAV'**
   String get recordIdleHint;
 
   /// No description provided for @recordFormat.
@@ -373,6 +373,60 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'녹음'**
   String get recordFilePrefix;
+
+  /// No description provided for @recordDevice.
+  ///
+  /// In ko, this message translates to:
+  /// **'입력 장치'**
+  String get recordDevice;
+
+  /// No description provided for @recordDefaultDevice.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name} (기본)'**
+  String recordDefaultDevice(String name);
+
+  /// No description provided for @recordNoDevices.
+  ///
+  /// In ko, this message translates to:
+  /// **'입력 장치가 없어요'**
+  String get recordNoDevices;
+
+  /// No description provided for @recordFellBack.
+  ///
+  /// In ko, this message translates to:
+  /// **'고른 장치를 찾지 못해 {name}(으)로 열었어요'**
+  String recordFellBack(String name);
+
+  /// No description provided for @recordDeviceFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'입력 장치를 열지 못했어요: {message}'**
+  String recordDeviceFailed(String message);
+
+  /// No description provided for @recordPause.
+  ///
+  /// In ko, this message translates to:
+  /// **'일시정지'**
+  String get recordPause;
+
+  /// No description provided for @recordResume.
+  ///
+  /// In ko, this message translates to:
+  /// **'이어서 녹음'**
+  String get recordResume;
+
+  /// No description provided for @recordPausedLabel.
+  ///
+  /// In ko, this message translates to:
+  /// **'일시정지됨 — 이어서 녹음하면 같은 파일에 붙여요'**
+  String get recordPausedLabel;
+
+  /// No description provided for @recordChangeFolder.
+  ///
+  /// In ko, this message translates to:
+  /// **'바꾸기'**
+  String get recordChangeFolder;
 
   /// No description provided for @updateCheckMenuItem.
   ///
@@ -637,6 +691,54 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'기록에서 빼기'**
   String get historyRemove;
+
+  /// No description provided for @historyShowInFolder.
+  ///
+  /// In ko, this message translates to:
+  /// **'폴더에서 보기'**
+  String get historyShowInFolder;
+
+  /// No description provided for @historyPlayPreview.
+  ///
+  /// In ko, this message translates to:
+  /// **'들어 보기'**
+  String get historyPlayPreview;
+
+  /// No description provided for @historyStopPreview.
+  ///
+  /// In ko, this message translates to:
+  /// **'멈추기'**
+  String get historyStopPreview;
+
+  /// No description provided for @historyPlayFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'재생하지 못했어요: {message}'**
+  String historyPlayFailed(String message);
+
+  /// No description provided for @historyFolderMissing.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일이 있던 폴더도 없어요'**
+  String get historyFolderMissing;
+
+  /// No description provided for @recordListen.
+  ///
+  /// In ko, this message translates to:
+  /// **'녹음한 것 들어 보기'**
+  String get recordListen;
+
+  /// No description provided for @recordListenStop.
+  ///
+  /// In ko, this message translates to:
+  /// **'멈추기'**
+  String get recordListenStop;
+
+  /// No description provided for @recordListenFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'녹음한 것을 열지 못했어요: {message}'**
+  String recordListenFailed(String message);
 
   /// No description provided for @historyMissing.
   ///

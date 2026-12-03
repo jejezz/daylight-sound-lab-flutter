@@ -26,6 +26,7 @@ import 'l10n/app_localizations.dart';
 import 'player/audio_engine.dart';
 import 'player/rust_audio_engine.dart';
 import 'player/spectrogram_options.dart';
+import 'record/record_settings.dart';
 import 'player/user_presets.dart';
 import 'settings/app_settings.dart';
 import 'theme/app_theme.dart';
@@ -54,6 +55,7 @@ Future<void> main() async {
   final history = FileHistory(prefs);
   final presets = UserPresets(prefs);
   final spectrogramOptions = SpectrogramOptions(prefs);
+  final recordSettings = RecordSettings(prefs);
   final archive = await _openArchive();
   final engine = await RustAudioEngine.init();
   // 데스크톱이 아니거나 UPDATE_SERVER 가 비어 있으면 null — 업데이트 확인 없음.
@@ -72,6 +74,7 @@ Future<void> main() async {
           presets: presets,
           archive: archive,
           spectrogramOptions: spectrogramOptions,
+          recordSettings: recordSettings,
         ),
       ),
     ),
@@ -141,10 +144,12 @@ class App extends StatefulWidget {
     this.presets,
     this.archive,
     this.spectrogramOptions,
+    this.recordSettings,
   });
 
   /// 스펙트로그램 보기 설정 (설정 저장소에 둔다).
   final SpectrogramOptions? spectrogramOptions;
+  final RecordSettings? recordSettings;
 
   final AppSettings settings;
   final FileHistory history;
@@ -236,6 +241,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
             presets: widget.presets,
             archive: widget.archive,
             spectrogramOptions: widget.spectrogramOptions,
+            recordSettings: widget.recordSettings,
             onAbout: _showAbout,
           ),
         ),

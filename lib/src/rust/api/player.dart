@@ -83,6 +83,10 @@ Future<double> nearestZeroCrossing({
 BigInt freeDiskBytes({required String path}) =>
     RustLib.instance.api.crateApiPlayerFreeDiskBytes(path: path);
 
+/// 입력 장치 목록.
+Future<List<EngineInputDevice>> listInputDevices() =>
+    RustLib.instance.api.crateApiPlayerListInputDevices();
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioPlayer>>
 abstract class AudioPlayer implements RustOpaqueInterface {
   void clearLoop();
@@ -122,21 +126,34 @@ abstract class AudioPlayer implements RustOpaqueInterface {
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioRecorder>>
 abstract class AudioRecorder implements RustOpaqueInterface {
-  /// 녹음을 버린다 (파일을 남기지 않는다).
+  /// 녹음하던 것을 버리고 입력을 닫는다 (파일을 남기지 않는다).
   Future<void> cancel();
 
   int channels();
 
-  int sampleRate();
+  String deviceName();
 
-  /// 기본 입력 장치로 [path]에 녹음을 시작한다 (`<path>.partial`에 쓰고 마치면 이름을 바꾼다).
-  /// 입력 장치가 없거나 파일을 만들 수 없으면 오류.
-  static Future<AudioRecorder> start({required String path}) =>
-      RustLib.instance.api.crateApiPlayerAudioRecorderStart(path: path);
+  /// 찾는 장치가 없어 기본 장치를 열었다.
+  bool fellBack();
+
+  /// [device_id](`list_input_devices`의 id; None이면 기본 장치)의 입력을 연다. 찾지 못하면 기본 장치를 연다
+  /// (`fell_back`). 입력 장치가 없으면 오류.
+  static Future<AudioRecorder> open({String? deviceId}) =>
+      RustLib.instance.api.crateApiPlayerAudioRecorderOpen(deviceId: deviceId);
+
+  /// 일시정지하고, 그때까지 녹음한 것을 들어 볼 수 있는 파일 경로를 돌려준다 (이어서 녹음하기 전에 닫는다).
+  Future<String> pause();
+
+  /// [path]에 녹음을 시작한다 (`<path>.partial`에 쓰고 마치면 이름을 바꾼다). 파일을 만들 수 없으면 오류.
+  Future<void> record({required String path});
+
+  void resume();
+
+  int sampleRate();
 
   EngineRecordStatus status();
 
-  /// 녹음을 마치고 파일을 남긴다.
+  /// 녹음을 마치고 파일을 남긴다 (입력도 닫는다).
   Future<EngineRecordResult> stop();
 }
 
@@ -397,6 +414,42 @@ class EngineFilterStage {
           ceilingDb == other.ceilingDb;
 }
 
+/// 입력 장치 하나. [id]를 저장해 두었다가 `AudioRecorder.open`에 넘긴다.
+class EngineInputDevice {
+  final String id;
+  final String name;
+  final int channels;
+  final int sampleRate;
+  final bool isDefault;
+
+  const EngineInputDevice({
+    required this.id,
+    required this.name,
+    required this.channels,
+    required this.sampleRate,
+    required this.isDefault,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      name.hashCode ^
+      channels.hashCode ^
+      sampleRate.hashCode ^
+      isDefault.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineInputDevice &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          channels == other.channels &&
+          sampleRate == other.sampleRate &&
+          isDefault == other.isDefault;
+}
+
 /// 파일에서 구한 노이즈 프로파일: 주파수 칸마다 평균 전력 (칸 수는 `denoise::BINS`).
 class EngineNoiseProfile {
   final Float32List power;
@@ -489,8 +542,19 @@ class EngineRecordResult {
           bytes == other.bytes;
 }
 
-/// 녹음 중 상태. [peak]는 마지막으로 읽은 뒤 가장 큰 |샘플|(0..1, 읽으면 0으로 돌아간다).
+/// 녹음 상태.
+enum EngineRecordState {
+  /// 레벨만 잰다 (녹음 전).
+  monitor,
+  recording,
+  paused,
+}
+
+/// 입력 상태. [peak]는 마지막으로 읽은 뒤 가장 큰 |샘플|(0..1, 읽으면 0으로 돌아간다; 녹음 전에도 잰다).
 class EngineRecordStatus {
+  final EngineRecordState state;
+
+  /// 녹음한 길이 (일시정지 동안은 늘지 않는다).
   final int elapsedMs;
 
   /// 디스크가 따라오지 못해 버린 길이 (보통 0).
@@ -501,6 +565,7 @@ class EngineRecordStatus {
   final String? error;
 
   const EngineRecordStatus({
+    required this.state,
     required this.elapsedMs,
     required this.droppedMs,
     required this.peak,
@@ -509,13 +574,18 @@ class EngineRecordStatus {
 
   @override
   int get hashCode =>
-      elapsedMs.hashCode ^ droppedMs.hashCode ^ peak.hashCode ^ error.hashCode;
+      state.hashCode ^
+      elapsedMs.hashCode ^
+      droppedMs.hashCode ^
+      peak.hashCode ^
+      error.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is EngineRecordStatus &&
           runtimeType == other.runtimeType &&
+          state == other.state &&
           elapsedMs == other.elapsedMs &&
           droppedMs == other.droppedMs &&
           peak == other.peak &&

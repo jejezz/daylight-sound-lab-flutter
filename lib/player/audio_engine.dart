@@ -225,22 +225,55 @@ abstract interface class AudioEngine {
   /// [path]가 있는 디스크의 남은 공간(바이트). 알 수 없으면 0.
   int freeDiskBytes(String path);
 
-  /// 기본 입력 장치로 [path]에 녹음을 시작한다 (24비트 WAV, 장치가 모노면 모노, 아니면 앞 두 채널).
-  /// 입력 장치가 없거나 파일을 만들 수 없으면 [AudioOpenException].
-  Future<RecordingSession> startRecording(String path);
+  /// 입력 장치 목록. 읽지 못하면 [AudioOpenException].
+  Future<List<InputDevice>> inputDevices();
+
+  /// [deviceId]([InputDevice.id]; null이면 기본 장치)의 입력을 연다. 처음에는 레벨만 재고 [RecordingSession.record]로
+  /// 녹음을 시작한다 (24비트 WAV, 장치가 모노면 모노, 아니면 앞 두 채널). 찾지 못하면 기본 장치를 연다
+  /// ([RecordingSession.fellBack]). 입력 장치가 없으면 [AudioOpenException].
+  Future<RecordingSession> openInput({String? deviceId});
 }
 
-/// 녹음 중 상태.
+/// 입력 장치 하나.
+@immutable
+class InputDevice {
+  const InputDevice({required this.id, required this.name, required this.channels, required this.sampleRate, this.isDefault = false});
+
+  /// 저장해 두었다가 [AudioEngine.openInput]에 넘기는 값.
+  final String id;
+  final String name;
+  final int channels;
+  final int sampleRate;
+  final bool isDefault;
+}
+
+enum RecordingState {
+  /// 레벨만 잰다 (녹음 전).
+  monitor,
+  recording,
+  paused,
+}
+
+/// 입력 상태.
 @immutable
 class RecordingStatus {
-  const RecordingStatus({required this.elapsed, required this.dropped, required this.peak, this.error});
+  const RecordingStatus({
+    this.state = RecordingState.recording,
+    required this.elapsed,
+    required this.dropped,
+    required this.peak,
+    this.error,
+  });
 
+  final RecordingState state;
+
+  /// 녹음한 길이 (일시정지 동안은 늘지 않는다).
   final Duration elapsed;
 
   /// 디스크가 따라오지 못해 버린 길이 (보통 0).
   final Duration dropped;
 
-  /// 마지막으로 읽은 뒤 가장 큰 |샘플| (0..1). 읽을 때마다 새로 잰다.
+  /// 마지막으로 읽은 뒤 가장 큰 |샘플| (0..1). 읽을 때마다 새로 잰다. 녹음 전에도 잰다.
   final double peak;
 
   /// 장치가 사라졌거나 쓰지 못했다. 녹음은 거기서 멈췄고 [RecordingSession.stop]하면 거기까지 남는다.
@@ -258,19 +291,31 @@ class RecordingResult {
   final int bytes;
 }
 
-/// 진행 중인 녹음 하나. [stop]으로 마치거나 [cancel]로 버린다.
+/// 열린 입력 하나. 처음에는 레벨만 재고 [record]로 녹음을 시작한다. [stop]으로 마치거나 [cancel]로 버린다.
 abstract class RecordingSession {
   int get sampleRate;
   int get channels;
+  String get deviceName;
+
+  /// 찾는 장치가 없어 기본 장치를 열었다.
+  bool get fellBack;
+
   RecordingStatus status();
 
-  /// 녹음을 마치고 파일을 남긴다.
+  /// [path]에 녹음을 시작한다. 파일을 만들 수 없으면 [AudioOpenException].
+  Future<void> record(String path);
+
+  /// 일시정지하고, 그때까지 녹음한 것을 들어 볼 수 있는 파일 경로(쓰는 중인 `.partial`)를 돌려준다.
+  /// 그 파일로 연 재생은 [resume] 전에 닫는다.
+  Future<String> pause();
+  void resume();
+
+  /// 녹음을 마치고 파일을 남긴다 (입력도 닫는다).
   Future<RecordingResult> stop();
 
-  /// 녹음을 버린다 (파일을 남기지 않는다).
+  /// 녹음하던 것을 버리고 입력을 닫는다 (파일을 남기지 않는다).
   void cancel();
 }
-
 class AudioOpenException implements Exception {
   const AudioOpenException(this.message);
 

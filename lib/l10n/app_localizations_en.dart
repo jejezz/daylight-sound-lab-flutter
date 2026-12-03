@@ -110,7 +110,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recordIdleHint =>
-      'Records a 24-bit WAV from the default input device';
+      'Check the level, then start recording · 24-bit WAV';
 
   @override
   String recordFormat(String rate, String channels) {
@@ -164,6 +164,39 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recordFilePrefix => 'Recording';
+
+  @override
+  String get recordDevice => 'Input';
+
+  @override
+  String recordDefaultDevice(String name) {
+    return '$name (default)';
+  }
+
+  @override
+  String get recordNoDevices => 'No input devices';
+
+  @override
+  String recordFellBack(String name) {
+    return 'The chosen device was not found; opened $name instead';
+  }
+
+  @override
+  String recordDeviceFailed(String message) {
+    return 'Could not open the input device: $message';
+  }
+
+  @override
+  String get recordPause => 'Pause';
+
+  @override
+  String get recordResume => 'Resume';
+
+  @override
+  String get recordPausedLabel => 'Paused — resuming continues the same file';
+
+  @override
+  String get recordChangeFolder => 'Change';
 
   @override
   String get updateCheckMenuItem => 'Check for Updates';
@@ -336,6 +369,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyRemove => 'Remove from history';
+
+  @override
+  String get historyShowInFolder => 'Show in folder';
+
+  @override
+  String get historyPlayPreview => 'Listen';
+
+  @override
+  String get historyStopPreview => 'Stop';
+
+  @override
+  String historyPlayFailed(String message) {
+    return 'Could not play: $message';
+  }
+
+  @override
+  String get historyFolderMissing => 'The folder is gone too';
+
+  @override
+  String get recordListen => 'Listen to what was recorded';
+
+  @override
+  String get recordListenStop => 'Stop';
+
+  @override
+  String recordListenFailed(String message) {
+    return 'Could not open the recording: $message';
+  }
 
   @override
   String get historyMissing => 'File not found';

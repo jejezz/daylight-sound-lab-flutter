@@ -500,14 +500,48 @@ impl ExportJob {
     }
 }
 
-/// 진행 중인 녹음 하나 (기본 입력 장치 → 24비트 WAV). [stop]으로 마치거나 [cancel]로 버린다. Dart에서 dispose()하면 버린다.
+/// 입력 장치 하나. [id]를 저장해 두었다가 `AudioRecorder.open`에 넘긴다.
+pub struct EngineInputDevice {
+    pub id: String,
+    pub name: String,
+    pub channels: u16,
+    pub sample_rate: u32,
+    pub is_default: bool,
+}
+
+/// 입력 장치 목록.
+pub fn list_input_devices() -> anyhow::Result<Vec<EngineInputDevice>> {
+    Ok(crate::engine::record::input_devices()?
+        .into_iter()
+        .map(|d| EngineInputDevice {
+            id: d.id,
+            name: d.name,
+            channels: d.channels,
+            sample_rate: d.sample_rate,
+            is_default: d.is_default,
+        })
+        .collect())
+}
+
+/// 녹음 상태.
+pub enum EngineRecordState {
+    /// 레벨만 잰다 (녹음 전).
+    Monitor,
+    Recording,
+    Paused,
+}
+
+/// 열린 입력 하나 (→ 24비트 WAV). 처음에는 레벨만 재고 [record]로 녹음을 시작한다.
+/// [stop]으로 마치거나 [cancel]로 버린다. Dart에서 dispose()하면 버린다.
 #[frb(opaque)]
 pub struct AudioRecorder {
     inner: crate::engine::record::Recorder,
 }
 
-/// 녹음 중 상태. [peak]는 마지막으로 읽은 뒤 가장 큰 |샘플|(0..1, 읽으면 0으로 돌아간다).
+/// 입력 상태. [peak]는 마지막으로 읽은 뒤 가장 큰 |샘플|(0..1, 읽으면 0으로 돌아간다; 녹음 전에도 잰다).
 pub struct EngineRecordStatus {
+    pub state: EngineRecordState,
+    /// 녹음한 길이 (일시정지 동안은 늘지 않는다).
     pub elapsed_ms: u32,
     /// 디스크가 따라오지 못해 버린 길이 (보통 0).
     pub dropped_ms: u32,
@@ -525,10 +559,25 @@ pub struct EngineRecordResult {
 }
 
 impl AudioRecorder {
-    /// 기본 입력 장치로 [path]에 녹음을 시작한다 (`<path>.partial`에 쓰고 마치면 이름을 바꾼다).
-    /// 입력 장치가 없거나 파일을 만들 수 없으면 오류.
-    pub fn start(path: String) -> anyhow::Result<AudioRecorder> {
-        Ok(AudioRecorder { inner: crate::engine::record::Recorder::start(PathBuf::from(path))? })
+    /// [device_id](`list_input_devices`의 id; None이면 기본 장치)의 입력을 연다. 찾지 못하면 기본 장치를 연다
+    /// (`fell_back`). 입력 장치가 없으면 오류.
+    pub fn open(device_id: Option<String>) -> anyhow::Result<AudioRecorder> {
+        Ok(AudioRecorder { inner: crate::engine::record::Recorder::open(device_id.as_deref())? })
+    }
+
+    /// [path]에 녹음을 시작한다 (`<path>.partial`에 쓰고 마치면 이름을 바꾼다). 파일을 만들 수 없으면 오류.
+    pub fn record(&self, path: String) -> anyhow::Result<()> {
+        self.inner.record(PathBuf::from(path))
+    }
+
+    /// 일시정지하고, 그때까지 녹음한 것을 들어 볼 수 있는 파일 경로를 돌려준다 (이어서 녹음하기 전에 닫는다).
+    pub fn pause(&self) -> anyhow::Result<String> {
+        Ok(self.inner.pause()?.to_string_lossy().into_owned())
+    }
+
+    #[frb(sync)]
+    pub fn resume(&self) {
+        self.inner.resume();
     }
 
     #[frb(sync)]
@@ -542,13 +591,35 @@ impl AudioRecorder {
     }
 
     #[frb(sync)]
-    pub fn status(&self) -> EngineRecordStatus {
-        let (captured, dropped, peak, error) = self.inner.status();
-        let ms = |frames: u64| to_u32(frames * 1000 / self.inner.sample_rate.max(1) as u64);
-        EngineRecordStatus { elapsed_ms: ms(captured), dropped_ms: ms(dropped), peak, error }
+    pub fn device_name(&self) -> String {
+        self.inner.device_name.clone()
     }
 
-    /// 녹음을 마치고 파일을 남긴다.
+    /// 찾는 장치가 없어 기본 장치를 열었다.
+    #[frb(sync)]
+    pub fn fell_back(&self) -> bool {
+        self.inner.fell_back
+    }
+
+    #[frb(sync)]
+    pub fn status(&self) -> EngineRecordStatus {
+        use crate::engine::record::{PAUSED, RECORDING};
+        let s = self.inner.status();
+        let ms = |frames: u64| to_u32(frames * 1000 / self.inner.sample_rate.max(1) as u64);
+        EngineRecordStatus {
+            state: match s.state {
+                RECORDING => EngineRecordState::Recording,
+                PAUSED => EngineRecordState::Paused,
+                _ => EngineRecordState::Monitor,
+            },
+            elapsed_ms: ms(s.captured),
+            dropped_ms: ms(s.dropped),
+            peak: s.peak,
+            error: s.error,
+        }
+    }
+
+    /// 녹음을 마치고 파일을 남긴다 (입력도 닫는다).
     pub fn stop(&self) -> anyhow::Result<EngineRecordResult> {
         let r = self.inner.stop()?;
         Ok(EngineRecordResult {
@@ -559,7 +630,7 @@ impl AudioRecorder {
         })
     }
 
-    /// 녹음을 버린다 (파일을 남기지 않는다).
+    /// 녹음하던 것을 버리고 입력을 닫는다 (파일을 남기지 않는다).
     pub fn cancel(&self) {
         self.inner.cancel();
     }
