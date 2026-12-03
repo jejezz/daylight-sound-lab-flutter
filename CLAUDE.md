@@ -47,12 +47,20 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     반복은 아직 없다)·"노이즈로 사용"(`compute_noise_profile_range` → 그 구간의 창 전체 평균 전력, 한 창(1024프레임)보다 짧거나 무음이면
     오류)·해제. 노이즈 기준이 선택 구간이면 노이즈 줄에 "선택한 구간 기준 [자동으로]"가 뜬다.
     아직 없는 것: 세로(진폭) 확대, 로그 주파수 축, FFT 크기·창 함수 직접 선택, 선택 구간 끝 끌어 조절, Rust 쪽 정밀 반복.
-  - 내보내기: 컨트롤 줄 왼쪽 [내보내기] → 창(`lib/player/export_dialog.dart`: 범위 전체/선택 구간 · 16/24/32-float · 노이즈 감소 적용) →
-    운영체제 저장 창(`file_selector`, `PlayerScreen.pickSavePath`로 테스트에서 바꾼다) → `export_wav`(`rust/src/engine/export.rs`).
-    재생과 같은 `Source`·`Denoiser`를 거쳐 WAV로 쓴다: 모노는 모노로, 그 밖은 스테레오(앞 두 채널). 16비트는 TPDF 디더, 24비트는
-    16비트 원본이 그대로 보존되고, 32비트는 float(fmt 18 + fact). `<목적지>.partial`에 쓰고 끝나면 이름을 바꿔 실패해도 반쯤 쓴
-    파일이나 기존 파일 손상이 없다. 4 GiB를 넘으면 오류(RF64 없음). 원본 위에는 덮어쓰지 않는다. 진행률·취소는 아직 없다(재생은
-    계속되고 단추가 "내보내는 중…"으로 바뀐다). FLAC·MP3 등 다른 형식과 샘플레이트 변환은 아직 없다.
+  - 내보내기: 컨트롤 줄 왼쪽 [내보내기] → 창(`lib/player/export_dialog.dart`: 범위 전체/선택 구간 · 형식 WAV/FLAC · 비트 수
+    WAV 16/24/32-float·FLAC 16/24 · 샘플레이트 원본/44.1/48/96 kHz · 노이즈 감소 적용) → 운영체제 저장 창(`file_selector`,
+    `PlayerScreen.pickSavePath`로 테스트에서 바꾼다) → `ExportJob.run`(`rust/src/api/player.rs`, 이벤트 스트림 `EngineExportEvent`:
+    진행률 → Done/Cancelled/Failed 중 하나) → `export::export`(`rust/src/engine/export.rs`). Dart는 `AudioEngine.exportAudio`가
+    곧바로 돌려주는 `ExportTask`(`progress`·`result`·`cancel()`)로 받는다. 진행 중에는 도구 줄의 단추가 "내보내는 중… N% [중지]"로
+    바뀌고, 화면을 떠나면 자동으로 취소한다. 재생은 계속된다.
+    파이프라인: `Source` 디코드 → (노이즈 감소 `Denoiser`) → (샘플레이트 변환 `Resampler`) → 싱크(`WavSink`·`FlacSink`). 모노는
+    모노로, 그 밖은 스테레오(앞 두 채널). 16비트는 TPDF 디더, 24비트는 16비트 원본이 그대로 보존되고, WAV 32비트는 float(fmt 18 +
+    fact). 샘플레이트 변환은 재생과 같은 rubato sinc이고 앞머리 지연(`Resampler::delay`)을 잘라 시작을 맞추고 끝은 무음을 먹여
+    뽑은 뒤 `입력프레임×비율`로 자른다(1프레임 안팎 오차가 남는다). FLAC은 flacenc(Apache-2.0)로 4096프레임 블록씩 인코딩해 메모리에는
+    압축된 프레임만 쌓고, 끝에서 최소 블록 크기를 고정값으로 되돌린다(`add_frame`이 마지막 짧은 블록으로 줄여 놓으면 symphonia가
+    가변 스트림으로 보고 열지 못한다). `<목적지>.partial`에 쓰고 끝나면 이름을 바꿔 실패·취소해도 반쯤 쓴 파일이나 기존 파일
+    손상이 없다. WAV는 4 GiB를 넘으면 오류(RF64 없음). 원본 위에는 덮어쓰지 않는다. MP3·AAC 인코더는 없다(LGPL·특허 — 정적 링크
+    규칙상 넣지 않는다).
   - 노이즈 감소: `rust/src/engine/denoise.rs`. `estimate`(`compute_noise_profile`, 재생과 따로 `Future`)가 에너지 하위 10%의 가장
     조용한 창(1024, 디지털 무음 제외)을 노이즈로 보고 칸별 평균 전력(513개)을 구한다. `Denoiser`는 디코더 스레드에서 리샘플 앞에
     스트리밍 STFT(제곱근 Hann, 50% 겹침)로 스펙트럼 감산을 건다(과감산 α=1+2s, 바닥 -(6+24s) dB, 이득은 주파수·시간으로 평활).

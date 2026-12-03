@@ -797,7 +797,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportTitle.
   ///
   /// In ko, this message translates to:
-  /// **'WAV로 내보내기'**
+  /// **'내보내기'**
   String get exportTitle;
 
   /// No description provided for @exportScope.
@@ -895,6 +895,84 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'원본 파일 위에는 덮어쓸 수 없어요. 다른 이름을 고르세요.'**
   String get playerExportSameFile;
+
+  /// No description provided for @exportFormatWav.
+  ///
+  /// In ko, this message translates to:
+  /// **'WAV'**
+  String get exportFormatWav;
+
+  /// No description provided for @exportFormatFlac.
+  ///
+  /// In ko, this message translates to:
+  /// **'FLAC'**
+  String get exportFormatFlac;
+
+  /// No description provided for @exportFlacHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'FLAC을 고르면 무손실 압축으로 저장해요. 소리는 WAV와 같고 파일은 보통 절반쯤이에요.'**
+  String get exportFlacHint;
+
+  /// No description provided for @exportBitDepth.
+  ///
+  /// In ko, this message translates to:
+  /// **'비트 수'**
+  String get exportBitDepth;
+
+  /// No description provided for @exportRate.
+  ///
+  /// In ko, this message translates to:
+  /// **'샘플레이트'**
+  String get exportRate;
+
+  /// No description provided for @exportRateOriginal.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본'**
+  String get exportRateOriginal;
+
+  /// No description provided for @exportRateCurrent.
+  ///
+  /// In ko, this message translates to:
+  /// **'현재 {rate} kHz'**
+  String exportRateCurrent(String rate);
+
+  /// No description provided for @exportRateHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본과 다른 샘플레이트를 고르면 소리를 다시 계산해요. 높여도 손실은 없지만 새 소리가 생기지는 않아요.'**
+  String get exportRateHint;
+
+  /// No description provided for @playerExportProgress.
+  ///
+  /// In ko, this message translates to:
+  /// **'내보내는 중… {percent}%'**
+  String playerExportProgress(int percent);
+
+  /// No description provided for @playerExportStop.
+  ///
+  /// In ko, this message translates to:
+  /// **'중지'**
+  String get playerExportStop;
+
+  /// No description provided for @playerExportCancelled.
+  ///
+  /// In ko, this message translates to:
+  /// **'내보내기를 중지했어요'**
+  String get playerExportCancelled;
+
+  /// No description provided for @exportScopeHas.
+  ///
+  /// In ko, this message translates to:
+  /// **'선택 구간 있음'**
+  String get exportScopeHas;
+
+  /// No description provided for @exportScopeNone.
+  ///
+  /// In ko, this message translates to:
+  /// **'선택 구간 없음'**
+  String get exportScopeNone;
 }
 
 class _AppLocalizationsDelegate

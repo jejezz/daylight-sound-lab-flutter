@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:daylight_sound_lab/l10n/app_localizations.dart';
 import 'package:daylight_sound_lab/player/audio_engine.dart';
 import 'package:daylight_sound_lab/player/player_screen.dart';
@@ -66,14 +64,15 @@ void main() {
     final picker = _Picker('/out/take 01.wav');
     await _open(tester, engine, picker);
     await _openDialog(tester);
-    expect(find.text('Export as WAV'), findsOneWidget);
+    expect(find.byKey(const ValueKey('exportFormat')), findsOneWidget);
     expect(find.byKey(const ValueKey('exportDenoise')), findsNothing, reason: 'noise reduction is off');
     expect(tester.widget<SegmentedButton<bool>>(find.byKey(const ValueKey('exportScope'))).selected, {false});
     await _confirm(tester);
 
     expect(picker.names, ['take 01.wav']);
     final r = engine.exportRequests.single;
-    expect((r.path, r.dest, r.start, r.span, r.bits, r.denoise), (_source, '/out/take 01.wav', 0.0, 0.0, 24, false));
+    expect((r.path, r.dest, r.format, r.start, r.span, r.bits, r.rate, r.denoise),
+        (_source, '/out/take 01.wav', ExportFormat.wav, 0.0, 0.0, 24, 0, false));
     expect(find.text('Exported take 01.wav'), findsOneWidget);
     expect(engine.last!.playing, isTrue, reason: 'playback is not interrupted');
   });
@@ -99,6 +98,7 @@ void main() {
     await _openDialog(tester);
     expect(tester.widget<SegmentedButton<bool>>(find.byKey(const ValueKey('exportScope'))).selected, {true});
     expect(find.byKey(const ValueKey('exportSelectionLabel')), findsOneWidget);
+    expect(find.textContaining('Selection: yes'), findsOneWidget);
     await _confirm(tester);
 
     expect(picker.names, ['take 01-clip.wav']);
@@ -118,6 +118,7 @@ void main() {
     await _openDialog(tester);
     final scope = tester.widget<SegmentedButton<bool>>(find.byKey(const ValueKey('exportScope')));
     expect(scope.segments.last.enabled, isFalse);
+    expect(find.textContaining('Selection: none'), findsOneWidget);
   });
 
   testWidgets('with noise reduction on it is applied by default and can be turned off', (tester) async {
@@ -175,37 +176,72 @@ void main() {
     expect(tester.widget<TextButton>(find.byKey(const ValueKey('exportButton'))).onPressed, isNotNull);
   });
 
-  testWidgets('while exporting the button shows progress and cannot be pressed again', (tester) async {
-    final engine = _SlowExportEngine();
+  testWidgets('FLAC: ".flac" is used, 32-bit float is not offered, and the rate can be changed', (tester) async {
+    final engine = FakeAudioEngine();
+    final picker = _Picker('/out/mix');
+    await _open(tester, engine, picker);
+    await _openDialog(tester);
+    await tester.tap(find.text('32-bit float'));
+    await tester.pump();
+    await tester.tap(find.text('FLAC'));
+    await tester.pump();
+    expect(find.text('32-bit float'), findsNothing);
+    expect(tester.widget<SegmentedButton<int>>(find.byKey(const ValueKey('exportBits'))).selected, {24},
+        reason: '32-bit falls back to 24 for FLAC');
+    expect(find.byKey(const ValueKey('exportRateHint')), findsOneWidget, reason: 'hints are always visible');
+    expect(find.byKey(const ValueKey('exportFlacHint')), findsOneWidget);
+    await tester.tap(find.text('48 kHz'));
+    await tester.pump();
+    await _confirm(tester);
+
+    expect(picker.names, ['take 01.flac']);
+    final r = engine.exportRequests.single;
+    expect((r.dest, r.format, r.bits, r.rate), ('/out/mix.flac', ExportFormat.flac, 24, 48000));
+  });
+
+  testWidgets('while exporting the row shows progress and a stop button; the button is back afterwards', (tester) async {
+    final engine = FakeAudioEngine()..holdExport = true;
     await _open(tester, engine, _Picker('/out/a.wav'));
     await _openDialog(tester);
     await tester.tap(find.byKey(const ValueKey('exportConfirm')));
     await tester.pump();
     await tester.pump();
-    expect(find.text('Exporting…'), findsOneWidget);
-    expect(tester.widget<TextButton>(find.byKey(const ValueKey('exportButton'))).onPressed, isNull);
+    expect(find.byKey(const ValueKey('exportButton')), findsNothing);
+    expect(find.text('Exporting… 0%'), findsOneWidget);
+    engine.lastExport!.report(0.42);
+    await tester.pump();
+    expect(find.text('Exporting… 42%'), findsOneWidget);
 
-    engine.finish.complete();
+    engine.finishExport();
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('exportProgress')), findsNothing);
     expect(find.text('Export'), findsOneWidget);
     expect(find.text('Exported a.wav'), findsOneWidget);
   });
-}
 
-class _SlowExportEngine extends FakeAudioEngine {
-  final finish = Completer<void>();
+  testWidgets('Stop cancels the export and says so', (tester) async {
+    final engine = FakeAudioEngine()..holdExport = true;
+    await _open(tester, engine, _Picker('/out/a.wav'));
+    await _openDialog(tester);
+    await tester.tap(find.byKey(const ValueKey('exportConfirm')));
+    await tester.pump();
+    await tester.pump(); // 진행 표시줄이 돌고 있어 pumpAndSettle은 못 쓴다
+    await tester.tap(find.byKey(const ValueKey('exportStop')));
+    await tester.pumpAndSettle();
+    expect(engine.exportCancelRequested, isTrue);
+    expect(find.text('Export stopped'), findsOneWidget);
+    expect(find.byKey(const ValueKey('exportButton')), findsOneWidget);
+    expect(find.textContaining("Couldn't export"), findsNothing);
+  });
 
-  @override
-  Future<ExportResult> exportWav(
-    String path,
-    String dest, {
-    required double startSec,
-    required double spanSec,
-    required int bits,
-    NoiseProfile? noise,
-    double strength = 0.5,
-  }) async {
-    await finish.future;
-    return super.exportWav(path, dest, startSec: startSec, spanSec: spanSec, bits: bits, noise: noise, strength: strength);
-  }
+  testWidgets('leaving the screen mid-export cancels it', (tester) async {
+    final engine = FakeAudioEngine()..holdExport = true;
+    await _open(tester, engine, _Picker('/out/a.wav'));
+    await _openDialog(tester);
+    await tester.tap(find.byKey(const ValueKey('exportConfirm')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    expect(engine.exportCancelRequested, isTrue);
+  });
 }

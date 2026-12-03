@@ -411,7 +411,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get playerExporting => '내보내는 중…';
 
   @override
-  String get exportTitle => 'WAV로 내보내기';
+  String get exportTitle => '내보내기';
 
   @override
   String get exportScope => '범위';
@@ -464,4 +464,49 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get playerExportSameFile => '원본 파일 위에는 덮어쓸 수 없어요. 다른 이름을 고르세요.';
+
+  @override
+  String get exportFormatWav => 'WAV';
+
+  @override
+  String get exportFormatFlac => 'FLAC';
+
+  @override
+  String get exportFlacHint =>
+      'FLAC을 고르면 무손실 압축으로 저장해요. 소리는 WAV와 같고 파일은 보통 절반쯤이에요.';
+
+  @override
+  String get exportBitDepth => '비트 수';
+
+  @override
+  String get exportRate => '샘플레이트';
+
+  @override
+  String get exportRateOriginal => '원본';
+
+  @override
+  String exportRateCurrent(String rate) {
+    return '현재 $rate kHz';
+  }
+
+  @override
+  String get exportRateHint =>
+      '원본과 다른 샘플레이트를 고르면 소리를 다시 계산해요. 높여도 손실은 없지만 새 소리가 생기지는 않아요.';
+
+  @override
+  String playerExportProgress(int percent) {
+    return '내보내는 중… $percent%';
+  }
+
+  @override
+  String get playerExportStop => '중지';
+
+  @override
+  String get playerExportCancelled => '내보내기를 중지했어요';
+
+  @override
+  String get exportScopeHas => '선택 구간 있음';
+
+  @override
+  String get exportScopeNone => '선택 구간 없음';
 }

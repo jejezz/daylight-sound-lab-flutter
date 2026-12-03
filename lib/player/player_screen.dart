@@ -26,10 +26,11 @@ const _tabular = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
 /// 내보낼 파일의 저장 위치를 사용자에게 묻는다. 취소하면 null. 기본은 운영체제의 "저장" 창이다.
 typedef SavePathPicker = Future<String?> Function(String suggestedName);
 
-Future<String?> pickWavSavePath(String suggestedName) async {
+Future<String?> pickExportSavePath(String suggestedName) async {
+  final ext = p.extension(suggestedName).replaceFirst('.', '').toLowerCase();
   final location = await getSaveLocation(
     suggestedName: suggestedName,
-    acceptedTypeGroups: const [XTypeGroup(label: 'WAV', extensions: ['wav'])],
+    acceptedTypeGroups: [XTypeGroup(label: ext.toUpperCase(), extensions: [ext])],
   );
   return location?.path;
 }
@@ -42,7 +43,7 @@ class PlayerScreen extends StatefulWidget {
     required this.path,
     required this.engine,
     this.pollInterval = const Duration(milliseconds: 50),
-    this.pickSavePath = pickWavSavePath,
+    this.pickSavePath = pickExportSavePath,
   });
 
   final String path;
@@ -105,7 +106,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _noiseFromSelection = false;
   bool _noiseRangeFailed = false;
 
-  bool _exporting = false;
+  ExportTask? _exportTask;
   NoiseProfile? _noiseProfile;
 
   @override
@@ -211,9 +212,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// 내보내기: 범위·형식을 묻고, 저장 위치를 묻고, 엔진이 쓴다 (재생은 계속된다).
+  /// 진행률은 도구 줄에 보이고 [중지]로 멈출 수 있다.
   Future<void> _export() async {
     final d = _duration;
-    if (_exporting || d == null) return;
+    if (_exportTask != null || d == null) return;
     final secs = d.inMicroseconds / 1e6;
     final selection = _selection.isEmpty ? null : (from: _selection.start * secs, span: _selection.length * secs);
     final choice = await showExportDialog(
@@ -222,36 +224,64 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ? null
           : '${formatTick(selection.from, 0.001)} – ${formatTick(selection.from + selection.span, 0.001)}',
       noiseActive: _noiseOn && _noiseProfile != null,
+      sourceRate: _session?.info.sampleRate,
     );
     if (choice == null || !mounted) return;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final base = p.basenameWithoutExtension(widget.path);
-    final name = '$base${choice.denoise ? '-denoised' : ''}${choice.selectionOnly ? '-clip' : ''}.wav';
+    final ext = '.${choice.format.extension}';
+    final name = '$base${choice.denoise ? '-denoised' : ''}${choice.selectionOnly ? '-clip' : ''}$ext';
     final picked = await widget.pickSavePath(name);
     if (picked == null || !mounted) return;
-    final dest = picked.toLowerCase().endsWith('.wav') ? picked : '$picked.wav';
+    final dest = picked.toLowerCase().endsWith(ext) ? picked : '$picked$ext';
     if (p.equals(dest, widget.path)) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.playerExportSameFile)));
       return;
     }
-    setState(() => _exporting = true);
+    final task = widget.engine.exportAudio(
+      widget.path,
+      dest,
+      format: choice.format,
+      startSec: choice.selectionOnly && selection != null ? selection.from : 0,
+      spanSec: choice.selectionOnly && selection != null ? selection.span : 0,
+      bits: choice.bits,
+      sampleRate: choice.sampleRate,
+      noise: choice.denoise ? _noiseProfile : null,
+      strength: _noiseStrength,
+    );
+    setState(() => _exportTask = task);
+    String? message;
     try {
-      await widget.engine.exportWav(
-        widget.path,
-        dest,
-        startSec: choice.selectionOnly && selection != null ? selection.from : 0,
-        spanSec: choice.selectionOnly && selection != null ? selection.span : 0,
-        bits: choice.bits,
-        noise: choice.denoise ? _noiseProfile : null,
-        strength: _noiseStrength,
-      );
-      messenger.showSnackBar(SnackBar(content: Text(l10n.playerExported(p.basename(dest)))));
+      await task.result;
+      message = l10n.playerExported(p.basename(dest));
+    } on ExportCancelled {
+      message = l10n.playerExportCancelled;
     } on AudioOpenException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.playerExportFailed(e.message))));
-    } finally {
-      if (mounted) setState(() => _exporting = false);
+      message = l10n.playerExportFailed(e.message);
     }
+    // 화면을 떠나며 멈춘 경우에는 알릴 곳이 없다.
+    if (!mounted) return;
+    setState(() => _exportTask = null);
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// 내보내는 동안 도구 줄에 보이는 진행률과 [중지] 단추.
+  Widget _exportProgress(AppLocalizations l10n, ExportTask task) {
+    return ValueListenableBuilder<double>(
+      valueListenable: task.progress,
+      builder: (context, value, _) => Row(
+        key: const ValueKey('exportProgress'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, value: value > 0 ? value : null)),
+          const SizedBox(width: AppSpacing.sm),
+          Flexible(child: Text(l10n.playerExportProgress((value * 100).floor()), overflow: TextOverflow.ellipsis)),
+          const SizedBox(width: AppSpacing.xs),
+          TextButton(key: const ValueKey('exportStop'), onPressed: task.cancel, child: Text(l10n.playerExportStop)),
+        ],
+      ),
+    );
   }
 
   /// 구간 반복: 재생 위치가 구간 끝에 닿으면 시작으로 되돌린다 (위치를 50 ms마다 읽으므로 끝이 그만큼 번질 수 있다).
@@ -341,6 +371,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _view?.dispose();
     _selection.dispose();
     _poll?.cancel();
+    _exportTask?.cancel(); // 화면을 떠나면 내보내기도 멈춘다 (부분 파일은 엔진이 지운다)
     _session?.dispose();
     super.dispose();
   }
@@ -709,14 +740,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
             Expanded(
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  key: const ValueKey('exportButton'),
-                  icon: _exporting
-                      ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const AppIcon(AppIcons.export, size: 18),
-                  label: Text(_exporting ? l10n.playerExporting : l10n.playerExport),
-                  onPressed: _exporting ? null : _export,
-                ),
+                child: _exportTask == null
+                    ? TextButton.icon(
+                        key: const ValueKey('exportButton'),
+                        icon: const AppIcon(AppIcons.export, size: 18),
+                        label: Text(l10n.playerExport),
+                        onPressed: _export,
+                      )
+                    : _exportProgress(l10n, _exportTask!),
               ),
             ),
             IconButton(

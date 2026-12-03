@@ -1,5 +1,5 @@
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::resample::Resampler;
 use super::source::Source;
@@ -372,7 +372,20 @@ fn exported(name: &str) -> PathBuf {
 }
 
 fn spec(start: u64, frames: Option<u64>, bits: u16) -> super::export::ExportSpec {
-    super::export::ExportSpec { start_frame: start, frames, bits, noise: None }
+    super::export::ExportSpec {
+        start_frame: start,
+        frames,
+        format: super::export::Format::Wav,
+        bits,
+        rate: None,
+        noise: None,
+    }
+}
+
+/// 취소 없이 진행률도 안 받는 내보내기.
+fn export_wav(src: &Path, dest: &Path, spec: super::export::ExportSpec) -> anyhow::Result<super::export::ExportDone> {
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    super::export::export(src, dest, spec, &cancel, &mut |_| {})
 }
 
 #[test]
@@ -380,7 +393,7 @@ fn export_24_bit_keeps_every_sample_of_a_16_bit_source() {
     use super::export;
     let src = write_wav("export_src.wav", 8000, 2, 5000);
     let dest = exported("export_24.wav");
-    let done = export::export_wav(&src, &dest, spec(0, None, 24)).unwrap();
+    let done = export_wav(&src, &dest, spec(0, None, 24)).unwrap();
     assert_eq!((done.frames, done.sample_rate, done.channels), (5000, 8000, 2));
     assert_eq!(done.bytes, std::fs::metadata(&dest).unwrap().len());
     let mut back = Source::open(&dest).unwrap();
@@ -398,14 +411,14 @@ fn export_16_bit_is_within_one_step_of_the_source_and_float_is_exact() {
     use super::export;
     let src = write_wav("export_src16.wav", 8000, 2, 3000);
     let d16 = exported("export_16.wav");
-    export::export_wav(&src, &d16, spec(0, None, 16)).unwrap();
+    export_wav(&src, &d16, spec(0, None, 16)).unwrap();
     let out = decode_all(&mut Source::open(&d16).unwrap());
     for n in 0..3000u32 {
         let diff = (as_i16(out[n as usize * 2]) as i32 - left_value(n) as i32).abs();
         assert!(diff <= 2, "frame {n}: {diff}"); // 디더가 최하위 비트 한두 개를 흔든다
     }
     let d32 = exported("export_32f.wav");
-    export::export_wav(&src, &d32, spec(0, None, 32)).unwrap();
+    export_wav(&src, &d32, spec(0, None, 32)).unwrap();
     let out = decode_all(&mut Source::open(&d32).unwrap()); // float은 비트 수가 머리말에 안 나온다 — 값이 그대로인지로 본다
     let orig = decode_all(&mut Source::open(&src).unwrap());
     assert_eq!(out, orig);
@@ -416,7 +429,7 @@ fn export_range_and_mono_are_kept() {
     use super::export;
     let src = write_wav("export_mono.wav", 8000, 1, 4000);
     let dest = exported("export_range.wav");
-    let done = export::export_wav(&src, &dest, spec(1000, Some(500), 24)).unwrap();
+    let done = export_wav(&src, &dest, spec(1000, Some(500), 24)).unwrap();
     assert_eq!((done.frames, done.channels), (500, 1));
     let mut back = Source::open(&dest).unwrap();
     assert_eq!(back.info.channels, 1);
@@ -425,20 +438,20 @@ fn export_range_and_mono_are_kept() {
     assert_eq!(as_i16(out[0]), left_value(1000));
     assert_eq!(as_i16(out[998]), left_value(1499));
     // 파일 끝을 넘겨 달라고 하면 있는 만큼만.
-    let done = export::export_wav(&src, &dest, spec(3900, Some(1000), 16)).unwrap();
+    let done = export_wav(&src, &dest, spec(3900, Some(1000), 16)).unwrap();
     assert_eq!(done.frames, 100);
 }
 
 #[test]
 fn export_with_noise_reduction_keeps_the_length_and_lowers_the_noise() {
-    use super::{denoise, export};
+    use super::denoise;
     // 잡음만 있는 3초 (8 kHz).
     let src = write_wav_with("export_noise.wav", 8000, 1, 24000, |n| (noise(n) * 0.2 * 32767.0) as i16);
     let profile = denoise::estimate_range(&src, 0, 24000).unwrap();
     let dest = exported("export_denoised.wav");
     let mut s = spec(0, None, 32);
     s.noise = Some((profile, 1.0));
-    let done = export::export_wav(&src, &dest, s).unwrap();
+    let done = export_wav(&src, &dest, s).unwrap();
     assert_eq!(done.frames, 24000);
     let before = rms(&decode_all(&mut Source::open(&src).unwrap()));
     let after = rms(&decode_all(&mut Source::open(&dest).unwrap()));
@@ -447,18 +460,132 @@ fn export_with_noise_reduction_keeps_the_length_and_lowers_the_noise() {
 
 #[test]
 fn export_failure_leaves_no_partial_file_and_never_touches_an_existing_one() {
-    use super::export;
     let src = write_wav("export_fail_src.wav", 8000, 1, 1000);
     let dest = exported("export_fail.wav");
     std::fs::write(&dest, b"keep me").unwrap();
-    assert!(export::export_wav(&src, &dest, spec(0, None, 12)).is_err(), "bad bit depth");
+    assert!(export_wav(&src, &dest, spec(0, None, 12)).is_err(), "bad bit depth");
     assert_eq!(std::fs::read(&dest).unwrap(), b"keep me");
-    let bad_profile = super::export::ExportSpec { start_frame: 0, frames: None, bits: 16, noise: Some((vec![1.0; 3], 0.5)) };
-    assert!(export::export_wav(&src, &dest, bad_profile).is_err());
+    let bad_profile = {
+        let mut s = spec(0, None, 16);
+        s.noise = Some((vec![1.0; 3], 0.5));
+        s
+    };
+    assert!(export_wav(&src, &dest, bad_profile).is_err());
     assert_eq!(std::fs::read(&dest).unwrap(), b"keep me");
     assert!(!exported("export_fail.wav.partial").exists());
     let not_audio = exported("export_not_audio.txt");
     std::fs::write(&not_audio, b"hello").unwrap();
-    assert!(export::export_wav(&not_audio, &dest, spec(0, None, 16)).is_err());
+    assert!(export_wav(&not_audio, &dest, spec(0, None, 16)).is_err());
     assert!(!exported("export_fail.wav.partial").exists());
+}
+
+fn flac_spec(bits: u16, rate: Option<u32>) -> super::export::ExportSpec {
+    let mut s = spec(0, None, bits);
+    s.format = super::export::Format::Flac;
+    s.rate = rate;
+    s
+}
+
+#[test]
+fn export_flac_is_lossless_for_a_16_bit_source() {
+    let src = write_wav("export_flac_src.wav", 8000, 2, 10_000); // 블록(4096)을 두 번 넘고 꼬리가 남는다
+    let dest = exported("export_16.flac");
+    let done = export_wav(&src, &dest, flac_spec(24, None)).unwrap();
+    assert_eq!((done.frames, done.sample_rate, done.channels), (10_000, 8000, 2));
+    assert_eq!(done.bytes, std::fs::metadata(&dest).unwrap().len());
+    let mut back = Source::open(&dest).unwrap();
+    assert_eq!(back.info.codec.to_lowercase().contains("flac"), true, "{}", back.info.codec);
+    assert_eq!(back.info.bits_per_sample, Some(24));
+    let out = decode_all(&mut back);
+    let orig = decode_all(&mut Source::open(&src).unwrap());
+    assert_eq!(out, orig, "24-bit FLAC keeps every sample of a 16-bit source");
+    // 16비트는 디더 때문에 한두 단계 안쪽.
+    let d16 = exported("export_16bit.flac");
+    export_wav(&src, &d16, flac_spec(16, None)).unwrap();
+    let out = decode_all(&mut Source::open(&d16).unwrap());
+    assert_eq!(out.len(), orig.len());
+    for n in 0..10_000usize {
+        assert!((as_i16(out[n * 2]) as i32 - as_i16(orig[n * 2]) as i32).abs() <= 2, "frame {n}");
+    }
+    // 압축은 된다.
+    assert!(std::fs::metadata(&d16).unwrap().len() < std::fs::metadata(&src).unwrap().len());
+}
+
+#[test]
+fn export_flac_mono_range() {
+    let src = write_wav("export_flac_mono.wav", 8000, 1, 6000);
+    let dest = exported("export_mono.flac");
+    let mut s = flac_spec(24, None);
+    s.start_frame = 500;
+    s.frames = Some(4500);
+    let done = export_wav(&src, &dest, s).unwrap();
+    assert_eq!((done.frames, done.channels), (4500, 1));
+    let mut back = Source::open(&dest).unwrap();
+    assert_eq!(back.info.channels, 1);
+    let out = decode_all(&mut back);
+    assert_eq!(out.len(), 4500 * 2);
+    assert_eq!(as_i16(out[0]), left_value(500));
+    assert_eq!(as_i16(out[4499 * 2]), left_value(4999));
+}
+
+#[test]
+fn export_converts_the_sample_rate_and_keeps_the_timing() {
+    // 440 Hz 사인 1초, 8 kHz → 16 kHz·12 kHz (WAV 32비트 float).
+    let src = write_wav_with("export_rate_src.wav", 8000, 1, 8000, |n| {
+        ((n as f32 / 8000.0 * 440.0 * std::f32::consts::TAU).sin() * 0.5 * 32767.0) as i16
+    });
+    for rate in [16_000u32, 12_000, 8_000] {
+        let dest = exported(&format!("export_rate_{rate}.wav"));
+        let mut s = spec(0, None, 32);
+        s.rate = Some(rate);
+        let done = export_wav(&src, &dest, s).unwrap();
+        assert_eq!(done.sample_rate, rate);
+        assert_eq!(done.frames, rate as u64, "length scales with the rate");
+        let mut back = Source::open(&dest).unwrap();
+        assert_eq!(back.info.sample_rate, rate);
+        let out = decode_all(&mut back);
+        // 앞머리 지연이 잘렸는지: 사인이 0에서 올라가며 시작 (처음 몇 샘플이 작고 양수 쪽으로).
+        let f = |i: usize| out[i * 2];
+        assert!(f(0).abs() < 0.15, "starts near zero: {}", f(0));
+        // 올바른 주파수·크기인지: 중간 구간 rms ≈ 0.5/√2.
+        let mid = &out[(rate as usize / 4) * 2..(rate as usize * 3 / 4) * 2];
+        let r = rms(mid);
+        assert!((r - 0.3536).abs() < 0.02, "rate {rate}: rms {r}");
+        // 시간이 어긋나지 않았는지: 원래 신호와 가장 잘 맞는 지연이 한 프레임(rubato 지연 반올림) 안쪽이고 오차가 작다.
+        let want = |i: usize| (i as f32 / rate as f32 * 440.0 * std::f32::consts::TAU).sin() * 0.5;
+        let span = rate as usize / 4..rate as usize * 3 / 4;
+        let err_at = |lag: i32| -> f32 {
+            span.clone().map(|i| (f((i as i32 + lag) as usize) - want(i)).abs()).sum::<f32>() / span.len() as f32
+        };
+        let (best_err, best_lag) =
+            (-40i32..=40).map(|l| (err_at(l), l)).min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+        assert!(best_lag.abs() <= 1, "rate {rate}: lag {best_lag} frames");
+        assert!(best_err < 0.005, "rate {rate}: error {best_err}");
+    }
+}
+
+#[test]
+fn export_reports_progress_and_can_be_cancelled() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let src = write_wav("export_cancel_src.wav", 8000, 2, 200_000);
+    let dest = exported("export_cancel.wav");
+    let cancel = AtomicBool::new(false);
+    let mut seen = Vec::new();
+    super::export::export(&src, &dest, spec(0, None, 16), &cancel, &mut |p| seen.push(p)).unwrap();
+    assert!(seen.len() > 10, "{} updates", seen.len());
+    assert!(seen.windows(2).all(|w| w[0] <= w[1]), "monotonic");
+    assert_eq!(*seen.last().unwrap(), 1.0);
+    // 중간에 취소: 진행률이 절반을 넘으면 선다.
+    let dest2 = exported("export_cancel2.wav");
+    std::fs::write(&dest2, b"keep me").unwrap();
+    let cancel = AtomicBool::new(false);
+    let r = super::export::export(&src, &dest2, spec(0, None, 16), &cancel, &mut |p| {
+        if p > 0.5 {
+            cancel.store(true, Ordering::Relaxed);
+        }
+    });
+    let err = r.err().expect("cancelled");
+    assert!(err.downcast_ref::<super::export::Cancelled>().is_some(), "{err:#}");
+    assert_eq!(std::fs::read(&dest2).unwrap(), b"keep me");
+    assert!(!exported("export_cancel2.wav.partial").exists());
 }

@@ -131,34 +131,57 @@ class RustAudioEngine implements AudioEngine {
   }
 
   @override
-  Future<ExportResult> exportWav(
+  ExportTask exportAudio(
     String path,
     String dest, {
+    required ExportFormat format,
     required double startSec,
     required double spanSec,
     required int bits,
+    int sampleRate = 0,
     NoiseProfile? noise,
     double strength = 0.5,
-  }) async {
-    try {
-      final r = await rust.exportWav(
-        path: path,
-        dest: dest,
-        startSec: startSec,
-        spanSec: spanSec,
-        bits: bits,
-        noisePower: noise?.power ?? Float32List(0),
-        strength: strength,
-      );
-      return ExportResult(
-        duration: Duration(milliseconds: r.durationMs),
-        sampleRate: r.sampleRate,
-        channels: r.channels,
-        bytes: r.bytes.toInt(),
-      );
-    } on AnyhowException catch (e) {
-      throw AudioOpenException(e.message);
-    }
+  }) {
+    final job = rust.ExportJob();
+    final task = ExportTask(onCancel: job.cancel);
+    job
+        .run(
+          path: path,
+          dest: dest,
+          format: switch (format) {
+            ExportFormat.wav => rust.EngineExportFormat.wav,
+            ExportFormat.flac => rust.EngineExportFormat.flac,
+          },
+          startSec: startSec,
+          spanSec: spanSec,
+          bits: bits,
+          rate: sampleRate,
+          noisePower: noise?.power ?? Float32List(0),
+          strength: strength,
+        )
+        .listen(
+          (e) {
+            switch (e.state) {
+              case rust.EngineExportState.progress:
+                task.report(e.progress);
+              case rust.EngineExportState.done:
+                final r = e.result!;
+                task.complete(ExportResult(
+                  duration: Duration(milliseconds: r.durationMs),
+                  sampleRate: r.sampleRate,
+                  channels: r.channels,
+                  bytes: r.bytes.toInt(),
+                ));
+              case rust.EngineExportState.cancelled:
+                task.fail(const ExportCancelled());
+              case rust.EngineExportState.failed:
+                task.fail(AudioOpenException(e.message));
+            }
+          },
+          onError: (Object e) => task.fail(AudioOpenException(e is AnyhowException ? e.message : '$e')),
+          onDone: () => task.fail(const AudioOpenException('export ended unexpectedly')),
+        );
+    return task;
   }
 }
 

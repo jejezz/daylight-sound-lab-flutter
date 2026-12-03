@@ -6,21 +6,39 @@
 use std::fs::File;
 use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
+use flacenc::bitsink::ByteSink;
+use flacenc::component::BitRepr;
+use flacenc::config::Encoder as FlacConfig;
+use flacenc::error::Verify;
+use flacenc::source::{Context as FlacContext, Fill, FrameBuf};
 
 use super::denoise::Denoiser;
+use super::resample::Resampler;
 use super::source::Source;
 
 /// WAV는 데이터가 4 GiB 미만이어야 한다 (RF64는 쓰지 않는다).
 const MAX_DATA_BYTES: u64 = u32::MAX as u64 - 1024;
+/// FLAC 블록 크기(프레임 수).
+const FLAC_BLOCK: usize = 4096;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
+    Wav,
+    Flac,
+}
 
 pub struct ExportSpec {
     /// 내보낼 첫 프레임과 프레임 수 (None이면 끝까지).
     pub start_frame: u64,
     pub frames: Option<u64>,
-    /// 16, 24 (정수 PCM) 또는 32 (float).
+    pub format: Format,
+    /// WAV: 16, 24 (정수 PCM) 또는 32 (float). FLAC: 16 또는 24.
     pub bits: u16,
+    /// 출력 샘플레이트. None이면 원본 그대로.
+    pub rate: Option<u32>,
     /// 노이즈 프로파일과 강도. None이면 원본 그대로.
     pub noise: Option<(Vec<f32>, f32)>,
 }
@@ -32,12 +50,37 @@ pub struct ExportDone {
     pub bytes: u64,
 }
 
-pub fn export_wav(src: &Path, dest: &Path, spec: ExportSpec) -> Result<ExportDone> {
-    if !matches!(spec.bits, 16 | 24 | 32) {
-        bail!("unsupported bit depth: {}", spec.bits);
+/// 사용자가 취소했을 때의 오류. 부분 파일은 지워진다.
+#[derive(Debug)]
+pub struct Cancelled;
+
+impl std::fmt::Display for Cancelled {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("export cancelled")
+    }
+}
+
+impl std::error::Error for Cancelled {}
+
+/// 내보내기. [progress]에는 0..1 진행률이 (대략 1% 간격으로) 온다. [cancel]이 서면 [Cancelled]로 멈춘다.
+pub fn export(
+    src: &Path,
+    dest: &Path,
+    spec: ExportSpec,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(f32),
+) -> Result<ExportDone> {
+    match (spec.format, spec.bits) {
+        (Format::Wav, 16 | 24 | 32) | (Format::Flac, 16 | 24) => {}
+        _ => bail!("unsupported bit depth: {}", spec.bits),
+    }
+    if let Some(r) = spec.rate {
+        if !(8_000..=384_000).contains(&r) {
+            bail!("unsupported sample rate: {r}");
+        }
     }
     let partial = partial_path(dest);
-    let result = write_wav(src, &partial, &spec);
+    let result = run(src, &partial, &spec, cancel, progress);
     match result {
         Ok(done) => {
             std::fs::rename(&partial, dest).with_context(|| format!("cannot write {}", dest.display()))?;
@@ -56,9 +99,23 @@ fn partial_path(dest: &Path) -> PathBuf {
     dest.with_file_name(name)
 }
 
-fn write_wav(src: &Path, out_path: &Path, spec: &ExportSpec) -> Result<ExportDone> {
+/// 출력 쪽: 스테레오 인터리브 f32를 받아 파일로 쓴다.
+trait Sink {
+    fn write(&mut self, frames: &[f32]) -> Result<()>;
+    /// 마무리하고 (프레임 수, 파일 바이트)를 돌려준다.
+    fn finish(self: Box<Self>) -> Result<(u64, u64)>;
+}
+
+fn run(
+    src: &Path,
+    out_path: &Path,
+    spec: &ExportSpec,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(f32),
+) -> Result<ExportDone> {
     let mut source = Source::open(src)?;
-    let sample_rate = source.info.sample_rate;
+    let in_rate = source.info.sample_rate;
+    let out_rate = spec.rate.unwrap_or(in_rate);
     // 모노는 모노로, 그 밖은 스테레오로 (디코더가 앞의 두 채널만 준다).
     let channels: u16 = if source.info.channels == 1 { 1 } else { 2 };
     if spec.start_frame > 0 {
@@ -70,28 +127,55 @@ fn write_wav(src: &Path, out_path: &Path, spec: &ExportSpec) -> Result<ExportDon
         ),
         None => None,
     };
+    let mut resampler = Resampler::new(in_rate, out_rate)?;
+    // 리샘플러의 앞쪽 지연을 잘라 시작이 어긋나지 않게 한다.
+    let mut skip = resampler.delay() as u64;
 
     let file = File::create(out_path).with_context(|| format!("cannot write {}", out_path.display()))?;
-    let mut w = BufWriter::new(file);
-    let header_len = write_header(&mut w, spec.bits, channels, sample_rate, 0)?;
-
-    let bytes_per_sample = (spec.bits / 8) as u64;
-    let mut writer = SampleWriter { out: Vec::new(), bits: spec.bits, channels, dither: Dither(0x9E37_79B9) };
-    let mut left = spec.frames.unwrap_or(u64::MAX);
-    let mut written: u64 = 0;
-    let mut buf = Vec::new();
-    let mut processed = Vec::new();
-    let mut emit = |frames: &[f32], w: &mut BufWriter<File>, written: &mut u64| -> Result<()> {
-        writer.out.clear();
-        writer.encode(frames);
-        *written += (frames.len() / 2) as u64;
-        if *written * channels as u64 * bytes_per_sample > MAX_DATA_BYTES {
-            bail!("the result is too large for a WAV file (4 GB)");
-        }
-        w.write_all(&writer.out)?;
-        Ok(())
+    let mut sink: Box<dyn Sink> = match spec.format {
+        Format::Wav => Box::new(WavSink::new(file, spec.bits, channels, out_rate)?),
+        Format::Flac => Box::new(FlacSink::new(file, spec.bits, channels, out_rate)?),
     };
+
+    let total_in = spec
+        .frames
+        .or_else(|| {
+            let all = source.info.duration_ms.map(|ms| ms * in_rate as u64 / 1000)?;
+            Some(all.saturating_sub(spec.start_frame))
+        })
+        .filter(|&t| t > 0);
+    let mut left = spec.frames.unwrap_or(u64::MAX);
+    let mut in_frames: u64 = 0;
+    let mut last_pct: i32 = -1;
+    let mut buf = Vec::new();
+    let mut stage_a = Vec::new();
+    let mut stage_b = Vec::new();
+    let mut produced: u64 = 0; // 리샘플러가 내놓은 프레임 (지연 포함)
+
+    // 한 덩어리를 노이즈 감소 → 리샘플 → 출력 순으로 흘린다.
+    let mut push = |chunk: &[f32],
+                    denoiser: &mut Option<Denoiser>,
+                    resampler: &mut Resampler,
+                    sink: &mut Box<dyn Sink>,
+                    skip: &mut u64|
+     -> Result<()> {
+        let denoised: &[f32] = match denoiser.as_mut() {
+            Some(d) => {
+                stage_a.clear();
+                d.process(chunk, &mut stage_a);
+                &stage_a
+            }
+            None => chunk,
+        };
+        stage_b.clear();
+        resampler.process(denoised, &mut stage_b)?;
+        drain(&mut stage_b, &mut produced, skip, None, sink)
+    };
+
     while left > 0 {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(Cancelled.into());
+        }
         buf.clear();
         if !source.read_stereo(&mut buf)? {
             break;
@@ -99,28 +183,197 @@ fn write_wav(src: &Path, out_path: &Path, spec: &ExportSpec) -> Result<ExportDon
         let available = (buf.len() / 2) as u64;
         let take = left.min(available) as usize;
         left = left.saturating_sub(available);
-        let chunk = &buf[..take * 2];
-        match denoiser.as_mut() {
-            Some(d) => {
-                processed.clear();
-                d.process(chunk, &mut processed);
-                emit(&processed, &mut w, &mut written)?;
+        in_frames += take as u64;
+        push(&buf[..take * 2], &mut denoiser, &mut resampler, &mut sink, &mut skip)?;
+        if let Some(t) = total_in {
+            let pct = ((in_frames.min(t) * 100) / t) as i32;
+            if pct != last_pct {
+                last_pct = pct;
+                progress(pct as f32 / 100.0);
             }
-            None => emit(chunk, &mut w, &mut written)?,
         }
     }
-    if let Some(d) = denoiser.as_mut() {
-        processed.clear();
-        d.flush(&mut processed);
-        emit(&processed, &mut w, &mut written)?;
+    if cancel.load(Ordering::Relaxed) {
+        return Err(Cancelled.into());
     }
 
-    let data_bytes = written * channels as u64 * bytes_per_sample;
-    // 크기를 알았으니 머리말을 다시 쓴다.
-    w.seek(SeekFrom::Start(0))?;
-    write_header(&mut w, spec.bits, channels, sample_rate, written)?;
-    w.flush()?;
-    Ok(ExportDone { frames: written, sample_rate, channels, bytes: header_len + data_bytes })
+    // 꼬리: 노이즈 감소가 쥐고 있는 프레임을 내보내고, 리샘플러에 무음을 먹여 지연된 끝까지 뽑는다.
+    let expected = (in_frames as f64 * out_rate as f64 / in_rate as f64).round() as u64;
+    let mut tail = Vec::new();
+    if let Some(d) = denoiser.as_mut() {
+        d.flush(&mut tail);
+    }
+    let pad = ((resampler.delay() as f64 * in_rate as f64 / out_rate as f64).ceil() as usize + 2048) * 2;
+    tail.resize(tail.len() + pad, 0.0);
+    stage_b.clear();
+    resampler.process(&tail, &mut stage_b)?;
+    resampler.flush(&mut stage_b)?;
+    drain(&mut stage_b, &mut produced, &mut skip, Some(expected), &mut sink)?;
+
+    let (frames, bytes) = sink.finish()?;
+    progress(1.0);
+    Ok(ExportDone { frames, sample_rate: out_rate, channels, bytes })
+}
+
+/// [frames]에서 앞쪽 지연([skip])을 떼고 (끝에서는 [expected]까지만) 출력으로 보낸다.
+fn drain(
+    frames: &mut Vec<f32>,
+    produced: &mut u64,
+    skip: &mut u64,
+    expected: Option<u64>,
+    sink: &mut Box<dyn Sink>,
+) -> Result<()> {
+    let mut data: &[f32] = frames;
+    if *skip > 0 {
+        let cut = (*skip).min((data.len() / 2) as u64);
+        *skip -= cut;
+        data = &data[cut as usize * 2..];
+    }
+    let mut n = data.len() / 2;
+    if let Some(exp) = expected {
+        // 이미 내보낸 만큼(= produced)을 빼고 남은 만큼만 쓴다.
+        n = n.min(exp.saturating_sub(*produced) as usize);
+    }
+    *produced += n as u64;
+    sink.write(&data[..n * 2])?;
+    frames.clear();
+    Ok(())
+}
+
+struct WavSink {
+    w: BufWriter<File>,
+    q: Quantizer,
+    channels: u16,
+    rate: u32,
+    header_len: u64,
+    written: u64,
+    out: Vec<u8>,
+}
+
+impl WavSink {
+    fn new(file: File, bits: u16, channels: u16, rate: u32) -> Result<Self> {
+        let mut w = BufWriter::new(file);
+        let header_len = write_header(&mut w, bits, channels, rate, 0)?;
+        Ok(Self { w, q: Quantizer::new(bits), channels, rate, header_len, written: 0, out: Vec::new() })
+    }
+}
+
+impl Sink for WavSink {
+    fn write(&mut self, frames: &[f32]) -> Result<()> {
+        self.out.clear();
+        let step = if self.channels == 1 { 2 } else { 1 };
+        for (i, &x) in frames.iter().enumerate() {
+            if step == 2 && i % 2 == 1 {
+                continue;
+            }
+            self.q.push_le(x, &mut self.out);
+        }
+        self.written += (frames.len() / 2) as u64;
+        if self.written * self.channels as u64 * (self.q.bits / 8) as u64 > MAX_DATA_BYTES {
+            bail!("the result is too large for a WAV file (4 GB)");
+        }
+        self.w.write_all(&self.out)?;
+        Ok(())
+    }
+
+    fn finish(mut self: Box<Self>) -> Result<(u64, u64)> {
+        let data_bytes = self.written * self.channels as u64 * (self.q.bits / 8) as u64;
+        // 크기를 알았으니 머리말을 다시 쓴다.
+        self.w.seek(SeekFrom::Start(0))?;
+        write_header(&mut self.w, self.q.bits, self.channels, self.rate, self.written)?;
+        self.w.flush()?;
+        Ok((self.written, self.header_len + data_bytes))
+    }
+}
+
+struct FlacSink {
+    file: File,
+    q: Quantizer,
+    channels: usize,
+    config: flacenc::error::Verified<FlacConfig>,
+    stream: flacenc::component::Stream,
+    fc: (FrameBuf, FlacContext),
+    pending: Vec<i32>,
+    total: u64,
+}
+
+impl FlacSink {
+    fn new(file: File, bits: u16, channels: u16, rate: u32) -> Result<Self> {
+        let config = FlacConfig::default().into_verified().map_err(|e| anyhow!("flac config: {e:?}"))?;
+        let mut stream = flacenc::component::Stream::new(rate as usize, channels as usize, bits as usize)
+            .map_err(|e| anyhow!("flac stream: {e:?}"))?;
+        stream
+            .stream_info_mut()
+            .set_block_sizes(FLAC_BLOCK, FLAC_BLOCK)
+            .map_err(|e| anyhow!("flac block size: {e:?}"))?;
+        let fc = (
+            FrameBuf::with_size(channels as usize, FLAC_BLOCK).map_err(|e| anyhow!("flac buffer: {e:?}"))?,
+            FlacContext::new(bits as usize, channels as usize),
+        );
+        Ok(Self {
+            file,
+            q: Quantizer::new(bits),
+            channels: channels as usize,
+            config,
+            stream,
+            fc,
+            pending: Vec::with_capacity(FLAC_BLOCK * channels as usize * 2),
+            total: 0,
+        })
+    }
+
+    /// [pending]에서 [frames]프레임을 한 FLAC 프레임으로 인코딩한다.
+    fn encode_block(&mut self, frames: usize) -> Result<()> {
+        let n = frames * self.channels;
+        self.fc.fill_interleaved(&self.pending[..n]).map_err(|e| anyhow!("flac input: {e:?}"))?;
+        let number = self.fc.1.current_frame_number().ok_or_else(|| anyhow!("flac frame number"))?;
+        let frame = flacenc::encode_fixed_size_frame(&self.config, &self.fc.0, number, self.stream.stream_info())
+            .map_err(|e| anyhow!("flac encode: {e:?}"))?;
+        self.stream.add_frame(frame);
+        self.pending.drain(..n);
+        self.total += frames as u64;
+        Ok(())
+    }
+}
+
+impl Sink for FlacSink {
+    fn write(&mut self, frames: &[f32]) -> Result<()> {
+        let step = if self.channels == 1 { 2 } else { 1 };
+        for (i, &x) in frames.iter().enumerate() {
+            if step == 2 && i % 2 == 1 {
+                continue;
+            }
+            let v = self.q.quantize(x);
+            self.pending.push(v);
+        }
+        while self.pending.len() >= FLAC_BLOCK * self.channels {
+            self.encode_block(FLAC_BLOCK)?;
+        }
+        Ok(())
+    }
+
+    fn finish(mut self: Box<Self>) -> Result<(u64, u64)> {
+        let rest = self.pending.len() / self.channels;
+        if rest > 0 {
+            self.encode_block(rest)?;
+        }
+        let md5 = self.fc.1.md5_digest();
+        let total = self.total;
+        // 마지막 블록이 짧아도 최소 블록 크기는 고정 크기 그대로 둔다 (add_frame이 줄여 놓으면 디코더가 가변 스트림으로 본다).
+        let block = if total >= FLAC_BLOCK as u64 { FLAC_BLOCK } else { (total as usize).max(16) };
+        self.stream
+            .stream_info_mut()
+            .set_block_sizes(block, block)
+            .map_err(|e| anyhow!("flac block size: {e:?}"))?;
+        self.stream.stream_info_mut().set_md5_digest(&md5);
+        self.stream.stream_info_mut().set_total_samples(total as usize);
+        let mut sink = ByteSink::new();
+        self.stream.write(&mut sink).map_err(|e| anyhow!("flac write: {e:?}"))?;
+        let bytes = sink.as_slice();
+        self.file.write_all(bytes)?;
+        self.file.flush()?;
+        Ok((total, bytes.len() as u64))
+    }
 }
 
 /// 머리말을 쓰고 그 길이를 돌려준다. [frames]를 모를 때는 0으로 두고 나중에 다시 쓴다 (길이는 같다).
@@ -169,32 +422,30 @@ impl Dither {
     }
 }
 
-struct SampleWriter {
-    out: Vec<u8>,
+/// f32 샘플을 목표 비트 수로 내린다. 16비트는 TPDF 디더를 건다.
+struct Quantizer {
     bits: u16,
-    channels: u16,
     dither: Dither,
 }
 
-impl SampleWriter {
-    /// 스테레오 인터리브 [frames]를 샘플 바이트로 바꿔 `out`에 쌓는다 (모노면 왼쪽만).
-    fn encode(&mut self, frames: &[f32]) {
-        let step = if self.channels == 1 { 2 } else { 1 };
-        for (i, &x) in frames.iter().enumerate() {
-            if step == 2 && i % 2 == 1 {
-                continue;
-            }
-            match self.bits {
-                16 => {
-                    let v = (x * 32768.0 + self.dither.tpdf()).round().clamp(-32768.0, 32767.0) as i16;
-                    self.out.extend_from_slice(&v.to_le_bytes());
-                }
-                24 => {
-                    let v = (x * 8_388_608.0).round().clamp(-8_388_608.0, 8_388_607.0) as i32;
-                    self.out.extend_from_slice(&v.to_le_bytes()[..3]);
-                }
-                _ => self.out.extend_from_slice(&x.to_le_bytes()),
-            }
+impl Quantizer {
+    fn new(bits: u16) -> Self {
+        Self { bits, dither: Dither(0x9E37_79B9) }
+    }
+
+    /// 정수 PCM 값 (32비트 float는 쓰지 않는다).
+    fn quantize(&mut self, x: f32) -> i32 {
+        match self.bits {
+            16 => (x * 32768.0 + self.dither.tpdf()).round().clamp(-32768.0, 32767.0) as i32,
+            _ => (x * 8_388_608.0).round().clamp(-8_388_608.0, 8_388_607.0) as i32,
+        }
+    }
+
+    fn push_le(&mut self, x: f32, out: &mut Vec<u8>) {
+        match self.bits {
+            16 => out.extend_from_slice(&(self.quantize(x) as i16).to_le_bytes()),
+            24 => out.extend_from_slice(&self.quantize(x).to_le_bytes()[..3]),
+            _ => out.extend_from_slice(&x.to_le_bytes()),
         }
     }
 }
