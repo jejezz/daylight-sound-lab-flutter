@@ -725,13 +725,13 @@ abstract class AppLocalizations {
   /// No description provided for @playerHintTime.
   ///
   /// In ko, this message translates to:
-  /// **'휠 확대 · Shift+휠 이동 · Shift+끌기 구간 선택'**
+  /// **'휠 확대 · Shift+휠 이동 · Shift+끌기 구간 선택 · 구간 끝 끌어 조절'**
   String get playerHintTime;
 
   /// No description provided for @playerHintFreq.
   ///
   /// In ko, this message translates to:
-  /// **'휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동 · Shift+끌기 구간 선택'**
+  /// **'휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동 · Shift+끌기 구간 선택 · 구간 끝 끌어 조절'**
   String get playerHintFreq;
 
   /// No description provided for @playerSelectionLength.

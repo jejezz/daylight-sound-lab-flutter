@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 
 /// 사용자가 고른 시간 구간 (파일 전체를 0..1로 본 비율). 파형·스펙트로그램이 같이 보여 준다.
 /// 구간 반복은 이 구간 안에서만 돈다.
@@ -45,3 +46,7 @@ class SelectionRange extends ChangeNotifier {
 
   bool contains(double f) => !isEmpty && f >= start && f <= end;
 }
+
+/// 선택 구간 표시 색. 파형·스펙트로그램(테마의 주 색)과 겹쳐 보여도 구분되도록 주 색과 다른 호박색을 쓴다.
+Color selectionColor(Brightness brightness) =>
+    brightness == Brightness.dark ? const Color(0xFFFFB300) : const Color(0xFFD35400);

@@ -250,8 +250,8 @@
   "playerFollow": "재생 위치 따라가기",
   "playerWaveformTitle": "파형",
   "playerSpectrogramTitle": "스펙트로그램",
-  "playerHintTime": "휠 확대 · Shift+휠 이동 · Shift+끌기 구간 선택",
-  "playerHintFreq": "휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동 · Shift+끌기 구간 선택",
+  "playerHintTime": "휠 확대 · Shift+휠 이동 · Shift+끌기 구간 선택 · 구간 끝 끌어 조절",
+  "playerHintFreq": "휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동 · Shift+끌기 구간 선택 · 구간 끝 끌어 조절",
   "playerSelectionLength": "{seconds}초",
   "@playerSelectionLength": {
     "placeholders": {
