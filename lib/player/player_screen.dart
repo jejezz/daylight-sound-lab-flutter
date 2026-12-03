@@ -140,6 +140,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// 독을 펼쳤는가. 처음 그릴 때 창 폭을 보고 정한다 (넓으면 필터 독을 편다).
   bool? _leftOpen, _rightOpen;
+
+  /// 마지막으로 펼친 독이 왼쪽(기록)인가. 독이 떠야 할 만큼 좁으면 이 독만 펼친 채로 둔다.
+  bool _leftLast = false;
+
+  /// 독을 펼치거나 접는다 (setState는 부르는 쪽이 한다).
+  void _setDock({required bool left, required bool open}) {
+    if (left) {
+      _leftOpen = open;
+    } else {
+      _rightOpen = open;
+    }
+    if (open) _leftLast = left;
+  }
+
   static const _wideWindow = 1280.0;
   static const _historyDockWidth = 240.0, _filterDockWidth = 340.0;
 
@@ -270,7 +284,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     setState(() {
       _applyTask = null;
-      _leftOpen = true; // 처음 반영하면 기록을 보인다
+      _setDock(left: true, open: true); // 반영하면 기록을 보인다
     });
     say(l10n.filterApplied(_history.current.number));
     // 노이즈 억제를 구워 넣었으면 새 사본에는 다시 걸지 않는다.
@@ -303,13 +317,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (archived.isEmpty) return 0;
     _history.restore([
       for (final a in archived)
-        EditEntry(path: a.path, bytes: a.bytes, label: a.label, settings: a.settings, noiseStrength: a.noiseStrength)
-          ..number = a.number,
+        EditEntry(path: a.path, bytes: a.bytes, label: a.label, settings: a.settings, noiseStrength: a.noiseStrength)..number = a.number,
     ]);
     final last = _history.current;
     if (last.settings != null) _filters.applyPreset(last.settings!);
     if (last.noiseStrength != null) _noiseStrength = last.noiseStrength!;
-    _leftOpen = true;
+    _setDock(left: true, open: true);
     return archived.length;
   }
 
@@ -673,7 +686,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final from = _selection.start * secs, span = _selection.length * secs;
     _accordion.open('filters');
     setState(() {
-      _rightOpen = true; // 노이즈 억제는 필터 독에 있다
+      _setDock(left: false, open: true); // 노이즈 억제는 필터 독에 있다
       _noiseMeasuring = true;
       _noiseRangeFailed = false;
     });
@@ -813,17 +826,35 @@ class _PlayerScreenState extends State<PlayerScreen> {
               if (_session == null) return content;
               // 펼친 독이 내용 폭을 [_minContentWidth]보다 좁히면 독은 내용 위에 떠서 열린다 (내용은 띠 폭만 비킨다).
               const rail = CollapsibleDock.railWidth;
+              double room() => box.maxWidth - (_leftOpen! ? _historyDockWidth : rail) - (_rightOpen! ? _filterDockWidth : rail);
+              // 둘 다 펼쳐 내용이 가려질 만큼 좁으면 마지막으로 펼친 독만 남긴다 (떠 있는 독 둘이 내용을 다 덮지 않게).
+              if (_leftOpen! && _rightOpen! && room() < _minContentWidth) {
+                if (_leftLast) {
+                  _rightOpen = false;
+                } else {
+                  _leftOpen = false;
+                }
+              }
               final leftW = _leftOpen! ? _historyDockWidth : rail, rightW = _rightOpen! ? _filterDockWidth : rail;
-              final float = box.maxWidth - leftW - rightW < _minContentWidth;
+              final float = room() < _minContentWidth;
+              final floating = float && (_leftOpen! || _rightOpen!);
               // 뜨든 붙든 같은 위젯 구조를 유지해 독 안의 상태(열린 칸 등)가 사라지지 않게 한다.
               Widget side(Widget dock, bool open) => Material(elevation: float && open ? 8 : 0, child: dock);
               return Stack(
                 children: [
-                  Positioned.fill(
-                    left: float ? rail : leftW,
-                    right: float ? rail : rightW,
-                    child: content,
-                  ),
+                  Positioned.fill(left: float ? rail : leftW, right: float ? rail : rightW, child: content),
+                  // 떠 있는 독 바깥(내용)을 누르면 독을 접는다.
+                  if (floating)
+                    Positioned.fill(
+                      left: rail,
+                      right: rail,
+                      child: GestureDetector(
+                        key: const ValueKey('dockScrim'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _leftOpen = _rightOpen = false),
+                        child: ColoredBox(color: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32)),
+                      ),
+                    ),
                   Positioned(left: 0, top: 0, bottom: 0, child: side(_historyDock(l10n), _leftOpen!)),
                   Positioned(right: 0, top: 0, bottom: 0, child: side(_filterDock(l10n), _rightOpen!)),
                 ],
@@ -881,12 +912,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
       width: _historyDockWidth,
       title: l10n.editHistoryTitle,
       toggleTooltip: open ? l10n.dockCollapse : l10n.dockExpand,
-      onToggle: () => setState(() => _leftOpen = !open),
+      onToggle: () => setState(() => _setDock(left: true, open: !open)),
       rail: [
         IconButton(
           tooltip: l10n.editHistoryTitle,
           icon: Badge(isLabelVisible: _history.editCount > 0, label: Text('${_history.editCount}'), child: const AppIcon(AppIcons.edited)),
-          onPressed: () => setState(() => _leftOpen = true),
+          onPressed: () => setState(() => _setDock(left: true, open: true)),
         ),
       ],
       child: HistoryPanel(
@@ -905,7 +936,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final open = _rightOpen ?? false;
     void openAt(String id) {
       _accordion.open(id);
-      setState(() => _rightOpen = true);
+      setState(() => _setDock(left: false, open: true));
     }
 
     return CollapsibleDock(
@@ -914,7 +945,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       width: _filterDockWidth,
       title: l10n.dockFilters,
       toggleTooltip: open ? l10n.dockCollapse : l10n.dockExpand,
-      onToggle: () => setState(() => _rightOpen = !open),
+      onToggle: () => setState(() => _setDock(left: false, open: !open)),
       rail: [
         IconButton(tooltip: l10n.dockPresets, icon: const AppIcon(AppIcons.presets), onPressed: () => openAt('presets')),
         IconButton(tooltip: l10n.dockFilters, icon: const AppIcon(AppIcons.filters), onPressed: () => openAt('filters')),

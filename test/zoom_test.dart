@@ -14,11 +14,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'fake_audio_engine.dart';
 
 Widget _host(FakeAudioEngine engine) => MaterialApp(
-      locale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: PlayerScreen(path: '/music/take 01.flac', engine: engine, pollInterval: const Duration(milliseconds: 10)),
-    );
+  locale: const Locale('en'),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: PlayerScreen(path: '/music/take 01.flac', engine: engine, pollInterval: const Duration(milliseconds: 10)),
+);
 
 void _tallWindow(WidgetTester tester) {
   tester.view.physicalSize = const Size(1000, 1200);
@@ -115,6 +115,12 @@ void main() {
       expect(niceStep(4000, 6), 1000);
       expect(niceStep(300, 6), 50);
       expect(niceStep(0.9, 6), 0.2);
+    });
+
+    test('tickValues lists every multiple in range, none skipped', () {
+      expect(tickValues(0, 60, 10), [0, 10, 20, 30, 40, 50, 60]);
+      expect(tickValues(3, 20, 5), [5, 10, 15, 20]);
+      expect(tickValues(0, 0, 10), isEmpty);
     });
 
     test('timeStep follows seconds, minutes and hours', () {

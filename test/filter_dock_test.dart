@@ -66,6 +66,15 @@ void main() {
     expect(find.byKey(const ValueKey('filterApply')), findsNothing);
     await _tap(tester, 'dockToggleRight');
     expect(find.byKey(const ValueKey('filterApply')), findsOneWidget);
+
+    // 떠 있는 독은 하나만: 기록 독을 펴면 필터 독은 접힌다. 바깥을 누르면 접힌다.
+    await _tap(tester, 'dockToggleLeft');
+    expect(find.byKey(const ValueKey('historyCount')), findsOneWidget);
+    expect(find.byKey(const ValueKey('filterApply')), findsNothing);
+    await tester.tapAt(tester.getCenter(find.byKey(const ValueKey('dockScrim'))) + const Offset(150, 0));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('historyCount')), findsNothing);
+    expect(find.byKey(const ValueKey('dockScrim')), findsNothing);
     await _close(tester);
   });
 
