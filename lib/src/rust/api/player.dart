@@ -7,11 +7,44 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `to_u32`
+// These functions are ignored because they are not marked as `pub`: `frame_range`, `to_u32`, `waveform_rate`
 
 /// 파일을 끝까지 디코딩해 파형 피크를 만든다 (재생과 따로 돈다; 긴 파일은 수 초 걸린다).
 Future<EnginePeaks> computeWaveform({required String path}) =>
     RustLib.instance.api.crateApiPlayerComputeWaveform(path: path);
+
+/// [start_sec]부터 [span_sec]초를 [columns]칸으로 묶는다 (그 구간만 디코딩한다).
+Future<EngineWaveRange> computeWaveformRange({
+  required String path,
+  required double startSec,
+  required double spanSec,
+  required int columns,
+}) => RustLib.instance.api.crateApiPlayerComputeWaveformRange(
+  path: path,
+  startSec: startSec,
+  spanSec: spanSec,
+  columns: columns,
+);
+
+/// [start_sec]부터 [span_sec]초를 [columns]칸, [fft_size] 창(2의 거듭제곱)으로 잰다. 그 구간만 디코딩한다.
+/// [lo_hz]..[hi_hz] 밖의 주파수는 버린다.
+Future<EngineSpectrogramRange> computeSpectrogramRange({
+  required String path,
+  required double startSec,
+  required double spanSec,
+  required int columns,
+  required int fftSize,
+  required double loHz,
+  required double hiHz,
+}) => RustLib.instance.api.crateApiPlayerComputeSpectrogramRange(
+  path: path,
+  startSec: startSec,
+  spanSec: spanSec,
+  columns: columns,
+  fftSize: fftSize,
+  loHz: loHz,
+  hiHz: hiHz,
+);
 
 /// 파일을 끝까지 디코딩해 스펙트로그램을 만든다 (재생과 따로 돈다; 긴 파일은 수 초 걸린다).
 Future<EngineSpectrogram> computeSpectrogram({required String path}) =>
@@ -173,6 +206,55 @@ class EngineSpectrogram {
           data == other.data;
 }
 
+/// 파일의 일부를 더 촘촘하게 다시 잰 스펙트로그램. 주파수는 `first_bin`부터 `bins`칸만 담고,
+/// 칸 c의 주파수 b는 `data[c * bins + b]`, (first_bin + b) * sample_rate / fft_size Hz다.
+class EngineSpectrogramRange {
+  final int sampleRate;
+  final int fftSize;
+  final int firstBin;
+  final int bins;
+  final int columns;
+  final double startSec;
+  final double spanSec;
+  final Uint8List data;
+
+  const EngineSpectrogramRange({
+    required this.sampleRate,
+    required this.fftSize,
+    required this.firstBin,
+    required this.bins,
+    required this.columns,
+    required this.startSec,
+    required this.spanSec,
+    required this.data,
+  });
+
+  @override
+  int get hashCode =>
+      sampleRate.hashCode ^
+      fftSize.hashCode ^
+      firstBin.hashCode ^
+      bins.hashCode ^
+      columns.hashCode ^
+      startSec.hashCode ^
+      spanSec.hashCode ^
+      data.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineSpectrogramRange &&
+          runtimeType == other.runtimeType &&
+          sampleRate == other.sampleRate &&
+          fftSize == other.fftSize &&
+          firstBin == other.firstBin &&
+          bins == other.bins &&
+          columns == other.columns &&
+          startSec == other.startSec &&
+          spanSec == other.spanSec &&
+          data == other.data;
+}
+
 /// 재생 상태 한 장면.
 class EngineStatus {
   final int positionMs;
@@ -203,4 +285,41 @@ class EngineStatus {
           playing == other.playing &&
           finished == other.finished &&
           error == other.error;
+}
+
+/// 파일의 일부를 가로 `mins.len()`칸으로 다시 묶은 파형 (확대해서 볼 때). 시간은 초 단위다.
+/// 칸 수는 요청보다 적을 수 있다 (구간이 칸보다 짧으면 프레임마다 한 칸, 파일 끝에서 잘리면 읽은 만큼).
+class EngineWaveRange {
+  final int sampleRate;
+  final double startSec;
+  final double spanSec;
+  final Float32List mins;
+  final Float32List maxs;
+
+  const EngineWaveRange({
+    required this.sampleRate,
+    required this.startSec,
+    required this.spanSec,
+    required this.mins,
+    required this.maxs,
+  });
+
+  @override
+  int get hashCode =>
+      sampleRate.hashCode ^
+      startSec.hashCode ^
+      spanSec.hashCode ^
+      mins.hashCode ^
+      maxs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineWaveRange &&
+          runtimeType == other.runtimeType &&
+          sampleRate == other.sampleRate &&
+          startSec == other.startSec &&
+          spanSec == other.spanSec &&
+          mins == other.mins &&
+          maxs == other.maxs;
 }

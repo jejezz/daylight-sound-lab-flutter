@@ -1,0 +1,45 @@
+import 'dart:math' as math;
+
+/// 1-2-5 × 10^k 가운데 `range / step <= maxCount`인 가장 작은 눈금 간격.
+double niceStep(double range, int maxCount) {
+  if (range <= 0 || maxCount < 1) return 1;
+  final raw = range / maxCount;
+  final base = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
+  for (final m in const [1.0, 2.0, 5.0, 10.0]) {
+    if (base * m >= raw * (1 - 1e-9)) return base * m;
+  }
+  return base * 10;
+}
+
+const _timeSteps = <double>[1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400];
+
+/// 시간 눈금 간격(초). 1초 아래는 1-2-5, 위는 시·분·초에 맞는 값이다.
+double timeStep(double rangeSec, int maxCount) {
+  if (rangeSec / maxCount < 1) return niceStep(rangeSec, maxCount);
+  for (final s in _timeSteps) {
+    if (rangeSec / s <= maxCount) return s;
+  }
+  return _timeSteps.last;
+}
+
+/// 눈금 글자: 1초 이상 간격이면 `m:ss`(1시간부터 `h:mm:ss`), 아래면 간격이 구별되는 자리까지 소수를 붙인다.
+String formatTick(double sec, double step) {
+  final decimals = step >= 1 ? 0 : math.min(6, (-math.log(step) / math.ln10 - 1e-9).ceil());
+  final scale = math.pow(10, decimals).toInt();
+  final total = (sec * scale).round();
+  final whole = total ~/ scale;
+  final frac = total % scale;
+  final h = whole ~/ 3600, m = whole % 3600 ~/ 60, s = whole % 60;
+  final ss = s.toString().padLeft(2, '0');
+  final head = h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$ss' : '$m:$ss';
+  return decimals == 0 ? head : '$head.${frac.toString().padLeft(decimals, '0')}';
+}
+
+/// "2k", "1.5k", "500", "62.5" — 단위는 Hz.
+String formatHz(double hz) {
+  if (hz >= 1000) {
+    final k = hz / 1000;
+    return '${k.toStringAsFixed(k == k.roundToDouble() ? 0 : (k * 10 == (k * 10).roundToDouble() ? 1 : 2))}k';
+  }
+  return hz == hz.roundToDouble() ? '${hz.round()}' : hz.toStringAsFixed(hz * 10 == (hz * 10).roundToDouble() ? 1 : 2);
+}

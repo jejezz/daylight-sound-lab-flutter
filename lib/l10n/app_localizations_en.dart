@@ -356,4 +356,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerNoiseFailed => 'Couldn\'t measure the noise in this file';
+
+  @override
+  String get playerZoomTime => 'Time';
+
+  @override
+  String get playerZoomFreq => 'Frequency';
+
+  @override
+  String get playerZoomIn => 'Zoom in';
+
+  @override
+  String get playerZoomOut => 'Zoom out';
+
+  @override
+  String get playerZoomFit => 'Fit all';
+
+  @override
+  String get playerFollow => 'Follow the playhead';
+
+  @override
+  String get playerWaveformTitle => 'Waveform';
+
+  @override
+  String get playerSpectrogramTitle => 'Spectrogram';
+
+  @override
+  String get playerHintTime => 'Wheel zoom · Shift+wheel pan';
+
+  @override
+  String get playerHintFreq =>
+      'Wheel time zoom · Alt+wheel frequency zoom · Shift+wheel pan';
 }

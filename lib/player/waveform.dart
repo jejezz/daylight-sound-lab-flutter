@@ -20,22 +20,54 @@ class Waveform {
 
   /// 가로 [count]칸에 맞춰 다시 묶는다. 칸 i는 피크 [i*N/count, (i+1)*N/count)의 최솟값·최댓값이다.
   /// 피크가 칸보다 적으면 칸마다 가장 가까운 피크 하나를 쓴다 (늘려 그리되 값은 바꾸지 않는다).
-  ({Float32List mins, Float32List maxs}) columns(int count) {
-    final lo = Float32List(count), hi = Float32List(count);
-    if (isEmpty || count <= 0) return (mins: lo, maxs: hi);
-    final n = length;
-    for (var i = 0; i < count; i++) {
-      final from = i * n ~/ count;
-      var to = (i + 1) * n ~/ count;
-      if (to <= from) to = from + 1;
-      var a = mins[from], b = maxs[from];
-      for (var j = from + 1; j < to; j++) {
-        if (mins[j] < a) a = mins[j];
-        if (maxs[j] > b) b = maxs[j];
-      }
-      lo[i] = a;
-      hi[i] = b;
-    }
-    return (mins: lo, maxs: hi);
+  ({Float32List mins, Float32List maxs}) columns(int count) => groupPeaks(mins, maxs, count, 0, 1);
+}
+
+/// 확대해서 볼 때 그 구간만 더 촘촘하게 다시 잰 파형. 칸 i는 [startSec + i*spanSec/length, …)의 프레임들이다.
+@immutable
+class WaveformDetail {
+  const WaveformDetail({required this.sampleRate, required this.startSec, required this.spanSec, required this.mins, required this.maxs})
+      : assert(mins.length == maxs.length);
+
+  final int sampleRate;
+  final double startSec;
+  final double spanSec;
+  final Float32List mins;
+  final Float32List maxs;
+
+  int get length => mins.length;
+
+  double get endSec => startSec + spanSec;
+
+  /// 칸 하나가 담는 프레임 수 (1보다 작을 수는 없다: 프레임마다 한 칸이 끝이다).
+  double get framesPerColumn => length == 0 ? double.infinity : spanSec * sampleRate / length;
+
+  /// [fromSec]..[toSec]가 이 구간 안에 있다 (반올림 오차 한 칸쯤은 눈감는다).
+  bool covers(double fromSec, double toSec) {
+    final slack = length == 0 ? 0.0 : spanSec / length;
+    return fromSec >= startSec - slack && toSec <= endSec + slack;
   }
+}
+
+/// [mins]/[maxs] 배열(전체 0..1) 가운데 [from]..[to] 비율 구간을 가로 [count]칸으로 묶는다.
+/// 한 칸이 배열 칸 하나보다 좁으면 가장 가까운 칸 하나를 쓴다.
+({Float32List mins, Float32List maxs}) groupPeaks(Float32List mins, Float32List maxs, int count, double from, double to) {
+  final lo = Float32List(count), hi = Float32List(count);
+  final n = mins.length;
+  if (n == 0 || count <= 0 || to <= from) return (mins: lo, maxs: hi);
+  final per = (to - from) * n / count; // 칸 하나가 덮는 배열 칸 수
+  final base = from * n;
+  for (var i = 0; i < count; i++) {
+    var a = (base + i * per).floor().clamp(0, n - 1);
+    var b = (base + (i + 1) * per).floor().clamp(0, n);
+    if (b <= a) b = a + 1;
+    var x = mins[a], y = maxs[a];
+    for (var j = a + 1; j < b; j++) {
+      if (mins[j] < x) x = mins[j];
+      if (maxs[j] > y) y = maxs[j];
+    }
+    lo[i] = x;
+    hi[i] = y;
+  }
+  return (mins: lo, maxs: hi);
 }

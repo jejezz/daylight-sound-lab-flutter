@@ -68,10 +68,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineSpectrogram dco_decode_engine_spectrogram(dynamic raw);
 
   @protected
+  EngineSpectrogramRange dco_decode_engine_spectrogram_range(dynamic raw);
+
+  @protected
   EngineStatus dco_decode_engine_status(dynamic raw);
 
   @protected
+  EngineWaveRange dco_decode_engine_wave_range(dynamic raw);
+
+  @protected
   double dco_decode_f_32(dynamic raw);
+
+  @protected
+  double dco_decode_f_64(dynamic raw);
 
   @protected
   List<double> dco_decode_list_prim_f_32_loose(dynamic raw);
@@ -148,10 +157,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineSpectrogram sse_decode_engine_spectrogram(SseDeserializer deserializer);
 
   @protected
+  EngineSpectrogramRange sse_decode_engine_spectrogram_range(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   EngineStatus sse_decode_engine_status(SseDeserializer deserializer);
 
   @protected
+  EngineWaveRange sse_decode_engine_wave_range(SseDeserializer deserializer);
+
+  @protected
   double sse_decode_f_32(SseDeserializer deserializer);
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
   List<double> sse_decode_list_prim_f_32_loose(SseDeserializer deserializer);
@@ -244,10 +264,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_engine_spectrogram_range(
+    EngineSpectrogramRange self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_engine_status(EngineStatus self, SseSerializer serializer);
 
   @protected
+  void sse_encode_engine_wave_range(
+    EngineWaveRange self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_f_32(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_prim_f_32_loose(

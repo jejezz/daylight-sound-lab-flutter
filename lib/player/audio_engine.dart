@@ -93,6 +93,22 @@ abstract interface class AudioEngine {
   /// 파일 전체의 스펙트로그램. 파형처럼 따로 끝까지 디코딩한다. 읽을 수 없거나 너무 짧으면 [AudioOpenException].
   Future<Spectrogram> spectrogram(String path);
 
+  /// 파일의 [startSec]부터 [spanSec]초를 가로 [columns]칸으로 다시 잰 파형 (확대해서 볼 때). 그 구간만 디코딩한다.
+  /// 칸 수는 구간이 칸보다 짧거나 파일 끝에서 잘리면 요청보다 적다. 읽을 수 없으면 [AudioOpenException].
+  Future<WaveformDetail> waveformRange(String path, {required double startSec, required double spanSec, required int columns});
+
+  /// 파일의 [startSec]부터 [spanSec]초를 [columns]칸, [fftSize] 창으로 다시 잰 스펙트로그램.
+  /// [loHz]..[hiHz] 밖의 주파수는 버린다. 읽을 수 없으면 [AudioOpenException].
+  Future<SpectrogramDetail> spectrogramRange(
+    String path, {
+    required double startSec,
+    required double spanSec,
+    required int columns,
+    required int fftSize,
+    required double loHz,
+    required double hiHz,
+  });
+
   /// 파일에서 가장 조용한 구간을 노이즈로 보고 프로파일을 잰다 (파일을 끝까지 읽는다).
   /// 소리가 없거나 읽을 수 없으면 [AudioOpenException].
   Future<NoiseProfile> noiseProfile(String path);

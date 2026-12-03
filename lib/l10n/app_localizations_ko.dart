@@ -345,4 +345,34 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get playerNoiseFailed => '이 파일에서 노이즈를 측정하지 못했습니다';
+
+  @override
+  String get playerZoomTime => '시간';
+
+  @override
+  String get playerZoomFreq => '주파수';
+
+  @override
+  String get playerZoomIn => '확대';
+
+  @override
+  String get playerZoomOut => '축소';
+
+  @override
+  String get playerZoomFit => '전체 보기';
+
+  @override
+  String get playerFollow => '재생 위치 따라가기';
+
+  @override
+  String get playerWaveformTitle => '파형';
+
+  @override
+  String get playerSpectrogramTitle => '스펙트로그램';
+
+  @override
+  String get playerHintTime => '휠 확대 · Shift+휠 이동';
+
+  @override
+  String get playerHintFreq => '휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동';
 }

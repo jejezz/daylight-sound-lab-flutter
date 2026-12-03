@@ -58,3 +58,48 @@ pub fn compute(path: &Path, frames_per_peak: u32) -> Result<Peaks> {
     }
     Ok(Peaks { sample_rate, frames_per_peak, mins, maxs })
 }
+
+/// 파일의 일부를 가로 [columns]칸으로 묶은 파형. 칸 i는 구간의 [i*n/칸, (i+1)*n/칸) 프레임 (n = 읽은 프레임 수)이다.
+/// 구간이 칸보다 짧으면 프레임마다 한 칸이다 (확대의 끝: 샘플 하나하나).
+pub struct RangePeaks {
+    pub sample_rate: u32,
+    /// 실제로 읽은 첫 프레임 번호와 프레임 수 (파일 끝에서 잘릴 수 있다).
+    pub start_frame: u64,
+    pub frames: u64,
+    pub mins: Vec<f32>,
+    pub maxs: Vec<f32>,
+}
+
+pub fn compute_range(path: &Path, start_frame: u64, frames: u64, columns: usize) -> Result<RangePeaks> {
+    let mut source = Source::open(path)?;
+    let sample_rate = source.info.sample_rate;
+    if start_frame > 0 {
+        source.seek_frame(start_frame)?;
+    }
+    let want = frames as usize;
+    let mut lo: Vec<f32> = Vec::with_capacity(want);
+    let mut hi: Vec<f32> = Vec::with_capacity(want);
+    let mut buf = Vec::new();
+    while lo.len() < want {
+        buf.clear();
+        if !source.read_stereo(&mut buf)? {
+            break;
+        }
+        let (pairs, _) = buf.as_chunks::<2>();
+        for f in pairs.iter().take(want - lo.len()) {
+            lo.push(f[0].min(f[1]));
+            hi.push(f[0].max(f[1]));
+        }
+    }
+    let n = lo.len();
+    let cols = columns.min(n);
+    let mut mins = Vec::with_capacity(cols);
+    let mut maxs = Vec::with_capacity(cols);
+    for i in 0..cols {
+        let from = i * n / cols;
+        let to = ((i + 1) * n / cols).max(from + 1);
+        mins.push(lo[from..to].iter().copied().fold(f32::INFINITY, f32::min));
+        maxs.push(hi[from..to].iter().copied().fold(f32::NEG_INFINITY, f32::max));
+    }
+    Ok(RangePeaks { sample_rate, start_frame, frames: n as u64, mins, maxs })
+}

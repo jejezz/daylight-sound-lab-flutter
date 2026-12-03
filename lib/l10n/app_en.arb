@@ -175,5 +175,15 @@
   "playerNoiseReduction": "Noise reduction",
   "playerNoiseStrength": "Strength",
   "playerNoiseAnalyzing": "Measuring the noise…",
-  "playerNoiseFailed": "Couldn't measure the noise in this file"
+  "playerNoiseFailed": "Couldn't measure the noise in this file",
+  "playerZoomTime": "Time",
+  "playerZoomFreq": "Frequency",
+  "playerZoomIn": "Zoom in",
+  "playerZoomOut": "Zoom out",
+  "playerZoomFit": "Fit all",
+  "playerFollow": "Follow the playhead",
+  "playerWaveformTitle": "Waveform",
+  "playerSpectrogramTitle": "Spectrogram",
+  "playerHintTime": "Wheel zoom · Shift+wheel pan",
+  "playerHintFreq": "Wheel time zoom · Alt+wheel frequency zoom · Shift+wheel pan"
 }

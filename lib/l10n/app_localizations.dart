@@ -673,6 +673,66 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'이 파일에서 노이즈를 측정하지 못했습니다'**
   String get playerNoiseFailed;
+
+  /// No description provided for @playerZoomTime.
+  ///
+  /// In ko, this message translates to:
+  /// **'시간'**
+  String get playerZoomTime;
+
+  /// No description provided for @playerZoomFreq.
+  ///
+  /// In ko, this message translates to:
+  /// **'주파수'**
+  String get playerZoomFreq;
+
+  /// No description provided for @playerZoomIn.
+  ///
+  /// In ko, this message translates to:
+  /// **'확대'**
+  String get playerZoomIn;
+
+  /// No description provided for @playerZoomOut.
+  ///
+  /// In ko, this message translates to:
+  /// **'축소'**
+  String get playerZoomOut;
+
+  /// No description provided for @playerZoomFit.
+  ///
+  /// In ko, this message translates to:
+  /// **'전체 보기'**
+  String get playerZoomFit;
+
+  /// No description provided for @playerFollow.
+  ///
+  /// In ko, this message translates to:
+  /// **'재생 위치 따라가기'**
+  String get playerFollow;
+
+  /// No description provided for @playerWaveformTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'파형'**
+  String get playerWaveformTitle;
+
+  /// No description provided for @playerSpectrogramTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'스펙트로그램'**
+  String get playerSpectrogramTitle;
+
+  /// No description provided for @playerHintTime.
+  ///
+  /// In ko, this message translates to:
+  /// **'휠 확대 · Shift+휠 이동'**
+  String get playerHintTime;
+
+  /// No description provided for @playerHintFreq.
+  ///
+  /// In ko, this message translates to:
+  /// **'휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동'**
+  String get playerHintFreq;
 }
 
 class _AppLocalizationsDelegate

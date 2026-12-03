@@ -24,5 +24,10 @@
   "skipBack": "skipBack",
   "speakerHigh": "speakerHigh",
   "speakerLow": "speakerLow",
-  "speakerMute": "speakerSlash"
+  "speakerMute": "speakerSlash",
+  "zoomIn": "magnifyingGlassPlus",
+  "zoomOut": "magnifyingGlassMinus",
+  "zoomFit": "arrowsInLineHorizontal",
+  "follow": "crosshairSimple",
+  "spectrogram": "equalizer"
 }

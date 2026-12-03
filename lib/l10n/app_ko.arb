@@ -241,5 +241,15 @@
   "playerNoiseReduction": "노이즈 감소",
   "playerNoiseStrength": "강도",
   "playerNoiseAnalyzing": "노이즈를 측정하는 중…",
-  "playerNoiseFailed": "이 파일에서 노이즈를 측정하지 못했습니다"
+  "playerNoiseFailed": "이 파일에서 노이즈를 측정하지 못했습니다",
+  "playerZoomTime": "시간",
+  "playerZoomFreq": "주파수",
+  "playerZoomIn": "확대",
+  "playerZoomOut": "축소",
+  "playerZoomFit": "전체 보기",
+  "playerFollow": "재생 위치 따라가기",
+  "playerWaveformTitle": "파형",
+  "playerSpectrogramTitle": "스펙트로그램",
+  "playerHintTime": "휠 확대 · Shift+휠 이동",
+  "playerHintFreq": "휠 시간 확대 · Alt+휠 주파수 확대 · Shift+휠 이동"
 }

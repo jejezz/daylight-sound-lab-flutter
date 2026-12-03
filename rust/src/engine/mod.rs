@@ -22,6 +22,11 @@ use rtrb::{Producer, RingBuffer};
 
 pub use source::SourceInfo;
 
+/// 파일 머리말만 읽어 형식 정보를 얻는다 (재생을 시작하지 않는다).
+pub fn probe(path: &std::path::Path) -> Result<SourceInfo> {
+    Ok(Source::open(path)?.info)
+}
+
 use denoise::Denoiser;
 use resample::Resampler;
 use source::Source;
