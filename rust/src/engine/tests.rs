@@ -241,6 +241,37 @@ fn plays_through_the_default_output_device() {
     assert!(s.playing && s.position_ms < 1000, "{s:?}");
 }
 
+/// 재생 중에 필터를 바꿔도 위치는 멈추지 않고 이어지며, 잘못된 값은 거절된다 (실제 장치).
+#[test]
+#[ignore]
+fn live_filters_change_while_playing_without_stopping() {
+    use super::filters::Stage;
+    use super::Player;
+    use std::time::Duration;
+
+    let path = write_wav("device_filters.wav", 44100, 2, 44100 * 3);
+    let player = Player::open(path).unwrap();
+    player.set_volume(0.05);
+    player.play();
+    std::thread::sleep(Duration::from_millis(300));
+    let before = player.status().position_ms;
+    for i in 0..30 {
+        let stages = [
+            Stage::HighPass { freq: 80.0 + i as f32 * 10.0, order: 4 },
+            Stage::Gain { db: -(i as f32) * 0.5 },
+            Stage::Limiter { ceiling_db: -1.0, release_ms: 50.0 },
+        ];
+        player.set_filters(&stages).unwrap();
+        std::thread::sleep(Duration::from_millis(16)); // 슬라이더를 끄는 속도
+    }
+    player.set_filters(&[]).unwrap();
+    let s = player.status();
+    assert!(s.error.is_none(), "{:?}", s.error);
+    assert!(s.playing);
+    assert!(s.position_ms >= before + 350, "kept playing: {before} → {} ms", s.position_ms);
+    assert!(player.set_filters(&[Stage::HighPass { freq: 5.0, order: 4 }]).is_err());
+}
+
 /// 긴 파일에서 파형을 만드는 데 걸리는 시간을 잰다: `cargo test --release -- --ignored --nocapture waveform_of_a_long`.
 #[test]
 #[ignore]

@@ -135,6 +135,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// 오른쪽 독의 필터 설정과 프리셋.
   final _filters = FilterSettings();
+
+  /// 필터 미리듣기가 켜져 있는가. [지금 반영]으로 구워 넣거나 기록 칸을 옮기면 끈다 (같은 필터가 두 번 걸리지 않게).
+  bool _preview = false;
+
+  /// 엔진에 걸린 미리듣기 필터가 있는가 (끈 상태를 거듭 보내지 않으려고).
+  bool _previewSent = false;
   late final UserPresets _presets = widget.userPresets ?? UserPresets();
   final _accordion = AccordionController();
 
@@ -173,6 +179,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void initState() {
     super.initState();
     _selection.addListener(_syncLoop);
+    _filters.addListener(_pushPreview);
     _readMemory();
     _memoryTimer = Timer.periodic(widget.memoryInterval, (_) => _readMemory());
     _open();
@@ -285,6 +292,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() {
       _applyTask = null;
       _setDock(left: true, open: true); // 반영하면 기록을 보인다
+      _preview = false; // 이제 파일에 들어갔다: 미리듣기를 이어 걸면 두 번 걸린다.
     });
     say(l10n.filterApplied(_history.current.number));
     // 노이즈 억제를 구워 넣었으면 새 사본에는 다시 걸지 않는다.
@@ -345,6 +353,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _loadEntrySettings(EditEntry entry) {
+    // 칸의 설정은 그 칸을 만든 필터라 미리듣기로 다시 걸면 두 번 걸린다: 끈다.
+    if (_preview) setState(() => _preview = false);
     final settings = entry.settings;
     if (settings == null) {
       _filters.reset();
@@ -424,6 +434,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _noiseRangeFailed = false;
     });
     old?.dispose();
+    _previewSent = false;
+    _pushPreview(); // 새 세션에는 필터가 없다: 미리듣기가 켜져 있으면 다시 건다.
     next.setVolume(_volume);
     if (pos > Duration.zero) next.seek(pos);
     _loopApplied = null;
@@ -435,7 +447,30 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (renoise) unawaited(_setNoiseReduction(true));
   }
 
-  /// 프리셋을 고르면 필터 값을 채우고 노이즈 억제를 맞춘다 (소리에는 [지금 반영]을 눌러야 들어간다).
+  /// 필터 미리듣기를 켜거나 끈다. 켜면 필터 독의 값이 바뀔 때마다 재생에 곧바로 걸린다 ([_pushPreview]).
+  void _setPreview(bool on) {
+    if (on == _preview) return;
+    setState(() => _preview = on);
+    _pushPreview();
+  }
+
+  /// 미리듣기 상태를 엔진에 보낸다: 켜져 있으면 지금 필터 값, 아니면 끔. 꺼진 채로 거듭 끄지는 않는다.
+  void _pushPreview() {
+    final session = _session;
+    if (session == null) return;
+    final stages = _preview ? _filters.stages() : const <FilterStage>[];
+    if (stages.isEmpty && !_previewSent) return;
+    try {
+      session.setFilters(stages);
+      _previewSent = stages.isNotEmpty;
+    } on AudioOpenException catch (e) {
+      if (!mounted) return;
+      setState(() => _preview = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).filterPreviewFailed(e.message))));
+    }
+  }
+
+  /// 프리셋을 고르면 필터 값을 채우고 노이즈 억제를 맞춘다 (미리듣기가 켜져 있으면 바로 들리고, 파일에는 [지금 반영]으로 들어간다).
   void _usePreset(FilterPreset preset) {
     _filters.applyPreset(preset);
     if (preset.noise != _noiseOn) _setNoiseReduction(preset.noise);
@@ -751,6 +786,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _applyTask?.cancel();
     _memoryTimer?.cancel();
     _session?.dispose();
+    _filters.removeListener(_pushPreview);
     _filters.dispose();
     _accordion.dispose();
     if (widget.userPresets == null) _presets.dispose();
@@ -808,58 +844,63 @@ class _PlayerScreenState extends State<PlayerScreen> {
       },
       child: Focus(
         autofocus: true,
-        child: Scaffold(
-          appBar: AppBar(
-            flexibleSpace: const FocusTint(),
-            title: Text(l10n.playerTitle),
-            actions: [
-              _memoryChip(l10n),
-              const SizedBox(width: AppSpacing.md),
-            ],
-          ),
-          // 창 폭을 다 쓴다: 파형·스펙트로그램은 넓을수록 자세히 보인다. 양옆에 기록·필터 독이 붙는다.
-          body: LayoutBuilder(
-            builder: (context, box) {
-              _leftOpen ??= false;
-              _rightOpen ??= box.maxWidth >= _wideWindow;
-              final content = _content(context, l10n);
-              if (_session == null) return content;
-              // 펼친 독이 내용 폭을 [_minContentWidth]보다 좁히면 독은 내용 위에 떠서 열린다 (내용은 띠 폭만 비킨다).
-              const rail = CollapsibleDock.railWidth;
-              double room() => box.maxWidth - (_leftOpen! ? _historyDockWidth : rail) - (_rightOpen! ? _filterDockWidth : rail);
-              // 둘 다 펼쳐 내용이 가려질 만큼 좁으면 마지막으로 펼친 독만 남긴다 (떠 있는 독 둘이 내용을 다 덮지 않게).
-              if (_leftOpen! && _rightOpen! && room() < _minContentWidth) {
-                if (_leftLast) {
-                  _rightOpen = false;
-                } else {
-                  _leftOpen = false;
+        // 알림은 창 가운데 좁게 띄운다 (창 폭 전체로 깔리면 필터 독의 [지금 반영]을 가린다).
+        child: Theme(
+          data: Theme.of(context)
+              .copyWith(snackBarTheme: Theme.of(context).snackBarTheme.copyWith(behavior: SnackBarBehavior.floating, width: 440)),
+          child: Scaffold(
+            appBar: AppBar(
+              flexibleSpace: const FocusTint(),
+              title: Text(l10n.playerTitle),
+              actions: [
+                _memoryChip(l10n),
+                const SizedBox(width: AppSpacing.md),
+              ],
+            ),
+            // 창 폭을 다 쓴다: 파형·스펙트로그램은 넓을수록 자세히 보인다. 양옆에 기록·필터 독이 붙는다.
+            body: LayoutBuilder(
+              builder: (context, box) {
+                _leftOpen ??= false;
+                _rightOpen ??= box.maxWidth >= _wideWindow;
+                final content = _content(context, l10n);
+                if (_session == null) return content;
+                // 펼친 독이 내용 폭을 [_minContentWidth]보다 좁히면 독은 내용 위에 떠서 열린다 (내용은 띠 폭만 비킨다).
+                const rail = CollapsibleDock.railWidth;
+                double room() => box.maxWidth - (_leftOpen! ? _historyDockWidth : rail) - (_rightOpen! ? _filterDockWidth : rail);
+                // 둘 다 펼쳐 내용이 가려질 만큼 좁으면 마지막으로 펼친 독만 남긴다 (떠 있는 독 둘이 내용을 다 덮지 않게).
+                if (_leftOpen! && _rightOpen! && room() < _minContentWidth) {
+                  if (_leftLast) {
+                    _rightOpen = false;
+                  } else {
+                    _leftOpen = false;
+                  }
                 }
-              }
-              final leftW = _leftOpen! ? _historyDockWidth : rail, rightW = _rightOpen! ? _filterDockWidth : rail;
-              final float = room() < _minContentWidth;
-              final floating = float && (_leftOpen! || _rightOpen!);
-              // 뜨든 붙든 같은 위젯 구조를 유지해 독 안의 상태(열린 칸 등)가 사라지지 않게 한다.
-              Widget side(Widget dock, bool open) => Material(elevation: float && open ? 8 : 0, child: dock);
-              return Stack(
-                children: [
-                  Positioned.fill(left: float ? rail : leftW, right: float ? rail : rightW, child: content),
-                  // 떠 있는 독 바깥(내용)을 누르면 독을 접는다.
-                  if (floating)
-                    Positioned.fill(
-                      left: rail,
-                      right: rail,
-                      child: GestureDetector(
-                        key: const ValueKey('dockScrim'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _leftOpen = _rightOpen = false),
-                        child: ColoredBox(color: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32)),
+                final leftW = _leftOpen! ? _historyDockWidth : rail, rightW = _rightOpen! ? _filterDockWidth : rail;
+                final float = room() < _minContentWidth;
+                final floating = float && (_leftOpen! || _rightOpen!);
+                // 뜨든 붙든 같은 위젯 구조를 유지해 독 안의 상태(열린 칸 등)가 사라지지 않게 한다.
+                Widget side(Widget dock, bool open) => Material(elevation: float && open ? 8 : 0, child: dock);
+                return Stack(
+                  children: [
+                    Positioned.fill(left: float ? rail : leftW, right: float ? rail : rightW, child: content),
+                    // 떠 있는 독 바깥(내용)을 누르면 독을 접는다.
+                    if (floating)
+                      Positioned.fill(
+                        left: rail,
+                        right: rail,
+                        child: GestureDetector(
+                          key: const ValueKey('dockScrim'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() => _leftOpen = _rightOpen = false),
+                          child: ColoredBox(color: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32)),
+                        ),
                       ),
-                    ),
-                  Positioned(left: 0, top: 0, bottom: 0, child: side(_historyDock(l10n), _leftOpen!)),
-                  Positioned(right: 0, top: 0, bottom: 0, child: side(_filterDock(l10n), _rightOpen!)),
-                ],
-              );
-            },
+                    Positioned(left: 0, top: 0, bottom: 0, child: side(_historyDock(l10n), _leftOpen!)),
+                    Positioned(right: 0, top: 0, bottom: 0, child: side(_filterDock(l10n), _rightOpen!)),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -943,7 +984,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       left: false,
       expanded: open,
       width: _filterDockWidth,
-      title: l10n.dockFilters,
+      title: l10n.dockTitle,
       toggleTooltip: open ? l10n.dockCollapse : l10n.dockExpand,
       onToggle: () => setState(() => _setDock(left: false, open: !open)),
       rail: [
@@ -983,7 +1024,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ],
             ),
           ),
-          ApplyFooter(onApply: _applyFilters, progress: _applyTask?.progress, onStop: () => _applyTask?.cancel()),
+          ApplyFooter(
+            onApply: _applyFilters,
+            progress: _applyTask?.progress,
+            onStop: () => _applyTask?.cancel(),
+            preview: _preview,
+            onPreview: _setPreview,
+          ),
         ],
       ),
     );

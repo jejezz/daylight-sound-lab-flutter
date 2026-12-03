@@ -9,13 +9,7 @@ import 'waveform.dart';
 /// 열린 파일의 형식 정보. 엔진이 컨테이너·코덱 머리말에서 읽는다.
 @immutable
 class AudioInfo {
-  const AudioInfo({
-    required this.codec,
-    required this.sampleRate,
-    required this.channels,
-    this.bitsPerSample,
-    this.duration,
-  });
+  const AudioInfo({required this.codec, required this.sampleRate, required this.channels, this.bitsPerSample, this.duration});
 
   /// 짧은 코덱 이름 (예: "FLAC", "MP3", "PCM").
   final String codec;
@@ -30,12 +24,7 @@ class AudioInfo {
 /// 재생 상태 한 장면. 화면이 주기적으로 읽는다.
 @immutable
 class PlaybackStatus {
-  const PlaybackStatus({
-    required this.position,
-    required this.playing,
-    required this.finished,
-    this.error,
-  });
+  const PlaybackStatus({required this.position, required this.playing, required this.finished, this.error});
 
   final Duration position;
   final bool playing;
@@ -79,6 +68,10 @@ abstract interface class PlaybackSession {
   /// 노이즈 감소를 건다 ([strength] 0.0–1.0). [profile]이 null이면 끈다.
   /// 이미 버퍼에 들어간 소리는 버리고 지금 위치부터 다시 채우므로 잠깐 끊길 수 있다.
   void setNoiseReduction(NoiseProfile? profile, double strength);
+
+  /// 필터 미리듣기: [filters]를 재생 출력 직전에 건다 ([지금 반영]과 같은 체인). 바꾼 값은 끊기지 않고 곧바로 들린다.
+  /// 비어 있으면 끈다. 값이 범위를 벗어나면 [AudioOpenException]을 던지고 지금 필터는 그대로다.
+  void setFilters(List<FilterStage> filters);
 
   /// [start]..[end]를 끊김 없이 되풀이한다 (엔진이 구간 끝에서 바로 시작으로 탐색한다). 켜거나 구간을 바꿀 때
   /// 지금 위치(구간 밖이면 시작)부터 버퍼를 다시 채우므로 그때 잠깐 끊길 수 있다.

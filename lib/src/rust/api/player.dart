@@ -87,6 +87,10 @@ abstract class AudioPlayer implements RustOpaqueInterface {
 
   void seek({required int positionMs});
 
+  /// 재생에 필터를 미리듣기로 건다 ([지금 반영]과 같은 체인을 출력 직전에). 바꾼 값은 곧바로(20 ms 동안 섞어) 들린다.
+  /// [filters]가 비면 끈다. 값이 범위를 벗어나면 오류이고 지금 필터는 그대로다.
+  void setFilters({required List<EngineFilterStage> filters});
+
   /// [start_ms]..[end_ms]를 끊김 없이 되풀이한다 (디코더가 구간 끝에서 바로 시작으로 탐색한다).
   /// 켜거나 구간을 바꿀 때 버퍼를 지금 위치부터 다시 채우므로 그때 잠깐 끊길 수 있다.
   void setLoop({required int startMs, required int endMs});

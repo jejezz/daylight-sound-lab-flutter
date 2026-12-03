@@ -113,18 +113,21 @@ class FakeAudioEngine implements AudioEngine {
   }
 
   /// 내보내기 요청 기록과 결과. 오류는 [exportError]로 낸다.
-  final exportRequests = <({
-    String path,
-    String dest,
-    ExportFormat format,
-    double start,
-    double span,
-    int bits,
-    int rate,
-    bool denoise,
-    double strength,
-    List<FilterStage> filters
-  })>[];
+  final exportRequests =
+      <
+        ({
+          String path,
+          String dest,
+          ExportFormat format,
+          double start,
+          double span,
+          int bits,
+          int rate,
+          bool denoise,
+          double strength,
+          List<FilterStage> filters,
+        })
+      >[];
   String? exportError;
 
   /// [freeDiskBytes]가 돌려줄 값 (기본: 넉넉하게 1 TB).
@@ -177,10 +180,12 @@ class FakeAudioEngine implements AudioEngine {
     exportCancelRequested = false;
     _lastDest = dest;
     late final ExportTask task;
-    task = ExportTask(onCancel: () {
-      exportCancelRequested = true;
-      task.fail(const ExportCancelled());
-    });
+    task = ExportTask(
+      onCancel: () {
+        exportCancelRequested = true;
+        task.fail(const ExportCancelled());
+      },
+    );
     lastExport = task;
     if (exportError != null) {
       scheduleMicrotask(() => task.fail(AudioOpenException(exportError!)));
@@ -198,7 +203,10 @@ class FakeAudioEngine implements AudioEngine {
       hop: 44100 * 185 ~/ columns,
       bins: bins,
       columns: columns,
-      data: Uint8List.fromList([for (var c = 0; c < columns; c++) for (var b = 0; b < bins; b++) 255 - b * 3]),
+      data: Uint8List.fromList([
+        for (var c = 0; c < columns; c++)
+          for (var b = 0; b < bins; b++) 255 - b * 3,
+      ]),
     );
   }
 
@@ -259,6 +267,20 @@ class FakeSession implements PlaybackSession {
 
   @override
   void setNoiseReduction(NoiseProfile? profile, double strength) => noiseCalls.add((profile != null, strength));
+
+  /// 미리듣기로 건 필터 (마지막 호출). 호출마다 [filterCalls]에 쌓인다.
+  List<FilterStage> filters = const [];
+  final filterCalls = <List<FilterStage>>[];
+
+  /// 있으면 [setFilters]가 이 메시지로 거절한다.
+  String? filterError;
+
+  @override
+  void setFilters(List<FilterStage> filters) {
+    if (filterError != null) throw AudioOpenException(filterError!);
+    this.filters = List.of(filters);
+    filterCalls.add(this.filters);
+  }
 
   /// 엔진에 걸린 반복 구간 (없으면 null)과 호출 기록.
   (Duration, Duration)? loop;

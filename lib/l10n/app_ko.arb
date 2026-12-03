@@ -424,6 +424,18 @@
   "paramStrength": "강도",
   "filterApply": "지금 반영",
   "filterApplyHint": "재생하지 않고 소리에 바로 적용해요. 왼쪽 기록에서 되돌릴 수 있어요.",
+  "filterPreview": "미리듣기",
+  "filterPreviewHint": "켜면 필터 값을 바꾸는 대로 재생에 바로 들려요.",
+  "filterPreviewOn": "재생에 걸려 있어요. 파일은 [지금 반영]을 눌러야 바뀌어요.",
+  "filterPreviewFailed": "미리듣기를 걸지 못했어요: {message}",
+  "@filterPreviewFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "dockTitle": "소리 다듬기",
   "filterApplying": "반영하는 중… {percent}%",
   "@filterApplying": {
     "placeholders": {

@@ -277,6 +277,7 @@ class _StageTile extends StatefulWidget {
   final String? summary;
   final bool enabled;
   final bool busy;
+
   /// null이면 스위치를 잠근다 (재는 중).
   final ValueChanged<bool>? onEnabled;
   final List<Widget> body;
@@ -342,7 +343,10 @@ class _StageTileState extends State<_StageTile> {
             ],
           ),
           if (widget.extra != null)
-            Padding(padding: const EdgeInsets.only(left: AppSpacing.md, bottom: AppSpacing.sm), child: widget.extra),
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.md, bottom: AppSpacing.sm),
+              child: widget.extra,
+            ),
           if (_open)
             Padding(
               padding: const EdgeInsets.only(left: AppSpacing.md, bottom: AppSpacing.sm),
@@ -403,7 +407,7 @@ class _SliderRow extends StatelessWidget {
 
 /// 독 아래쪽의 [지금 반영] 단추. 반영하는 동안은 진행률과 [중지]로 바뀐다.
 class ApplyFooter extends StatelessWidget {
-  const ApplyFooter({super.key, required this.onApply, required this.progress, required this.onStop});
+  const ApplyFooter({super.key, required this.onApply, required this.progress, required this.onStop, this.preview = false, this.onPreview});
 
   final VoidCallback onApply;
 
@@ -411,11 +415,16 @@ class ApplyFooter extends StatelessWidget {
   final ValueListenable<double>? progress;
   final VoidCallback onStop;
 
+  /// 필터 미리듣기: 켜져 있으면 재생에 지금 필터 값이 바로 걸린다. [onPreview]가 null이면 스위치를 보이지 않는다.
+  final bool preview;
+  final ValueChanged<bool>? onPreview;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -425,10 +434,29 @@ class ApplyFooter extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (onPreview != null) ...[
+            Row(
+              children: [
+                AppIcon(AppIcons.listen, size: 18, color: preview ? scheme.primary : scheme.onSurfaceVariant),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l10n.filterPreview, style: theme.textTheme.titleSmall),
+                      Text(preview ? l10n.filterPreviewOn : l10n.filterPreviewHint, style: muted),
+                    ],
+                  ),
+                ),
+                Switch(key: const ValueKey('filterPreview'), value: preview, onChanged: progress == null ? onPreview : null),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           if (progress == null) ...[
             FilledButton(key: const ValueKey('filterApply'), onPressed: onApply, child: Text(l10n.filterApply)),
             const SizedBox(height: AppSpacing.xs),
-            Text(l10n.filterApplyHint, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            Text(l10n.filterApplyHint, style: muted),
           ] else
             ValueListenableBuilder<double>(
               valueListenable: progress!,

@@ -358,6 +358,11 @@
   "paramStrength": "Strength",
   "filterApply": "Apply now",
   "filterApplyHint": "Changes the sound right away, without playing it. You can go back from the history on the left.",
+  "filterPreview": "Preview",
+  "filterPreviewHint": "Turn on to hear filter changes in playback as you make them.",
+  "filterPreviewOn": "Playing through the filters. The file changes only with Apply now.",
+  "filterPreviewFailed": "Couldn't preview the filters: {message}",
+  "dockTitle": "Sound shaping",
   "filterApplying": "Applying… {percent}%",
   "@filterApplying": {
     "placeholders": {

@@ -136,6 +136,58 @@ void main() {
     await _close(tester);
   });
 
+  testWidgets('preview puts the filter settings on playback as they change, and turns off once baked in', (tester) async {
+    final engine = FakeAudioEngine();
+    await _open(tester, engine);
+    final first = engine.last!;
+    Switch preview() => tester.widget<Switch>(find.byKey(const ValueKey('filterPreview')));
+
+    // 꺼져 있으면 필터를 바꿔도 재생에는 아무것도 걸지 않는다.
+    await _tap(tester, 'stage_highPass_switch');
+    expect(first.filterCalls, isEmpty);
+
+    await _tap(tester, 'filterPreview');
+    expect(preview().value, isTrue);
+    expect(first.filters.single.kind, FilterKind.highPass);
+    await _tap(tester, 'stage_notch_switch');
+    expect(first.filters.map((f) => f.kind), [FilterKind.highPass, FilterKind.notch]);
+    await _tap(tester, 'stage_highPass_switch');
+    expect(first.filters.map((f) => f.kind), [FilterKind.notch]);
+
+    // 끄면 필터를 뗀다.
+    await _tap(tester, 'filterPreview');
+    expect(first.filters, isEmpty);
+    final calls = first.filterCalls.length;
+    await _tap(tester, 'stage_lowPass_switch');
+    expect(first.filterCalls.length, calls, reason: 'off: changes are not sent');
+
+    // 다시 켜고 반영하면 파일에 들어갔으므로 미리듣기는 꺼지고, 새 세션에는 필터가 없다.
+    await _tap(tester, 'filterPreview');
+    await _tap(tester, 'filterApply');
+    expect(preview().value, isFalse);
+    expect(engine.last, isNot(same(first)));
+    expect(engine.last!.filterCalls, isEmpty);
+
+    // 켠 채로 기록 칸을 옮기면 그 칸의 설정이 다시 걸리지 않게 꺼진다.
+    await _tap(tester, 'filterPreview');
+    expect(engine.last!.filters, isNotEmpty);
+    await _tap(tester, 'historyEntry_0');
+    expect(preview().value, isFalse);
+    expect(engine.last!.filterCalls, isEmpty);
+    await _close(tester);
+  });
+
+  testWidgets('a value the engine refuses turns preview off and says why', (tester) async {
+    final engine = FakeAudioEngine();
+    await _open(tester, engine);
+    await _tap(tester, 'stage_highPass_switch');
+    engine.last!.filterError = 'frequency out of range';
+    await _tap(tester, 'filterPreview');
+    expect(tester.widget<Switch>(find.byKey(const ValueKey('filterPreview'))).value, isFalse);
+    expect(find.textContaining('frequency out of range'), findsOneWidget);
+    await _close(tester);
+  });
+
   testWidgets('noise reduction is baked in and then switched off for the new copy', (tester) async {
     final engine = FakeAudioEngine();
     await _open(tester, engine);

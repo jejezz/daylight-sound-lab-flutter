@@ -41,5 +41,6 @@
   "memory": "memory",
   "add": "plus",
   "original": "fileAudio",
-  "edited": "pencilSimple"
+  "edited": "pencilSimple",
+  "listen": "headphones"
 }

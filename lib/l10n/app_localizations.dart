@@ -1286,6 +1286,36 @@ abstract class AppLocalizations {
   /// **'재생하지 않고 소리에 바로 적용해요. 왼쪽 기록에서 되돌릴 수 있어요.'**
   String get filterApplyHint;
 
+  /// No description provided for @filterPreview.
+  ///
+  /// In ko, this message translates to:
+  /// **'미리듣기'**
+  String get filterPreview;
+
+  /// No description provided for @filterPreviewHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'켜면 필터 값을 바꾸는 대로 재생에 바로 들려요.'**
+  String get filterPreviewHint;
+
+  /// No description provided for @filterPreviewOn.
+  ///
+  /// In ko, this message translates to:
+  /// **'재생에 걸려 있어요. 파일은 [지금 반영]을 눌러야 바뀌어요.'**
+  String get filterPreviewOn;
+
+  /// No description provided for @filterPreviewFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'미리듣기를 걸지 못했어요: {message}'**
+  String filterPreviewFailed(String message);
+
+  /// No description provided for @dockTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'소리 다듬기'**
+  String get dockTitle;
+
   /// No description provided for @filterApplying.
   ///
   /// In ko, this message translates to:

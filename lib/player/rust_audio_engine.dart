@@ -53,14 +53,7 @@ class RustAudioEngine implements AudioEngine {
   Future<Spectrogram> spectrogram(String path) async {
     try {
       final s = await rust.computeSpectrogram(path: path);
-      return Spectrogram(
-        sampleRate: s.sampleRate,
-        fftSize: s.fftSize,
-        hop: s.hop,
-        bins: s.bins,
-        columns: s.columns,
-        data: s.data,
-      );
+      return Spectrogram(sampleRate: s.sampleRate, fftSize: s.fftSize, hop: s.hop, bins: s.bins, columns: s.columns, data: s.data);
     } on AnyhowException catch (e) {
       throw AudioOpenException(e.message);
     }
@@ -172,12 +165,14 @@ class RustAudioEngine implements AudioEngine {
                 task.report(e.progress);
               case rust.EngineExportState.done:
                 final r = e.result!;
-                task.complete(ExportResult(
-                  duration: Duration(milliseconds: r.durationMs),
-                  sampleRate: r.sampleRate,
-                  channels: r.channels,
-                  bytes: r.bytes.toInt(),
-                ));
+                task.complete(
+                  ExportResult(
+                    duration: Duration(milliseconds: r.durationMs),
+                    sampleRate: r.sampleRate,
+                    channels: r.channels,
+                    bytes: r.bytes.toInt(),
+                  ),
+                );
               case rust.EngineExportState.cancelled:
                 task.fail(const ExportCancelled());
               case rust.EngineExportState.failed:
@@ -241,6 +236,15 @@ class _RustSession implements PlaybackSession {
   @override
   void setNoiseReduction(NoiseProfile? profile, double strength) =>
       _player.setNoiseReduction(noisePower: profile?.power ?? Float32List(0), strength: strength.clamp(0.0, 1.0));
+
+  @override
+  void setFilters(List<FilterStage> filters) {
+    try {
+      _player.setFilters(filters: [for (final f in filters) _toEngineStage(f)]);
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
 
   @override
   void setLoop(Duration start, Duration end) => _player.setLoop(startMs: start.inMilliseconds, endMs: end.inMilliseconds);
