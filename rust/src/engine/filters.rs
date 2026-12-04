@@ -2,7 +2,7 @@
 //! 음량 제어(게인·컴프레서·리미터).
 //!
 //! 모두 스테레오 인터리브 f32를 제자리에서 처리하는 [`Effect`]이고 [`Chain`]으로 쌓는다. 권장 순서는
-//! 노이즈 억제(`denoise`) → DC 제거 → 게인 → EQ(하이패스·셸빙 등) → 디에서 → 컴프레서 → 리미터다.
+//! 노이즈 억제(`denoise`) → DC 제거 → AI 노이즈 제거(`ai_denoise`) → 게인 → EQ(하이패스·셸빙 등) → 디에서 → 컴프레서 → 리미터다.
 //!
 //! 필터는 지연이 없고, 리미터만 미리 보기(lookahead) 때문에 [`Effect::latency`]만큼 소리가 늦게 나온다 — 앞의 그만큼을
 //! 버리고 끝에 그만큼의 무음을 더 먹이면 길이가 맞는다 (`Chain::process_offline`이 그렇게 한다).
@@ -595,6 +595,8 @@ impl Effect for Limiter {
 #[derive(Clone, Debug)]
 pub enum Stage {
     DcRemove,
+    /// AI 음성 노이즈 제거 (RNNoise, `ai_denoise.rs`). [amount]는 0..1.
+    AiDenoise { amount: f32 },
     HighPass { freq: f32, order: u32 },
     LowPass { freq: f32, order: u32 },
     BandPass { freq: f32, q: f32 },
@@ -625,6 +627,7 @@ impl Chain {
                 Stage::Notch { freq, q } => Box::new(Biquad::notch(rate, *freq, *q)?),
                 Stage::Peak { freq, q, gain_db } => Box::new(Biquad::peak(rate, *freq, *q, *gain_db)?),
                 Stage::DcRemove => Box::new(DcBlocker::new(rate)),
+                Stage::AiDenoise { amount } => Box::new(super::ai_denoise::AiDenoise::new(rate, *amount)?),
                 Stage::LowShelf { freq, gain_db } => Box::new(Biquad::low_shelf(rate, *freq, *gain_db)?),
                 Stage::HighShelf { freq, gain_db } => Box::new(Biquad::high_shelf(rate, *freq, *gain_db)?),
                 Stage::Tilt { freq, gain_db } => Box::new(Biquad::tilt(rate, *freq, *gain_db)?),

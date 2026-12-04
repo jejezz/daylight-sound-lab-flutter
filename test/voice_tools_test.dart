@@ -82,4 +82,48 @@ void main() {
     final back = FilterSettings()..applyPreset(snap);
     expect(back.isEnabled(FilterKind.dcRemove), isTrue);
   });
+
+  test(
+    'AI denoise runs right after DC removal and shows its amount in percent',
+    () {
+      final s = FilterSettings()
+        ..setEnabled(FilterKind.gain, true)
+        ..setEnabled(FilterKind.aiDenoise, true)
+        ..setEnabled(FilterKind.dcRemove, true)
+        ..setValue(FilterKind.aiDenoise, 'amount', 72.4);
+      expect(s.stages().map((e) => e.kind), [
+        FilterKind.dcRemove,
+        FilterKind.aiDenoise,
+        FilterKind.gain,
+      ]);
+      expect(
+        s.value(FilterKind.aiDenoise, 'amount'),
+        72.4,
+        reason: 'set values are clamped, not rounded',
+      );
+      expect(stageLabel(l10n, s.stages()[1]), 'AI voice denoise 72%');
+      final spec = filterParams[FilterKind.aiDenoise]!.single;
+      expect(spec.fromUnit(spec.toUnit(55)), 55);
+      expect(spec.clamp(150), 100);
+    },
+  );
+
+  test('the AI voice cleanup preset needs no noise profile', () {
+    final preset = filterPresets.firstWhere((p) => p.id == 'voiceAi');
+    expect(presetName(l10n, preset), 'AI voice cleanup');
+    expect(
+      preset.noise,
+      isFalse,
+      reason: 'the spectral noise reduction stays off',
+    );
+    final s = FilterSettings()..applyPreset(preset);
+    expect(s.stages().map((e) => e.kind), [
+      FilterKind.dcRemove,
+      FilterKind.aiDenoise,
+      FilterKind.highPass,
+      FilterKind.compressor,
+    ]);
+    expect(s.value(FilterKind.aiDenoise, 'amount'), 100);
+    expect(s.effects().single.kind, FilterKind.normalizeLoudness);
+  });
 }

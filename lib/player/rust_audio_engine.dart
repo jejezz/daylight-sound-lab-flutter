@@ -288,6 +288,7 @@ rust.EngineFilterStage _toEngineStage(FilterStage f) {
   return rust.EngineFilterStage(
     kind: switch (f.kind) {
       FilterKind.dcRemove => rust.EngineFilterKind.dcRemove,
+      FilterKind.aiDenoise => rust.EngineFilterKind.aiDenoise,
       FilterKind.gain => rust.EngineFilterKind.gain,
       FilterKind.highPass => rust.EngineFilterKind.highPass,
       FilterKind.lowPass => rust.EngineFilterKind.lowPass,
@@ -316,6 +317,8 @@ rust.EngineFilterStage _toEngineStage(FilterStage f) {
     makeupDb: has('makeup'),
     ceilingDb: has('ceiling'),
     reductionDb: has('reduction'),
+    // 화면은 %, 엔진은 0..1.
+    amount: has('amount') / 100,
   );
 }
 

@@ -377,6 +377,7 @@ enum EngineExportState { progress, done, cancelled, failed }
 /// 필터 단계의 종류.
 enum EngineFilterKind {
   dcRemove,
+  aiDenoise,
   highPass,
   lowPass,
   bandPass,
@@ -399,6 +400,7 @@ enum EngineFilterKind {
 /// - LowShelf·HighShelf·Tilt: [freq], [gain_db]
 /// - DeEsser: [freq], [threshold_db], [reduction_db]
 /// - DcRemove: 값 없음
+/// - AiDenoise: [amount] (0..1)
 /// - Gain: [gain_db]
 /// - Compressor: [threshold_db], [ratio], [attack_ms], [release_ms], [knee_db], [makeup_db]
 /// - Limiter: [ceiling_db], [release_ms]
@@ -416,6 +418,7 @@ class EngineFilterStage {
   final double makeupDb;
   final double ceilingDb;
   final double reductionDb;
+  final double amount;
 
   const EngineFilterStage({
     required this.kind,
@@ -431,6 +434,7 @@ class EngineFilterStage {
     required this.makeupDb,
     required this.ceilingDb,
     required this.reductionDb,
+    required this.amount,
   });
 
   @override
@@ -447,7 +451,8 @@ class EngineFilterStage {
       kneeDb.hashCode ^
       makeupDb.hashCode ^
       ceilingDb.hashCode ^
-      reductionDb.hashCode;
+      reductionDb.hashCode ^
+      amount.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -466,7 +471,8 @@ class EngineFilterStage {
           kneeDb == other.kneeDb &&
           makeupDb == other.makeupDb &&
           ceilingDb == other.ceilingDb &&
-          reductionDb == other.reductionDb;
+          reductionDb == other.reductionDb &&
+          amount == other.amount;
 }
 
 /// 입력 장치 하나. [id]를 저장해 두었다가 `AudioRecorder.open`에 넘긴다.

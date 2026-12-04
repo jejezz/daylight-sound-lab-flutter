@@ -3,6 +3,7 @@
 //! 콜백은 링 버퍼와 원자 변수만 만진다 (할당·락·Dart 호출 없음). 탐색은 세대 번호를 올려 콜백이
 //! 버퍼를 비우고 확인하게 한 뒤 디코더가 새 위치에서 다시 채운다.
 
+pub mod ai_denoise;
 pub mod denoise;
 pub mod export;
 pub mod filters;

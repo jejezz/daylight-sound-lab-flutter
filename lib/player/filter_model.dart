@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 /// 저장(프리셋·보관함)은 다른 단계와 같이 이름으로 한다.
 enum FilterKind {
   dcRemove,
+  aiDenoise,
   gain,
   highPass,
   lowPass,
@@ -32,7 +33,7 @@ enum FilterKind {
 }
 
 /// 값의 단위. 화면 표기와 슬라이더 모양을 정한다.
-enum ParamUnit { hz, db, ms, ratio, q, order, sec, lufs }
+enum ParamUnit { hz, db, ms, ratio, q, order, sec, lufs, percent }
 
 /// 필터 값 하나의 범위와 기본값.
 @immutable
@@ -78,6 +79,8 @@ class ParamSpec {
         return (v * 10).round() / 10;
       case ParamUnit.lufs:
         return (v * 2).round() / 2;
+      case ParamUnit.percent:
+        return v.roundToDouble();
     }
   }
 
@@ -100,6 +103,8 @@ class ParamSpec {
         return '${_trim(v)} s';
       case ParamUnit.lufs:
         return '${_trim(v).replaceFirst('-', '−')} LUFS';
+      case ParamUnit.percent:
+        return '${v.round()}%';
     }
   }
 
@@ -113,6 +118,8 @@ class ParamSpec {
 const Map<FilterKind, List<ParamSpec>> filterParams = {
   // 값 없음: 켜면 0 Hz 치우침만 없앤다 (2 Hz 한 극 하이패스).
   FilterKind.dcRemove: [],
+  // RNNoise(말소리 모델): 프로파일 없이 말소리만 남긴다. amount는 모델 출력의 비율(나머지는 같은 지연의 원음).
+  FilterKind.aiDenoise: [ParamSpec('amount', ParamUnit.percent, 0, 100, 100)],
   FilterKind.gain: [ParamSpec('gain', ParamUnit.db, -24, 24, 3)],
   FilterKind.highPass: [ParamSpec('freq', ParamUnit.hz, 20, 2000, 80, log: true), ParamSpec('order', ParamUnit.order, 2, 8, 4)],
   FilterKind.lowPass: [ParamSpec('freq', ParamUnit.hz, 1000, 20000, 12000, log: true), ParamSpec('order', ParamUnit.order, 2, 8, 4)],
@@ -171,6 +178,8 @@ class FilterStage {
         return '';
       case FilterKind.gain:
         return f('gain');
+      case FilterKind.aiDenoise:
+        return f('amount');
       case FilterKind.lowShelf:
       case FilterKind.highShelf:
       case FilterKind.tilt:
@@ -271,6 +280,17 @@ const filterPresets = <FilterPreset>[
       FilterKind.lowShelf: {'freq': 200, 'gain': -3},
       FilterKind.peak: {'freq': 3000, 'q': 1, 'gain': 3},
       FilterKind.deEsser: {'freq': 6000, 'threshold': -30, 'reduction': 6},
+      FilterKind.compressor: {'threshold': -20, 'ratio': 3, 'attack': 10, 'release': 150, 'knee': 6, 'makeup': 0},
+      FilterKind.normalizeLoudness: {'target': -16},
+    },
+  ),
+  // AI 노이즈 제거로 말소리만 남기고(프로파일이 필요 없어 노이즈만 있는 곳이 없는 파일에도 된다) 고르게 맞춘다.
+  FilterPreset(
+    'voiceAi',
+    stages: {
+      FilterKind.dcRemove: {},
+      FilterKind.aiDenoise: {'amount': 100},
+      FilterKind.highPass: {'freq': 80, 'order': 4},
       FilterKind.compressor: {'threshold': -20, 'ratio': 3, 'attack': 10, 'release': 150, 'knee': 6, 'makeup': 0},
       FilterKind.normalizeLoudness: {'target': -16},
     },

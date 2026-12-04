@@ -841,5 +841,9 @@
   "filterTilt": "틸트 EQ (밝게·어둡게)",
   "filterDeEsser": "디에서 (치찰음 줄이기)",
   "paramReduction": "최대 감소",
-  "presetVoiceEnhance": "음성 강조"
+  "presetVoiceEnhance": "음성 강조",
+  "filterAiDenoise": "AI 음성 노이즈 제거",
+  "filterAiDenoiseHint": "말소리를 배운 작은 모델(RNNoise)이 목소리만 남기고 팬·키보드·거리 소음을 줄여요. 노이즈만 있는 구간이 없어도 돼요. 음악에는 쓰지 마세요 — 악기 소리도 잡음으로 보고 지워요.",
+  "paramAmount": "세기",
+  "presetVoiceAi": "AI 음성 정리"
 }
