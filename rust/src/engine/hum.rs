@@ -25,6 +25,8 @@ pub const MAX_SEC: f64 = 60.0;
 pub const HARMONICS: usize = 8;
 /// 칸마다 창들의 이 분위 값을 쓴다 (0 = 가장 조용한 창).
 const QUIET_QUANTILE: f64 = 0.2;
+/// 2단계에서 배음마다 낸 기본음 추정이 이만큼(Hz) 안이면 같은 험으로 본다.
+const AGREE_HZ: f64 = 0.1;
 
 /// [path]의 험 기본 주파수 (Hz). 뚜렷하지 않으면 None.
 pub fn detect(path: &Path) -> Result<Option<f64>> {
@@ -83,7 +85,8 @@ pub fn detect_samples(mono: &[f32], rate: u32) -> Option<f64> {
 
     // 2) 긴 창 평균 스펙트럼의 날카로운 봉우리로 다듬는다.
     let long = Spectrum::new(average_spectrum(mono, rate), rate);
-    let (mut sum, mut weight) = (0.0, 0.0);
+    // 배음마다 (k, 봉우리 Hz). 넓게 찾으므로 말소리 봉우리를 잡을 수 있다 — 아래에서 걸러 낸다.
+    let mut found: Vec<(usize, f64)> = Vec::new();
     for &k in &strong {
         let around = k as f64 * coarse;
         // 1단계 값은 짧은 창이라 기본음에서 1 Hz쯤 어긋날 수 있고, k배음에서는 그 k배다.
@@ -96,8 +99,23 @@ pub fn detect_samples(mono: &[f32], rate: u32) -> Option<f64> {
         let (l, c, r) = (long.db(b - 1), long.db(b), long.db(b + 1));
         let den = l - 2.0 * c + r;
         let off = if den.abs() > 1e-12 { (0.5 * (l - r) / den).clamp(-0.5, 0.5) } else { 0.0 };
-        sum += (b as f64 + off) * long.hz_per_bin;
-        weight += k as f64;
+        found.push((k, (b as f64 + off) * long.hz_per_bin));
+    }
+    // 봉우리 Hz ÷ k가 가장 많은 다른 배음과 맞는(AGREE_HZ 안) 배음을 기준으로 삼고, 그와 맞는 배음만 쓴다
+    // (같으면 낮은 배음). 한 배음이 말소리 봉우리를 잡아도 기본음이 끌려가지 않는다.
+    let agree = |a: f64, b: f64| (a - b).abs() <= AGREE_HZ;
+    let anchor = found
+        .iter()
+        .rev() // max_by_key는 같으면 뒤의 것을 준다 — 뒤집어 낮은 배음이 이기게.
+        .map(|&(k, hz)| hz / k as f64)
+        .max_by_key(|&f| found.iter().filter(|&&(k, hz)| agree(hz / k as f64, f)).count())
+        .unwrap_or(coarse);
+    let (mut sum, mut weight) = (0.0, 0.0);
+    for &(k, hz) in &found {
+        if agree(hz / k as f64, anchor) {
+            sum += hz;
+            weight += k as f64;
+        }
     }
     let refined = if weight > 0.0 { sum / weight } else { coarse };
     Some((refined * 100.0).round() / 100.0)
@@ -237,6 +255,25 @@ mod tests {
         for (rate, hum) in [(48_000u32, 50.27), (44_100, 59.86)] {
             let found = detect_samples(&signal(rate, 20.0, Some(hum)), rate).expect("hum");
             assert!((found - hum).abs() < 0.05, "{rate}: {found} vs {hum}");
+        }
+    }
+
+    /// 정확히 50·60 Hz 험 + 3배음 가까이에서 말할 때만 나는 봉우리(151.7 Hz). 예전에는 2단계가 넓게 찾다 그 봉우리를
+    /// 3배음으로 잡아 50.1 Hz로 답했다.
+    #[test]
+    fn a_speech_peak_near_a_harmonic_does_not_pull_the_answer() {
+        for (rate, hum, near) in [(48_000u32, 50.0, 151.7), (44_100, 60.0, 182.0)] {
+            let x: Vec<f32> = signal(rate, 20.0, Some(hum))
+                .iter()
+                .enumerate()
+                .map(|(i, v)| {
+                    let t = i as f64 / rate as f64;
+                    let talk = if t % 2.0 < 1.1 { 0.02 * (2.0 * PI * near * t).sin() } else { 0.0 };
+                    v + talk as f32
+                })
+                .collect();
+            let found = detect_samples(&x, rate).expect("hum");
+            assert!((found - hum).abs() < 0.03, "{rate}: {found} vs {hum}");
         }
     }
 
