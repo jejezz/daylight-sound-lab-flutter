@@ -22,6 +22,8 @@ A new Flutter FFI plugin project.
   s.dependency 'FlutterMacOS'
 
   s.platform = :osx, '10.11'
+  # 엔진의 cpal(재생·녹음)이 쓰는 CoreAudio·AudioToolbox — 정적 라이브러리라 여기서 링크해 줘야 한다.
+  s.frameworks = 'CoreAudio', 'AudioToolbox', 'AudioUnit', 'CoreFoundation'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
   s.swift_version = '5.0'
 
