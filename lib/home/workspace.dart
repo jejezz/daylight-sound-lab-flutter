@@ -15,6 +15,7 @@ import '../player/player_screen.dart';
 import '../player/spectrogram_options.dart';
 import '../player/user_presets.dart';
 import '../record/record_screen.dart' show defaultRecordingsDir;
+import '../batch/batch_settings.dart';
 import '../record/record_settings.dart';
 import '../settings/settings_dialog.dart';
 import '../theme/app_icons.dart';
@@ -46,6 +47,7 @@ class Workspace extends StatefulWidget {
     this.archive,
     this.spectrogramOptions,
     this.recordSettings,
+    this.batchSettings,
     this.recordingsDir = defaultRecordingsDir,
     this.pollInterval = const Duration(milliseconds: 50),
     this.memoryInterval = const Duration(seconds: 2),
@@ -65,6 +67,7 @@ class Workspace extends StatefulWidget {
   final EditArchive? archive;
   final SpectrogramOptions? spectrogramOptions;
   final RecordSettings? recordSettings;
+  final BatchSettings? batchSettings;
   final Future<Directory> Function() recordingsDir;
 
   /// 재생 화면이 위치를 읽는 간격 (테스트에서 바꾼다).
@@ -207,6 +210,7 @@ class _WorkspaceState extends State<Workspace> {
       archive: widget.archive,
       spectrogramOptions: widget.spectrogramOptions,
       recordSettings: widget.recordSettings,
+      batchSettings: widget.batchSettings,
       recordingsDir: widget.recordingsDir,
       onAbout: widget.onAbout,
       onOpenFiles: _openFiles,

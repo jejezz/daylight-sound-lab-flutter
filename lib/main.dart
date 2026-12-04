@@ -20,6 +20,7 @@ import 'about/extra_licenses.dart';
 import 'about/rust_licenses.dart';
 import 'app_identity.dart';
 import 'archive/edit_archive.dart';
+import 'batch/batch_settings.dart';
 import 'home/file_history.dart';
 import 'home/workspace.dart';
 import 'l10n/app_localizations.dart';
@@ -57,6 +58,7 @@ Future<void> main(List<String> args) async {
   final presets = UserPresets(prefs);
   final spectrogramOptions = SpectrogramOptions(prefs);
   final recordSettings = RecordSettings(prefs);
+  final batchSettings = BatchSettings(prefs);
   final archive = await _openArchive();
   final engine = await RustAudioEngine.init();
   // 데스크톱이 아니거나 UPDATE_SERVER 가 비어 있으면 null — 업데이트 확인 없음.
@@ -78,6 +80,7 @@ Future<void> main(List<String> args) async {
           archive: archive,
           spectrogramOptions: spectrogramOptions,
           recordSettings: recordSettings,
+          batchSettings: batchSettings,
         ),
       ),
     ),
@@ -150,11 +153,15 @@ class App extends StatefulWidget {
     this.archive,
     this.spectrogramOptions,
     this.recordSettings,
+    this.batchSettings,
   });
 
   /// 스펙트로그램 보기 설정 (설정 저장소에 둔다).
   final SpectrogramOptions? spectrogramOptions;
   final RecordSettings? recordSettings;
+
+  /// 여러 파일 처리 설정 (설정 저장소에 둔다).
+  final BatchSettings? batchSettings;
 
   final AppSettings settings;
   final FileHistory history;
@@ -247,6 +254,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
             archive: widget.archive,
             spectrogramOptions: widget.spectrogramOptions,
             recordSettings: widget.recordSettings,
+            batchSettings: widget.batchSettings,
             onAbout: _showAbout,
             openRequests: OpenRequests.stream,
           ),

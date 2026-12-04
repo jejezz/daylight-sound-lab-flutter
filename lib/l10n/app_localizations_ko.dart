@@ -1382,4 +1382,123 @@ class AppLocalizationsKo extends AppLocalizations {
   String loudnessClipCount(String count) {
     return '$count곳';
   }
+
+  @override
+  String get batchTitle => '여러 파일 처리';
+
+  @override
+  String get batchHomeAction => '여러 파일 처리';
+
+  @override
+  String get batchLeaveTitle => '처리를 멈출까요?';
+
+  @override
+  String get batchLeaveBody => '지금 파일을 멈추고 남은 파일은 처리하지 않아요. 이미 만든 파일은 그대로 남아요.';
+
+  @override
+  String get batchLeaveKeep => '계속 처리';
+
+  @override
+  String get batchLeaveStop => '멈추고 나가기';
+
+  @override
+  String get batchAddFiles => '파일 추가…';
+
+  @override
+  String get batchClear => '모두 빼기';
+
+  @override
+  String get batchEmpty =>
+      '처리할 오디오 파일을 여기에 놓거나 [파일 추가]로 고르세요.\n같은 프리셋을 모든 파일에 걸어 하나씩 내보내요.';
+
+  @override
+  String get batchNoiseSkipped => '노이즈만 있는 곳이 없어 노이즈 억제는 뺐어요';
+
+  @override
+  String get batchMissing => '파일이 없어요';
+
+  @override
+  String get batchCancelledItem => '멈췄어요';
+
+  @override
+  String get batchRemove => '목록에서 빼기';
+
+  @override
+  String get batchPreset => '프리셋';
+
+  @override
+  String get batchConvertOnly => '형식만 바꾸기 (필터 없음)';
+
+  @override
+  String get batchPresetNone => '거는 필터·이펙트가 없어요';
+
+  @override
+  String get batchNoise => '노이즈 억제';
+
+  @override
+  String get batchNoiseHint => '파일마다 가장 조용한 곳을 노이즈로 재서 걸어요';
+
+  @override
+  String get batchStrength => '강도';
+
+  @override
+  String get batchSaveTo => '저장 위치';
+
+  @override
+  String get batchBesideOriginal => '원본 옆에';
+
+  @override
+  String get batchOneFolder => '한 폴더에';
+
+  @override
+  String get batchSuffix => '이름 뒤에 붙일 말';
+
+  @override
+  String get batchStop => '중지';
+
+  @override
+  String get batchRestart => '모두 다시 처리';
+
+  @override
+  String batchSkippedFiles(String count) {
+    return '오디오가 아닌 파일 $count개는 뺐어요';
+  }
+
+  @override
+  String batchFileCount(String count) {
+    return '파일 $count개';
+  }
+
+  @override
+  String batchClips(String count) {
+    return '클립 $count곳';
+  }
+
+  @override
+  String batchFailed(String message) {
+    return '실패: $message';
+  }
+
+  @override
+  String batchSuffixHint(String example) {
+    return '예: $example · 같은 이름이 있으면 번호를 붙여요';
+  }
+
+  @override
+  String batchRunning(String current, String total) {
+    return '$current / $total 처리 중…';
+  }
+
+  @override
+  String batchDone(String done, String failed) {
+    return '끝났어요 — $done개 완료, $failed개 실패';
+  }
+
+  @override
+  String batchStart(String count) {
+    return '$count개 처리 시작';
+  }
+
+  @override
+  String get batchStartEmpty => '처리 시작';
 }

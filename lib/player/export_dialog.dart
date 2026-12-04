@@ -176,7 +176,7 @@ class _ExportDialogState extends State<_ExportDialog> {
                 children: [
                   if (src != null)
                     TextSpan(
-                      text: '  ·  ${l10n.exportRateCurrent(_kHz(src))}',
+                      text: '  ·  ${l10n.exportRateCurrent(formatKHz(src))}',
                       style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                 ],
@@ -190,7 +190,7 @@ class _ExportDialogState extends State<_ExportDialog> {
               showSelectedIcon: false,
               segments: [
                 ButtonSegment(value: 0, label: Text(l10n.exportRateOriginal)),
-                for (final r in _rates) ButtonSegment(value: r, label: Text('${_kHz(r)} kHz')),
+                for (final r in exportRates) ButtonSegment(value: r, label: Text('${formatKHz(r)} kHz')),
               ],
               selected: {_rate},
               onSelectionChanged: (v) => setState(() => _rate = v.first),
@@ -249,10 +249,11 @@ class _ExportDialogState extends State<_ExportDialog> {
   }
 }
 
-const _rates = [44100, 48000, 96000];
+/// 고를 수 있는 출력 샘플레이트 (0 = 원본 그대로는 따로).
+const exportRates = [44100, 48000, 96000];
 
 /// 44100 → "44.1", 48000 → "48".
-String _kHz(int hz) {
+String formatKHz(int hz) {
   final k = hz / 1000;
   return k == k.roundToDouble() ? k.round().toString() : k.toStringAsFixed(1);
 }

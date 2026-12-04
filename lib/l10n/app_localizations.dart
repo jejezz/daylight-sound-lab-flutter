@@ -2436,6 +2436,210 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'{count}곳'**
   String loudnessClipCount(String count);
+
+  /// No description provided for @batchTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'여러 파일 처리'**
+  String get batchTitle;
+
+  /// No description provided for @batchHomeAction.
+  ///
+  /// In ko, this message translates to:
+  /// **'여러 파일 처리'**
+  String get batchHomeAction;
+
+  /// No description provided for @batchLeaveTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'처리를 멈출까요?'**
+  String get batchLeaveTitle;
+
+  /// No description provided for @batchLeaveBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금 파일을 멈추고 남은 파일은 처리하지 않아요. 이미 만든 파일은 그대로 남아요.'**
+  String get batchLeaveBody;
+
+  /// No description provided for @batchLeaveKeep.
+  ///
+  /// In ko, this message translates to:
+  /// **'계속 처리'**
+  String get batchLeaveKeep;
+
+  /// No description provided for @batchLeaveStop.
+  ///
+  /// In ko, this message translates to:
+  /// **'멈추고 나가기'**
+  String get batchLeaveStop;
+
+  /// No description provided for @batchAddFiles.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일 추가…'**
+  String get batchAddFiles;
+
+  /// No description provided for @batchClear.
+  ///
+  /// In ko, this message translates to:
+  /// **'모두 빼기'**
+  String get batchClear;
+
+  /// No description provided for @batchEmpty.
+  ///
+  /// In ko, this message translates to:
+  /// **'처리할 오디오 파일을 여기에 놓거나 [파일 추가]로 고르세요.\n같은 프리셋을 모든 파일에 걸어 하나씩 내보내요.'**
+  String get batchEmpty;
+
+  /// No description provided for @batchNoiseSkipped.
+  ///
+  /// In ko, this message translates to:
+  /// **'노이즈만 있는 곳이 없어 노이즈 억제는 뺐어요'**
+  String get batchNoiseSkipped;
+
+  /// No description provided for @batchMissing.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일이 없어요'**
+  String get batchMissing;
+
+  /// No description provided for @batchCancelledItem.
+  ///
+  /// In ko, this message translates to:
+  /// **'멈췄어요'**
+  String get batchCancelledItem;
+
+  /// No description provided for @batchRemove.
+  ///
+  /// In ko, this message translates to:
+  /// **'목록에서 빼기'**
+  String get batchRemove;
+
+  /// No description provided for @batchPreset.
+  ///
+  /// In ko, this message translates to:
+  /// **'프리셋'**
+  String get batchPreset;
+
+  /// No description provided for @batchConvertOnly.
+  ///
+  /// In ko, this message translates to:
+  /// **'형식만 바꾸기 (필터 없음)'**
+  String get batchConvertOnly;
+
+  /// No description provided for @batchPresetNone.
+  ///
+  /// In ko, this message translates to:
+  /// **'거는 필터·이펙트가 없어요'**
+  String get batchPresetNone;
+
+  /// No description provided for @batchNoise.
+  ///
+  /// In ko, this message translates to:
+  /// **'노이즈 억제'**
+  String get batchNoise;
+
+  /// No description provided for @batchNoiseHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일마다 가장 조용한 곳을 노이즈로 재서 걸어요'**
+  String get batchNoiseHint;
+
+  /// No description provided for @batchStrength.
+  ///
+  /// In ko, this message translates to:
+  /// **'강도'**
+  String get batchStrength;
+
+  /// No description provided for @batchSaveTo.
+  ///
+  /// In ko, this message translates to:
+  /// **'저장 위치'**
+  String get batchSaveTo;
+
+  /// No description provided for @batchBesideOriginal.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본 옆에'**
+  String get batchBesideOriginal;
+
+  /// No description provided for @batchOneFolder.
+  ///
+  /// In ko, this message translates to:
+  /// **'한 폴더에'**
+  String get batchOneFolder;
+
+  /// No description provided for @batchSuffix.
+  ///
+  /// In ko, this message translates to:
+  /// **'이름 뒤에 붙일 말'**
+  String get batchSuffix;
+
+  /// No description provided for @batchStop.
+  ///
+  /// In ko, this message translates to:
+  /// **'중지'**
+  String get batchStop;
+
+  /// No description provided for @batchRestart.
+  ///
+  /// In ko, this message translates to:
+  /// **'모두 다시 처리'**
+  String get batchRestart;
+
+  /// No description provided for @batchSkippedFiles.
+  ///
+  /// In ko, this message translates to:
+  /// **'오디오가 아닌 파일 {count}개는 뺐어요'**
+  String batchSkippedFiles(String count);
+
+  /// No description provided for @batchFileCount.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일 {count}개'**
+  String batchFileCount(String count);
+
+  /// No description provided for @batchClips.
+  ///
+  /// In ko, this message translates to:
+  /// **'클립 {count}곳'**
+  String batchClips(String count);
+
+  /// No description provided for @batchFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'실패: {message}'**
+  String batchFailed(String message);
+
+  /// No description provided for @batchSuffixHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'예: {example} · 같은 이름이 있으면 번호를 붙여요'**
+  String batchSuffixHint(String example);
+
+  /// No description provided for @batchRunning.
+  ///
+  /// In ko, this message translates to:
+  /// **'{current} / {total} 처리 중…'**
+  String batchRunning(String current, String total);
+
+  /// No description provided for @batchDone.
+  ///
+  /// In ko, this message translates to:
+  /// **'끝났어요 — {done}개 완료, {failed}개 실패'**
+  String batchDone(String done, String failed);
+
+  /// No description provided for @batchStart.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}개 처리 시작'**
+  String batchStart(String count);
+
+  /// No description provided for @batchStartEmpty.
+  ///
+  /// In ko, this message translates to:
+  /// **'처리 시작'**
+  String get batchStartEmpty;
 }
 
 class _AppLocalizationsDelegate
