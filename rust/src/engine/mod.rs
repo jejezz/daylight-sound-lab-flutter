@@ -1,4 +1,4 @@
-//! 재생 엔진: 디코더 스레드(symphonia → 스테레오 → rubato) → rtrb 링 버퍼 → cpal 출력 콜백.
+//! 재생 엔진: 디코더 스레드(symphonia → 스테레오 → (노이즈 감소) → (속도, `stretch.rs`) → rubato) → rtrb 링 버퍼 → cpal 출력 콜백.
 //!
 //! 콜백은 링 버퍼와 원자 변수만 만진다 (할당·락·Dart 호출 없음). 탐색은 세대 번호를 올려 콜백이
 //! 버퍼를 비우고 확인하게 한 뒤 디코더가 새 위치에서 다시 채운다.
@@ -16,6 +16,7 @@ mod resample;
 mod source;
 pub mod silence;
 pub mod stats;
+pub mod stretch;
 pub mod spectrogram;
 pub mod spectrum;
 pub mod timeline;
@@ -44,6 +45,7 @@ use filters::{Chain, Stage};
 use live::LiveControl;
 use resample::Resampler;
 use source::Source;
+use stretch::Stretcher;
 
 /// 링 버퍼 길이: 출력 0.5초 분량.
 const BUFFER_SECONDS: f32 = 0.5;
@@ -70,19 +72,23 @@ pub(crate) struct Shared {
     pub loop_wrap_at: AtomicU64,
     pub loop_start_ms: AtomicU64,
     pub loop_out_len: AtomicU64,
+    /// 재생 속도 (f64 비트). 출력 프레임 하나가 파일 프레임 몇 개인지 — 디코더가 탐색하며 [played_frames]와 함께 바꾼다.
+    pub speed_bits: AtomicU64,
 }
 
 impl Shared {
     fn position_ms(&self) -> u64 {
-        let rate = self.out_rate.max(1) as u64;
+        let rate = self.out_rate.max(1) as f64;
+        let speed = f64::from_bits(self.speed_bits.load(Ordering::Acquire));
+        let ms = |frames: u64| (frames as f64 * speed * 1000.0 / rate) as u64;
         let played = self.played_frames.load(Ordering::Relaxed);
         let wrap = self.loop_wrap_at.load(Ordering::Acquire);
         if played >= wrap {
             // 구간을 한 바퀴 이상 돌았다: 구간 안에서의 위치.
             let len = self.loop_out_len.load(Ordering::Acquire).max(1);
-            return self.loop_start_ms.load(Ordering::Acquire) + (played - wrap) % len * 1000 / rate;
+            return self.loop_start_ms.load(Ordering::Acquire) + ms((played - wrap) % len);
         }
-        self.base_ms.load(Ordering::Acquire) + played * 1000 / rate
+        self.base_ms.load(Ordering::Acquire) + ms(played)
     }
 
     pub fn set_error(&self, message: String) {
@@ -99,6 +105,8 @@ enum Command {
     Denoise(Option<Box<Denoiser>>),
     /// 소스 프레임 `[시작, 끝)`을 끊김 없이 되풀이한다(`Some`) / 끈다(`None`).
     Loop(Option<(u64, u64)>),
+    /// 재생 속도 (1이면 늘이기를 끈다).
+    Speed(f64),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -141,6 +149,7 @@ impl Player {
             loop_wrap_at: AtomicU64::new(u64::MAX),
             loop_start_ms: AtomicU64::new(0),
             loop_out_len: AtomicU64::new(1),
+            speed_bits: AtomicU64::new(1.0f64.to_bits()),
         });
 
         let capacity = ((out_rate as f32 * BUFFER_SECONDS) as usize).max(4096) * 2;
@@ -175,6 +184,8 @@ impl Player {
                     denoiser: None,
                     filtered: Vec::new(),
                     looping: None,
+                    stretcher: None,
+                    stretched: Vec::new(),
                     src_pos: 0,
                     emitted: 0,
                     wrap_recorded: false,
@@ -251,6 +262,14 @@ impl Player {
         }
     }
 
+    /// 재생 속도를 바꾼다 (음높이는 그대로, [stretch::MIN_SPEED]..[stretch::MAX_SPEED]). 버퍼를 지금 위치부터 다시 채우므로
+    /// 잠깐 끊긴다.
+    pub fn set_speed(&self, speed: f64) {
+        if let Some(tx) = &self.commands {
+            let _ = tx.send(Command::Speed(speed.clamp(stretch::MIN_SPEED, stretch::MAX_SPEED)));
+        }
+    }
+
     pub fn clear_loop(&self) {
         if let Some(tx) = &self.commands {
             let _ = tx.send(Command::Loop(None));
@@ -303,6 +322,9 @@ struct Worker {
     filtered: Vec<f32>,
     /// 되풀이할 소스 프레임 구간.
     looping: Option<(u64, u64)>,
+    /// 재생 속도 (1이 아니면 노이즈 감소 뒤, 리샘플 앞에서 늘이거나 줄인다).
+    stretcher: Option<Stretcher>,
+    stretched: Vec<f32>,
     /// 디코더가 다음에 내놓을 소스 프레임 번호.
     src_pos: u64,
     /// 마지막 탐색 뒤 버퍼(링+backlog)에 넣은 출력 프레임 수.
@@ -337,6 +359,11 @@ impl Worker {
                     self.seek(here);
                 }
                 Ok(Command::Loop(range)) => self.set_loop(range),
+                Ok(Command::Speed(speed)) => {
+                    let here = self.shared.position_ms();
+                    self.stretcher = ((speed - 1.0).abs() > 1e-6).then(|| Stretcher::new(self.in_rate, speed));
+                    self.seek(here);
+                }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
             }
@@ -374,15 +401,18 @@ impl Worker {
                 self.wrap_to_start();
             }
             Ok(false) => {
+                let mut tail = Vec::new();
                 if let Some(d) = self.denoiser.as_mut() {
-                    self.filtered.clear();
-                    d.flush(&mut self.filtered);
-                    let tail = std::mem::take(&mut self.filtered);
-                    let result = self.resampler.process(&tail, &mut self.backlog);
-                    self.filtered = tail;
-                    if let Err(e) = result {
-                        self.fail(e.to_string());
-                    }
+                    d.flush(&mut tail);
+                }
+                if let Some(st) = self.stretcher.as_mut() {
+                    let mut out = Vec::new();
+                    st.process(&tail, &mut out);
+                    st.flush(&mut out);
+                    tail = out;
+                }
+                if let Err(e) = self.resampler.process(&tail, &mut self.backlog) {
+                    self.fail(e.to_string());
                 }
                 if let Err(e) = self.resampler.flush(&mut self.backlog) {
                     self.fail(e.to_string());
@@ -394,17 +424,21 @@ impl Worker {
         }
     }
 
-    /// 디코더 출력 [block]에 (켜져 있으면) 노이즈 감소를 걸어 리샘플하고 [backlog]에 붙인다.
+    /// 디코더 출력 [block]에 (켜져 있으면) 노이즈 감소와 속도 바꾸기를 걸어 리샘플하고 [backlog]에 붙인다.
     fn resample(&mut self, block: &[f32]) -> Result<()> {
         let before = self.backlog.len();
-        let result = match self.denoiser.as_mut() {
-            Some(d) => {
-                self.filtered.clear();
-                d.process(block, &mut self.filtered);
-                self.resampler.process(&self.filtered, &mut self.backlog)
-            }
-            None => self.resampler.process(block, &mut self.backlog),
-        };
+        let mut data = block;
+        if let Some(d) = self.denoiser.as_mut() {
+            self.filtered.clear();
+            d.process(block, &mut self.filtered);
+            data = &self.filtered;
+        }
+        if let Some(st) = self.stretcher.as_mut() {
+            self.stretched.clear();
+            st.process(data, &mut self.stretched);
+            data = &self.stretched;
+        }
+        let result = self.resampler.process(data, &mut self.backlog);
         self.emitted += ((self.backlog.len() - before) / 2) as u64;
         result
     }
@@ -414,7 +448,9 @@ impl Worker {
     fn wrap_to_start(&mut self) {
         let Some((start, end)) = self.looping else { return };
         if !self.wrap_recorded {
-            let out_len = ((end - start) * self.shared.out_rate as u64 / self.in_rate.max(1) as u64).max(1);
+            let speed = self.stretcher.as_ref().map_or(1.0, Stretcher::speed);
+            let out_len = ((end - start) as f64 * self.shared.out_rate as f64 / self.in_rate.max(1) as f64 / speed) as u64;
+            let out_len = out_len.max(1);
             self.shared.loop_start_ms.store(start * 1000 / self.in_rate.max(1) as u64, Ordering::Release);
             self.shared.loop_out_len.store(out_len, Ordering::Release);
             self.shared.loop_wrap_at.store(self.emitted, Ordering::Release);
@@ -467,12 +503,17 @@ impl Worker {
         if let Some(d) = self.denoiser.as_mut() {
             d.reset();
         }
+        if let Some(st) = self.stretcher.as_mut() {
+            st.reset();
+        }
         self.shared.loop_wrap_at.store(u64::MAX, Ordering::Release);
         self.wrap_recorded = false;
         self.emitted = 0;
         self.src_pos = ms * self.in_rate as u64 / 1000;
         self.shared.base_ms.store(ms, Ordering::Release);
         self.shared.played_frames.store(0, Ordering::Release);
+        let speed = self.stretcher.as_ref().map_or(1.0, Stretcher::speed);
+        self.shared.speed_bits.store(speed.to_bits(), Ordering::Release);
         match self.source.seek(ms) {
             Ok(()) => {
                 self.shared.eof.store(false, Ordering::Release);

@@ -454,7 +454,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get playerShortcutsHint =>
-      'Space 재생·일시정지  ·  ←/→ 5초 이동  ·  Home 처음으로  ·  Delete 선택 구간 잘라내기  ·  Esc 돌아가기';
+      'Space 재생·일시정지  ·  ←/→ 5초 이동  ·  [ / ] 빠르기  ·  Home 처음으로  ·  Delete 선택 구간 잘라내기  ·  Esc 돌아가기';
 
   @override
   String get playerWaveform => '파형 — 눌러서 그 위치로 이동';
@@ -1648,5 +1648,13 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String spectrumApplied(String filter, String hz) {
     return '$filter — $hz에 맞추고 켰어요. 미리듣기로 들어 보고 [변경 저장]으로 파일에 넣어요.';
+  }
+
+  @override
+  String get playerSpeedTip => '재생 속도 — 음높이는 그대로 ([ / ] 키)';
+
+  @override
+  String playerSpeedNormal(String speed) {
+    return '$speed (원래 빠르기)';
   }
 }

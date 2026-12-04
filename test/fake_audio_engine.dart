@@ -387,6 +387,15 @@ class FakeSession implements PlaybackSession {
   @override
   void setVolume(double v) => volume = v;
 
+  /// 마지막으로 건 재생 속도.
+  double speed = 1;
+
+  @override
+  void setSpeed(double s) {
+    speed = s;
+    calls.add('speed $s');
+  }
+
   /// 마지막으로 건 노이즈 감소: (켜짐 여부, 강도).
   final noiseCalls = <(bool, double)>[];
 

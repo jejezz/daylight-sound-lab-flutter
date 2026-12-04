@@ -20,6 +20,13 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   - 재생: `rust/src/engine/` — 디코더 스레드(symphonia 0.6 → 스테레오 → rubato 5 리샘플) → rtrb 링 버퍼(0.5초) →
     cpal 0.18 출력 콜백. 콜백은 링 버퍼와 원자 변수만 만진다(할당·락·Dart 호출 없음). 탐색은 세대 번호로 콜백이
     버퍼를 비운 뒤 디코더가 정확한 위치(SeekMode::Accurate + 앞 프레임 버림)에서 다시 채운다.
+  - 재생 속도: `rust/src/engine/stretch.rs`의 `Stretcher`(WSOLA, 음높이 그대로 0.5–2배). 디코더 스레드에서 노이즈 감소 뒤·리샘플 앞에
+    건다(1배면 없다). 40 ms Hann 조각을 반씩 겹쳐 잇고, k번째 조각은 입력 k × 20 ms × 속도 근처 ±12 ms에서 앞 조각 뒤쪽 절반과 가장
+    닮은 곳(두 채널 합의 정규화 상호상관, 4칸 간격 → ±3칸)을 고른다. 출력 프레임 t = 입력 t × 속도라 지연이 없고, 위치 표시는
+    `Shared.speed_bits`로 내보낸 프레임 × 속도다(반복 구간의 출력 길이도 ÷ 속도). 끝에서는 무음을 밀어 내보내고 길이를 입력 ÷ 속도로
+    자른다. API `AudioPlayer.set_speed(speed)`(`Command::Speed` → 지금 위치에서 다시 채워 잠깐 끊긴다), Dart `PlaybackSession.setSpeed`.
+    화면: 조작 줄 오른쪽 음량 앞의 `SpeedMenu`(`lib/player/speed_menu.dart`, `kSpeedSteps` 0.5·0.75·1·1.25·1.5·1.75·2, 1배가 아니면 주색)와
+    [ / ] 키. 재생에만 걸고(내보내기·[변경 저장]에는 없다) 저장하지 않으며, 칸을 바꿔도 이어 간다.
   - 파형: `rust/src/engine/waveform.rs`가 파일을 끝까지 디코딩해 256프레임마다 최솟값·최댓값 피크를 만든다
     (`compute_waveform`, 재생과 따로 돌고 Dart에서는 `Future`). 화면은 `Waveform.columns(폭)`으로 픽셀 폭에 맞춰
     다시 묶어 그린다(`lib/player/waveform_view.dart`). 계산하는 동안은 같은 높이의 자리표시, 실패하면 탐색 막대로 바뀐다

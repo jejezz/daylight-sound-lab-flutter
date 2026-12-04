@@ -68,6 +68,10 @@ class NoiseProfile {
   final Float32List power;
 }
 
+/// 재생 속도 범위 (엔진 `stretch.rs`).
+const kMinSpeed = 0.5;
+const kMaxSpeed = 2.0;
+
 /// 파일 하나의 재생. [dispose]하면 장치와 디코더 스레드를 놓는다.
 abstract interface class PlaybackSession {
   AudioInfo get info;
@@ -77,6 +81,9 @@ abstract interface class PlaybackSession {
 
   /// 0.0–1.0.
   void setVolume(double volume);
+
+  /// 재생 속도 ([kMinSpeed]–[kMaxSpeed], 음높이는 그대로). 엔진이 지금 위치부터 버퍼를 다시 채우므로 바꿀 때 잠깐 끊긴다.
+  void setSpeed(double speed);
 
   /// 노이즈 감소를 건다 ([strength] 0.0–1.0). [profile]이 null이면 끈다.
   /// 이미 버퍼에 들어간 소리는 버리고 지금 위치부터 다시 채우므로 잠깐 끊길 수 있다.

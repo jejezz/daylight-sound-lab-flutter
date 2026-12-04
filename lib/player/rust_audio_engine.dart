@@ -493,6 +493,9 @@ class _RustSession implements PlaybackSession {
   void clearLoop() => _player.clearLoop();
 
   @override
+  void setSpeed(double speed) => _player.setSpeed(speed: speed.clamp(kMinSpeed, kMaxSpeed));
+
+  @override
   PlaybackStatus status() {
     final s = _player.status();
     return PlaybackStatus(

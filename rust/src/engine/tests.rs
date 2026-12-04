@@ -742,7 +742,24 @@ fn shared_for(out_rate: u32) -> super::Shared {
         loop_wrap_at: AtomicU64::new(u64::MAX),
         loop_start_ms: AtomicU64::new(0),
         loop_out_len: AtomicU64::new(1),
+        speed_bits: AtomicU64::new(1.0f64.to_bits()),
     }
+}
+
+#[test]
+fn position_runs_at_the_playback_speed() {
+    use std::sync::atomic::Ordering::Relaxed;
+    let s = shared_for(1000);
+    s.base_ms.store(100, Relaxed);
+    s.played_frames.store(200, Relaxed);
+    s.speed_bits.store(1.5f64.to_bits(), Relaxed);
+    assert_eq!(s.position_ms(), 400, "200 output frames at 1.5× cover 300 ms of the file");
+    // 구간 반복: 출력 길이도 속도만큼 짧다 (구간 300 ms → 출력 200프레임).
+    s.loop_start_ms.store(300, Relaxed);
+    s.loop_out_len.store(200, Relaxed);
+    s.loop_wrap_at.store(250, Relaxed);
+    s.played_frames.store(250 + 200 + 100, Relaxed);
+    assert_eq!(s.position_ms(), 450);
 }
 
 #[test]
@@ -764,6 +781,28 @@ fn position_wraps_inside_the_loop_once_playback_passes_the_rewind_point() {
     assert_eq!(s.position_ms(), 450);
     s.played_frames.store(400 + 200 * 7 + 20, Relaxed);
     assert_eq!(s.position_ms(), 320, "and again after many laps");
+}
+
+/// 실제 장치로 1.5배 재생: 1초 동안 위치가 약 1.5초 간다.
+#[test]
+#[ignore]
+fn plays_faster_through_the_default_output_device() {
+    use super::Player;
+    use std::time::{Duration, Instant};
+
+    let path = write_wav("device_speed.wav", 44100, 2, 44100 * 6);
+    let player = Player::open(path).unwrap();
+    player.set_volume(0.05);
+    player.set_speed(1.5);
+    player.seek(1000);
+    std::thread::sleep(Duration::from_millis(100));
+    player.play();
+    std::thread::sleep(Duration::from_millis(300));
+    let (t0, p0) = (Instant::now(), player.status().position_ms);
+    std::thread::sleep(Duration::from_millis(1500));
+    let (dt, dp) = (t0.elapsed().as_millis() as f64, (player.status().position_ms - p0) as f64);
+    assert!(player.status().error.is_none());
+    assert!((dp / dt - 1.5).abs() < 0.1, "{dp} ms of file in {dt} ms");
 }
 
 /// 실제 장치로 구간을 반복한다: 위치가 구간을 벗어나지 않고, 여러 바퀴를 돌며, 끄면 구간 끝을 지나 계속 간다.
