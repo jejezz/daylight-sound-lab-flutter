@@ -109,6 +109,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineExportResult dco_decode_box_autoadd_engine_export_result(dynamic raw);
 
   @protected
+  double dco_decode_box_autoadd_f_32(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
@@ -163,6 +166,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineSegment dco_decode_engine_segment(dynamic raw);
 
   @protected
+  EngineSilence dco_decode_engine_silence(dynamic raw);
+
+  @protected
+  EngineSilences dco_decode_engine_silences(dynamic raw);
+
+  @protected
   EngineSpectrogram dco_decode_engine_spectrogram(dynamic raw);
 
   @protected
@@ -196,6 +205,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<EngineSegment> dco_decode_list_engine_segment(dynamic raw);
 
   @protected
+  List<EngineSilence> dco_decode_list_engine_silence(dynamic raw);
+
+  @protected
   List<double> dco_decode_list_prim_f_32_loose(dynamic raw);
 
   @protected
@@ -211,6 +223,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineExportResult? dco_decode_opt_box_autoadd_engine_export_result(
     dynamic raw,
   );
+
+  @protected
+  double? dco_decode_opt_box_autoadd_f_32(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
@@ -314,6 +329,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  double sse_decode_box_autoadd_f_32(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
@@ -388,6 +406,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineSegment sse_decode_engine_segment(SseDeserializer deserializer);
 
   @protected
+  EngineSilence sse_decode_engine_silence(SseDeserializer deserializer);
+
+  @protected
+  EngineSilences sse_decode_engine_silences(SseDeserializer deserializer);
+
+  @protected
   EngineSpectrogram sse_decode_engine_spectrogram(SseDeserializer deserializer);
 
   @protected
@@ -429,6 +453,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<EngineSilence> sse_decode_list_engine_silence(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<double> sse_decode_list_prim_f_32_loose(SseDeserializer deserializer);
 
   @protected
@@ -444,6 +473,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineExportResult? sse_decode_opt_box_autoadd_engine_export_result(
     SseDeserializer deserializer,
   );
+
+  @protected
+  double? sse_decode_opt_box_autoadd_f_32(SseDeserializer deserializer);
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
@@ -563,6 +595,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_f_32(double self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
@@ -656,6 +691,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_engine_segment(EngineSegment self, SseSerializer serializer);
 
   @protected
+  void sse_encode_engine_silence(EngineSilence self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_engine_silences(
+    EngineSilences self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_engine_spectrogram(
     EngineSpectrogram self,
     SseSerializer serializer,
@@ -707,6 +751,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_engine_silence(
+    List<EngineSilence> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_f_32_loose(
     List<double> self,
     SseSerializer serializer,
@@ -732,6 +782,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     EngineExportResult? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_f_32(double? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);

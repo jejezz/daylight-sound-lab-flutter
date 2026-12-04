@@ -3,13 +3,23 @@ import 'package:flutter/foundation.dart';
 /// 파일 전체의 파형 개요. 피크 i는 프레임 [i*framesPerPeak, (i+1)*framesPerPeak)의 최솟값·최댓값(-1..1)이다.
 @immutable
 class Waveform {
-  const Waveform({required this.sampleRate, required this.framesPerPeak, required this.mins, required this.maxs})
-      : assert(mins.length == maxs.length);
+  const Waveform({
+    required this.sampleRate,
+    required this.framesPerPeak,
+    required this.mins,
+    required this.maxs,
+    this.floorDb,
+    this.medianDb,
+  }) : assert(mins.length == maxs.length);
 
   final int sampleRate;
   final int framesPerPeak;
   final Float32List mins;
   final Float32List maxs;
+
+  /// 같은 읽기에서 잰 음량 분포 (10 ms 블록 RMS, dBFS): 하위 10%(바닥 잡음쯤)와 가운데 값(보통 크기). 디지털 무음뿐이면 null.
+  /// 무음 정리 창이 권장 문턱을 보이는 데 쓴다.
+  final double? floorDb, medianDb;
 
   int get length => mins.length;
 

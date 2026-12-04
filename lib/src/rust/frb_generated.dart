@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 193228488;
+  int get rustContentHash => 709830794;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -203,6 +203,12 @@ abstract class RustLibApi extends BaseApi {
     required double startSec,
     required double spanSec,
     required int columns,
+  });
+
+  Future<EngineSilences> crateApiPlayerFindSilences({
+    required String path,
+    required double thresholdDb,
+    required double minSec,
   });
 
   BigInt crateApiPlayerFreeDiskBytes({required String path});
@@ -1305,13 +1311,49 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<EngineSilences> crateApiPlayerFindSilences({
+    required String path,
+    required double thresholdDb,
+    required double minSec,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          sse_encode_f_32(thresholdDb, serializer);
+          sse_encode_f_64(minSec, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 32,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_engine_silences,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiPlayerFindSilencesConstMeta,
+        argValues: [path, thresholdDb, minSec],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerFindSilencesConstMeta => const TaskConstMeta(
+    debugName: "find_silences",
+    argNames: ["path", "thresholdDb", "minSec"],
+  );
+
+  @override
   BigInt crateApiPlayerFreeDiskBytes({required String path}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_64,
@@ -1336,7 +1378,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 33,
+            funcId: 34,
             port: port_,
           );
         },
@@ -1363,7 +1405,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 35,
             port: port_,
           );
         },
@@ -1395,7 +1437,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 36,
             port: port_,
           );
         },
@@ -1559,6 +1601,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double dco_decode_box_autoadd_f_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
@@ -1703,13 +1751,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   EnginePeaks dco_decode_engine_peaks(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return EnginePeaks(
       sampleRate: dco_decode_u_32(arr[0]),
       framesPerPeak: dco_decode_u_32(arr[1]),
       mins: dco_decode_list_prim_f_32_strict(arr[2]),
       maxs: dco_decode_list_prim_f_32_strict(arr[3]),
+      floorDb: dco_decode_opt_box_autoadd_f_32(arr[4]),
+      medianDb: dco_decode_opt_box_autoadd_f_32(arr[5]),
     );
   }
 
@@ -1758,6 +1808,31 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       startFrame: dco_decode_u_64(arr[0]),
       frames: dco_decode_opt_box_autoadd_u_64(arr[1]),
       silence: dco_decode_bool(arr[2]),
+    );
+  }
+
+  @protected
+  EngineSilence dco_decode_engine_silence(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return EngineSilence(
+      startFrame: dco_decode_u_64(arr[0]),
+      endFrame: dco_decode_u_64(arr[1]),
+    );
+  }
+
+  @protected
+  EngineSilences dco_decode_engine_silences(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return EngineSilences(
+      ranges: dco_decode_list_engine_silence(arr[0]),
+      totalFrames: dco_decode_u_64(arr[1]),
+      sampleRate: dco_decode_u_32(arr[2]),
     );
   }
 
@@ -1867,6 +1942,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<EngineSilence> dco_decode_list_engine_silence(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_engine_silence).toList();
+  }
+
+  @protected
   List<double> dco_decode_list_prim_f_32_loose(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as List<double>;
@@ -1898,6 +1979,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return raw == null
         ? null
         : dco_decode_box_autoadd_engine_export_result(raw);
+  }
+
+  @protected
+  double? dco_decode_opt_box_autoadd_f_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_f_32(raw);
   }
 
   @protected
@@ -2100,6 +2187,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double sse_decode_box_autoadd_f_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_f_32(deserializer));
+  }
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_u_32(deserializer));
@@ -2283,11 +2376,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_framesPerPeak = sse_decode_u_32(deserializer);
     var var_mins = sse_decode_list_prim_f_32_strict(deserializer);
     var var_maxs = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_floorDb = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_medianDb = sse_decode_opt_box_autoadd_f_32(deserializer);
     return EnginePeaks(
       sampleRate: var_sampleRate,
       framesPerPeak: var_framesPerPeak,
       mins: var_mins,
       maxs: var_maxs,
+      floorDb: var_floorDb,
+      medianDb: var_medianDb,
     );
   }
 
@@ -2346,6 +2443,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       startFrame: var_startFrame,
       frames: var_frames,
       silence: var_silence,
+    );
+  }
+
+  @protected
+  EngineSilence sse_decode_engine_silence(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_startFrame = sse_decode_u_64(deserializer);
+    var var_endFrame = sse_decode_u_64(deserializer);
+    return EngineSilence(startFrame: var_startFrame, endFrame: var_endFrame);
+  }
+
+  @protected
+  EngineSilences sse_decode_engine_silences(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_ranges = sse_decode_list_engine_silence(deserializer);
+    var var_totalFrames = sse_decode_u_64(deserializer);
+    var var_sampleRate = sse_decode_u_32(deserializer);
+    return EngineSilences(
+      ranges: var_ranges,
+      totalFrames: var_totalFrames,
+      sampleRate: var_sampleRate,
     );
   }
 
@@ -2495,6 +2613,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<EngineSilence> sse_decode_list_engine_silence(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <EngineSilence>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_engine_silence(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<double> sse_decode_list_prim_f_32_loose(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -2534,6 +2666,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_engine_export_result(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  double? sse_decode_opt_box_autoadd_f_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_f_32(deserializer));
     } else {
       return null;
     }
@@ -2770,6 +2913,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_f_32(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_32(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self, serializer);
@@ -2914,6 +3063,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.framesPerPeak, serializer);
     sse_encode_list_prim_f_32_strict(self.mins, serializer);
     sse_encode_list_prim_f_32_strict(self.maxs, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.floorDb, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.medianDb, serializer);
   }
 
   @protected
@@ -2956,6 +3107,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_64(self.startFrame, serializer);
     sse_encode_opt_box_autoadd_u_64(self.frames, serializer);
     sse_encode_bool(self.silence, serializer);
+  }
+
+  @protected
+  void sse_encode_engine_silence(EngineSilence self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.startFrame, serializer);
+    sse_encode_u_64(self.endFrame, serializer);
+  }
+
+  @protected
+  void sse_encode_engine_silences(
+    EngineSilences self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_engine_silence(self.ranges, serializer);
+    sse_encode_u_64(self.totalFrames, serializer);
+    sse_encode_u_32(self.sampleRate, serializer);
   }
 
   @protected
@@ -3071,6 +3240,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_engine_silence(
+    List<EngineSilence> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_engine_silence(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_prim_f_32_loose(
     List<double> self,
     SseSerializer serializer,
@@ -3122,6 +3303,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_engine_export_result(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_f_32(double? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_f_32(self, serializer);
     }
   }
 

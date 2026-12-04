@@ -1,5 +1,6 @@
 //! 파형 개요: 파일 전체를 디코딩하며 일정한 프레임 수마다 최솟값·최댓값(피크)을 남긴다.
 //! 화면은 이 고운 피크를 픽셀 폭에 맞춰 다시 묶어 그린다 (확대하면 더 고운 단계를 그대로 쓴다).
+//! 같은 읽기에서 음량 분포(바닥 잡음·보통 크기)도 잰다 — 무음 정리 창이 권장 문턱을 보이려고 쓴다 (파일을 다시 읽지 않게).
 
 use std::path::Path;
 
@@ -16,6 +17,36 @@ pub struct Peaks {
     /// 피크마다 두 채널을 통틀은 최솟값·최댓값 (-1.0..=1.0).
     pub mins: Vec<f32>,
     pub maxs: Vec<f32>,
+    /// 음량 분포. 디지털 무음뿐이면 None.
+    pub levels: Option<Levels>,
+}
+
+/// 10 ms 블록 RMS(큰 채널)의 분포 (dBFS). 디지털 무음 블록(−120 dBFS 아래)은 빼고 센다.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Levels {
+    /// 하위 10% — 말 사이의 배경 잡음쯤.
+    pub floor_db: f32,
+    /// 가운데 값 — 보통 소리 크기.
+    pub median_db: f32,
+}
+
+/// 음량을 재는 블록 길이 (초). 무음 찾기(`silence.rs`)와 같다.
+const LEVEL_BLOCK_SEC: f64 = super::silence::BLOCK_SEC;
+
+/// 블록 전력들(평균 제곱)에서 분포를 구한다.
+pub(crate) fn levels_of(mut powers: Vec<f64>) -> Option<Levels> {
+    powers.retain(|&p| p > 1e-12);
+    if powers.is_empty() {
+        return None;
+    }
+    let db = |p: f64| (10.0 * p.log10()) as f32;
+    let mut at = |q: f64| {
+        let i = ((powers.len() - 1) as f64 * q).round() as usize;
+        *powers.select_nth_unstable_by(i, |a, b| a.total_cmp(b)).1
+    };
+    let floor = at(0.1);
+    let median = at(0.5);
+    Some(Levels { floor_db: db(floor), median_db: db(median) })
 }
 
 pub fn compute(path: &Path, frames_per_peak: u32) -> Result<Peaks> {
@@ -32,6 +63,9 @@ pub fn compute(path: &Path, frames_per_peak: u32) -> Result<Peaks> {
     let mut lo = f32::INFINITY;
     let mut hi = f32::NEG_INFINITY;
     let mut n = 0u32;
+    let block = ((LEVEL_BLOCK_SEC * sample_rate as f64).round() as usize).max(1);
+    let mut powers = Vec::with_capacity(expected * frames_per_peak as usize / block + 1);
+    let (mut sum_l, mut sum_r, mut in_block) = (0f64, 0f64, 0usize);
     let mut buf = Vec::new();
     loop {
         buf.clear();
@@ -42,6 +76,13 @@ pub fn compute(path: &Path, frames_per_peak: u32) -> Result<Peaks> {
         for frame in frames {
             lo = lo.min(frame[0]).min(frame[1]);
             hi = hi.max(frame[0]).max(frame[1]);
+            sum_l += (frame[0] as f64).powi(2);
+            sum_r += (frame[1] as f64).powi(2);
+            in_block += 1;
+            if in_block == block {
+                powers.push(sum_l.max(sum_r) / block as f64);
+                (sum_l, sum_r, in_block) = (0.0, 0.0, 0);
+            }
             n += 1;
             if n == frames_per_peak {
                 mins.push(lo);
@@ -56,7 +97,10 @@ pub fn compute(path: &Path, frames_per_peak: u32) -> Result<Peaks> {
         mins.push(lo);
         maxs.push(hi);
     }
-    Ok(Peaks { sample_rate, frames_per_peak, mins, maxs })
+    if in_block > 0 {
+        powers.push(sum_l.max(sum_r) / in_block as f64);
+    }
+    Ok(Peaks { sample_rate, frames_per_peak, mins, maxs, levels: levels_of(powers) })
 }
 
 /// 파일의 일부를 가로 [columns]칸으로 묶은 파형. 칸 i는 구간의 [i*n/칸, (i+1)*n/칸) 프레임 (n = 읽은 프레임 수)이다.

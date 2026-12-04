@@ -1256,4 +1256,72 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get previewBaseMaking => 'Preparing the edited timeline for preview…';
+
+  @override
+  String get editTrimSilence => 'Trim silence at the ends…';
+
+  @override
+  String get editShortenSilence => 'Shorten long silences…';
+
+  @override
+  String get silenceTrimTitle => 'Trim silence at the ends';
+
+  @override
+  String get silenceShortenTitle => 'Shorten long silences';
+
+  @override
+  String get silenceThreshold => 'Silence threshold';
+
+  @override
+  String get silencePad => 'Padding to keep around the sound';
+
+  @override
+  String get silenceLonger => 'Silences longer than';
+
+  @override
+  String get silenceKeep => 'Shorten them to';
+
+  @override
+  String get silenceInvalid =>
+      'Threshold −90–−10 dBFS, lengths 0–60 s (shortened length below the limit)';
+
+  @override
+  String get silenceConfirm => 'Find and cut';
+
+  @override
+  String get silenceScanning => 'Looking for silence…';
+
+  @override
+  String editTrimLabel(String removed) {
+    return 'Trim silence at the ends ($removed s)';
+  }
+
+  @override
+  String editShortenLabel(String count, String removed) {
+    return 'Shorten $count silences ($removed s shorter)';
+  }
+
+  @override
+  String silenceLevels(String floor, String median) {
+    return 'This sound: noise floor about $floor dBFS · typical level about $median dBFS';
+  }
+
+  @override
+  String get silenceLevelsPending =>
+      'The waveform is still being measured, so the levels aren\'t known yet';
+
+  @override
+  String silenceUseSuggested(String threshold) {
+    return 'Use the suggested $threshold dBFS';
+  }
+
+  @override
+  String silenceNoneEnds(String threshold) {
+    return 'Nothing at the very start or end is quieter than $threshold dBFS — the file starts and ends with sound. Use Shorten long silences for the gaps in between.';
+  }
+
+  @override
+  String silenceNoneLong(String threshold, String longer, String longest) {
+    return 'Nothing stays quieter than $threshold dBFS for more than $longer s (longest $longest s). Try a shorter limit or a higher threshold.';
+  }
 }

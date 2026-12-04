@@ -118,6 +118,16 @@ class FakeAudioEngine implements AudioEngine {
   }
 
   /// 0점 교차 요청 기록(초)과 답. 기본은 그대로 돌려준다(교차 없음). 오류는 [zeroCrossingError]로 낸다.
+  /// 무음 찾기 요청 (경로, 문턱, 최소 길이)과 돌려줄 결과. 기본은 3분 5초 파일에 무음 없음.
+  final silenceRequests = <(String, double, double)>[];
+  SilenceScan silences = const SilenceScan(ranges: [], totalFrames: 185 * 44100, sampleRate: 44100);
+
+  @override
+  Future<SilenceScan> findSilences(String path, {required double thresholdDb, required double minSec}) async {
+    silenceRequests.add((path, thresholdDb, minSec));
+    return silences;
+  }
+
   final zeroCrossingRequests = <double>[];
   double Function(double sec) zeroCrossingAt = (sec) => sec;
   String? zeroCrossingError;
@@ -270,9 +280,14 @@ class FakeAudioEngine implements AudioEngine {
     );
   }
 
+  /// 파형과 함께 돌려줄 음량 분포 (null이면 모른다).
+  double? waveFloorDb, waveMedianDb;
+
   Waveform _ramp() {
     const n = 400;
     return Waveform(
+      floorDb: waveFloorDb,
+      medianDb: waveMedianDb,
       sampleRate: 44100,
       framesPerPeak: 44100 * 185 ~/ n, // 3:05를 n개로
       mins: Float32List.fromList([for (var i = 0; i < n; i++) -(i + 1) / n]),

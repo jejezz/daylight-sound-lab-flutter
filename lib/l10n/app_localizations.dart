@@ -2155,6 +2155,114 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'편집한 구간으로 미리듣기를 준비하는 중…'**
   String get previewBaseMaking;
+
+  /// No description provided for @editTrimSilence.
+  ///
+  /// In ko, this message translates to:
+  /// **'앞뒤 무음 자르기…'**
+  String get editTrimSilence;
+
+  /// No description provided for @editShortenSilence.
+  ///
+  /// In ko, this message translates to:
+  /// **'긴 무음 줄이기…'**
+  String get editShortenSilence;
+
+  /// No description provided for @silenceTrimTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'앞뒤 무음 자르기'**
+  String get silenceTrimTitle;
+
+  /// No description provided for @silenceShortenTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'긴 무음 줄이기'**
+  String get silenceShortenTitle;
+
+  /// No description provided for @silenceThreshold.
+  ///
+  /// In ko, this message translates to:
+  /// **'무음 문턱'**
+  String get silenceThreshold;
+
+  /// No description provided for @silencePad.
+  ///
+  /// In ko, this message translates to:
+  /// **'소리 앞뒤에 남길 여백'**
+  String get silencePad;
+
+  /// No description provided for @silenceLonger.
+  ///
+  /// In ko, this message translates to:
+  /// **'이보다 긴 무음을'**
+  String get silenceLonger;
+
+  /// No description provided for @silenceKeep.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 길이로 줄이기'**
+  String get silenceKeep;
+
+  /// No description provided for @silenceInvalid.
+  ///
+  /// In ko, this message translates to:
+  /// **'문턱은 −90–−10 dBFS, 길이는 0–60초 (줄인 길이는 기준보다 짧게)'**
+  String get silenceInvalid;
+
+  /// No description provided for @silenceConfirm.
+  ///
+  /// In ko, this message translates to:
+  /// **'찾아서 자르기'**
+  String get silenceConfirm;
+
+  /// No description provided for @silenceScanning.
+  ///
+  /// In ko, this message translates to:
+  /// **'무음을 찾는 중…'**
+  String get silenceScanning;
+
+  /// No description provided for @editTrimLabel.
+  ///
+  /// In ko, this message translates to:
+  /// **'앞뒤 무음 자르기 ({removed}초)'**
+  String editTrimLabel(String removed);
+
+  /// No description provided for @editShortenLabel.
+  ///
+  /// In ko, this message translates to:
+  /// **'긴 무음 줄이기 {count}곳 ({removed}초 줄임)'**
+  String editShortenLabel(String count, String removed);
+
+  /// No description provided for @silenceLevels.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 소리: 바닥 잡음 약 {floor} dBFS · 보통 소리 약 {median} dBFS'**
+  String silenceLevels(String floor, String median);
+
+  /// No description provided for @silenceLevelsPending.
+  ///
+  /// In ko, this message translates to:
+  /// **'파형을 그리는 중이라 음량 분포를 아직 몰라요'**
+  String get silenceLevelsPending;
+
+  /// No description provided for @silenceUseSuggested.
+  ///
+  /// In ko, this message translates to:
+  /// **'권장 {threshold} dBFS 넣기'**
+  String silenceUseSuggested(String threshold);
+
+  /// No description provided for @silenceNoneEnds.
+  ///
+  /// In ko, this message translates to:
+  /// **'맨 앞과 맨 뒤에 {threshold} dBFS보다 조용한 곳이 없어요 — 소리로 시작해 소리로 끝나요. 중간의 무음은 [긴 무음 줄이기]로 줄여요.'**
+  String silenceNoneEnds(String threshold);
+
+  /// No description provided for @silenceNoneLong.
+  ///
+  /// In ko, this message translates to:
+  /// **'{threshold} dBFS보다 조용한 곳이 {longer}초 넘게 이어지지 않아요 (가장 긴 곳 {longest}초). 기준 길이를 줄이거나 문턱을 올려 보세요.'**
+  String silenceNoneLong(String threshold, String longer, String longest);
 }
 
 class _AppLocalizationsDelegate

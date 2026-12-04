@@ -1037,3 +1037,39 @@ fn export_follows_the_timeline() {
     bad.timeline = Some(vec![Segment::Source { start: 0, end: None }]);
     assert!(export_wav(&src, &exported("timeline_bad.wav"), bad).is_err());
 }
+
+/// 소리 − 무음 − 소리 − 짧은 무음 − 소리: 긴 무음만 잡히고, 경계는 10 ms 블록 안에서 맞으며, 끝까지 센 길이를 준다.
+#[test]
+fn finds_silences_longer_than_the_minimum() {
+    // 8 kHz 모노, 0.5초 소리 / 0.4초 무음 / 0.3초 소리 / 0.05초 무음 / 끝까지 소리. 소리는 −12 dBFS쯤의 사각파.
+    let rate = 8000u32;
+    let total = 16000u32;
+    let src = write_wav_with("silence_find.wav", rate, 1, total, |n| {
+        let quiet = (4000..7200).contains(&n) || (9600..10000).contains(&n);
+        if quiet { 0 } else if n % 40 < 20 { 8000 } else { -8000 }
+    });
+    let s = super::silence::find(&src, -40.0, 0.2).unwrap();
+    assert_eq!(s.total_frames, total as u64);
+    assert_eq!(s.ranges, vec![(4000, 7200)]);
+    // 짧은 무음도 잡으려면 최소 길이를 낮춘다.
+    let all = super::silence::find(&src, -40.0, 0.01).unwrap();
+    assert_eq!(all.ranges, vec![(4000, 7200), (9600, 10000)]);
+    // 문턱이 소리보다 높으면 다 무음이다.
+    let loud = super::silence::find(&src, 0.0, 0.2).unwrap();
+    assert_eq!(loud.ranges, vec![(0, total as u64)]);
+}
+
+/// 파형을 재는 읽기에서 음량 분포도 나온다: 소리 70%·조용한 잡음 30%면 하위 10%는 잡음, 가운데는 소리 크기다.
+#[test]
+fn waveform_measures_the_noise_floor_and_typical_level() {
+    // 8 kHz 모노 2초: 앞 0.6초는 진폭 32(≈ −60 dBFS) 사각파, 나머지는 진폭 8000(≈ −12 dBFS) 사각파.
+    let src = write_wav_with("levels.wav", 8000, 1, 16000, |n| {
+        let amp = if n < 4800 { 32 } else { 8000 };
+        if n % 40 < 20 { amp } else { -amp }
+    });
+    let l = super::waveform::compute(&src, 256).unwrap().levels.unwrap();
+    assert!((l.floor_db - -60.2).abs() < 0.5, "{l:?}");
+    assert!((l.median_db - -12.3).abs() < 0.5, "{l:?}");
+    let silent = write_wav_with("levels_silent.wav", 8000, 1, 8000, |_| 0);
+    assert!(super::waveform::compute(&silent, 256).unwrap().levels.is_none());
+}

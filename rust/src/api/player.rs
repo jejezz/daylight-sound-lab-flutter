@@ -117,17 +117,28 @@ fn to_u32(ms: u64) -> u32 {
 }
 
 /// 파일 전체의 파형 개요. 피크 i는 프레임 [i*frames_per_peak, (i+1)*frames_per_peak)의 최솟값·최댓값이다.
+/// 같은 읽기에서 잰 음량 분포(10 ms 블록 RMS, dBFS): [floor_db] 하위 10%(바닥 잡음쯤), [median_db] 가운데 값(보통 크기).
+/// 디지털 무음뿐이면 None.
 pub struct EnginePeaks {
     pub sample_rate: u32,
     pub frames_per_peak: u32,
     pub mins: Vec<f32>,
     pub maxs: Vec<f32>,
+    pub floor_db: Option<f32>,
+    pub median_db: Option<f32>,
 }
 
 /// 파일을 끝까지 디코딩해 파형 피크를 만든다 (재생과 따로 돈다; 긴 파일은 수 초 걸린다).
 pub fn compute_waveform(path: String) -> anyhow::Result<EnginePeaks> {
     let p = waveform::compute(std::path::Path::new(&path), FRAMES_PER_PEAK)?;
-    Ok(EnginePeaks { sample_rate: p.sample_rate, frames_per_peak: p.frames_per_peak, mins: p.mins, maxs: p.maxs })
+    Ok(EnginePeaks {
+        sample_rate: p.sample_rate,
+        frames_per_peak: p.frames_per_peak,
+        mins: p.mins,
+        maxs: p.maxs,
+        floor_db: p.levels.map(|l| l.floor_db),
+        median_db: p.levels.map(|l| l.median_db),
+    })
 }
 
 /// 파일의 일부를 가로 `mins.len()`칸으로 다시 묶은 파형 (확대해서 볼 때). 시간은 초 단위다.
@@ -278,6 +289,30 @@ pub fn nearest_zero_crossing(path: String, sec: f64) -> anyhow::Result<f64> {
     Ok(match zero_cross::nearest(std::path::Path::new(&path), target, radius)? {
         Some(f) => f as f64 / rate as f64,
         None => sec,
+    })
+}
+
+/// 무음 구간 하나 ([start_frame], [end_frame]) — 파일의 프레임.
+pub struct EngineSilence {
+    pub start_frame: u64,
+    pub end_frame: u64,
+}
+
+/// 무음 찾기 결과: 구간들과 파일의 실제 프레임 수·샘플레이트.
+pub struct EngineSilences {
+    pub ranges: Vec<EngineSilence>,
+    pub total_frames: u64,
+    pub sample_rate: u32,
+}
+
+/// [path]에서 레벨(10 ms 블록 RMS, 큰 채널)이 [threshold_db] dBFS 아래인 곳이 [min_sec]초 이상 이어지는 구간을 찾는다
+/// (재생과 따로 파일을 끝까지 읽는다). 구간 경계는 10 ms 단위다.
+pub fn find_silences(path: String, threshold_db: f32, min_sec: f64) -> anyhow::Result<EngineSilences> {
+    let s = crate::engine::silence::find(std::path::Path::new(&path), threshold_db, min_sec)?;
+    Ok(EngineSilences {
+        ranges: s.ranges.into_iter().map(|(a, b)| EngineSilence { start_frame: a, end_frame: b }).collect(),
+        total_frames: s.total_frames,
+        sample_rate: s.sample_rate,
     })
 }
 

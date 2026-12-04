@@ -100,6 +100,19 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     (API `ExportJob.run(timeline: Vec<EngineSegment>)`, 이때 범위는 늘 전체). 이음매는 5 ms 등전력 크로스페이드(앞 구간을 끝에서 반만큼
     더, 뒤 구간을 반만큼 앞서 읽어 겹친다 — 길이는 구간 합 그대로, 짧은 구간은 1/4까지), 무음과 맞닿은 쪽은 같은 길이로 줄이고 키운다.
     파일이 예상보다 짧으면 무음으로 채워 길이를 지킨다.
+    무음 정리(같은 메뉴의 아래 칸, 선택 없이 파일 전체): 앞뒤 무음 자르기(소리 쪽에 여백, 기본 0.1초)와 긴 무음 줄이기(기본 1초 넘는
+    무음을 0.5초로 — 가운데를 잘라 앞뒤 반씩 남긴다), 문턱 기본 −45 dBFS(`SilenceParams`, 화면에 있는 동안만 기억). 엔진
+    `rust/src/engine/silence.rs`(API `find_silences(path, threshold_db, min_sec)`)가 **지금 칸의 파일**을 끝까지 읽어 10 ms 블록 RMS
+    (큰 채널)가 문턱 아래로 이어지는 구간과 실제 프레임 수를 준다 — 지금 칸의 파일은 구간 목록과 시간이 같아 그 프레임이 곧 지금 시간이고,
+    필터·정규화가 걸린 소리 그대로 잰다. 찾은 구간은 `trimSilenceCuts`·`shortenSilenceCuts`(`timeline.dart`)로 자를 곳이 되고
+    `Timeline.closedAt(실제 길이)`로 끝을 닫은 뒤 `cutAll`로 **한 번의 편집**(칸 하나)이 된다. 다 무음이면 "남는 소리가 없어요".
+    문턱을 고르기 쉽게 창 위에 지금 칸 소리의 음량 분포(바닥 잡음 = 10 ms 블록 RMS 하위 10%, 보통 소리 = 가운데 값, 디지털 무음 제외)와
+    [권장 넣기]를 보인다. 이 값은 **파일을 열 때 파형을 재는 같은 읽기**에서 함께 잰다(`waveform.rs`의 `Levels` → `EnginePeaks.floor_db`·
+    `median_db` → `Waveform.floorDb`·`medianDb`, 칸마다 파형과 함께 캐시) — 창을 열 때 다시 읽지 않는다. 권장 문턱은
+    `suggestedSilenceThreshold`(바닥 + 6 dB, 단 보통 소리 − 10 dB까지, −90..−10)이고, 문턱을 한 번 정하기 전에는 창이 이 값으로 시작한다.
+    엔진에는 늘 짧은 무음까지(0.01초) 찾게 하고 Dart가 고른다. 자를 것이 없으면 이유를 기능별로 알린다 — 앞뒤 자르기는 "맨 앞·뒤에
+    문턱보다 조용한 곳이 없다(중간은 긴 무음 줄이기로)", 줄이기는 "기준 길이 넘게 이어지는 곳이 없다(가장 긴 곳 N초)". 바닥 잡음은
+    가장 조용한 10%라 문턱이 그보다 높아도 무음이 맨 앞·뒤에 없거나 말 사이에 짧게 흩어져 있으면 자를 것이 없다.
   - 필터(DSP): `rust/src/engine/filters.rs`. 스테레오 인터리브 f32를 제자리에서 처리하는 `Effect`와 쌓는 `Chain`(`Stage` 목록).
     주파수 제어는 `Biquad`(RBJ cookbook, f64 상태, 채널별 독립): 하이패스·로우패스는 버터워스 2·4·6·8차(12 dB/옥타브×차수/2),
     밴드패스(중심 0 dB)·노치(험 제거)·피킹 EQ(±48 dB). 음량 제어는 `Gain`, `Compressor`(피드포워드, 스테레오 링크, 레벨 검출기

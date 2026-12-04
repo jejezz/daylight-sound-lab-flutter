@@ -57,6 +57,29 @@ class Timeline {
   /// [at]에 무음 [frames]프레임을 끼워 넣는다.
   Timeline insertSilence(int at, int frames) => _make([..._slice(0, at), TimelineSegment.silence(frames), ..._slice(at, null)]);
 
+  /// 여러 구간([cuts], 지금 시간 [start, end))을 한 번의 편집으로 잘라 낸다 (무음 정리). 겹치지 않아야 한다.
+  Timeline cutAll(List<(int, int)> cuts) {
+    final sorted = [...cuts]..sort((a, b) => a.$1.compareTo(b.$1));
+    var parts = <TimelineSegment>[];
+    var at = 0;
+    for (final (a, b) in sorted) {
+      parts = [...parts, ..._slice(at, a)];
+      at = b;
+    }
+    return _make([...parts, ..._slice(at, null)]);
+  }
+
+  /// 끝을 모르는 맨 뒤 구간을 닫아 전체 길이가 [total]프레임이 되게 한다 (무음 찾기로 실제 길이를 안 뒤에;
+  /// 끝까지 자르는 편집이 빈 구간을 남기지 않게). 편집 수는 그대로다.
+  Timeline closedAt(int total) {
+    final last = segments.last;
+    if (last.silence || last.end != null) return this;
+    final before = segments.take(segments.length - 1).fold(0, (a, s) => a + s.length!);
+    final end = last.start + (total - before);
+    if (end <= last.start) return this;
+    return Timeline(List.unmodifiable([...segments.take(segments.length - 1), TimelineSegment.source(last.start, end)]), edits: edits);
+  }
+
   /// 지금 시간 [a]..[b] 안에서 가장 긴 원본 조각 (원본 프레임 [start, end)). 무음뿐이면 null. 노이즈 기준을 원본에서 재려고 쓴다.
   ({int start, int end})? longestSourceIn(int a, int b) {
     ({int start, int end})? best;
@@ -147,3 +170,21 @@ class Timeline {
   @override
   int get hashCode => Object.hashAll(segments);
 }
+
+/// 앞뒤 무음 자르기: 맨 앞·맨 뒤에 붙은 무음([silences], 무음 구간 [start, end) 프레임)을 자르되 소리 쪽에 [pad]프레임을 남긴다.
+/// 파일 전체가 무음이면 null (남는 소리가 없다).
+List<(int, int)>? trimSilenceCuts(List<(int, int)> silences, int total, {required int pad}) {
+  if (silences.isEmpty) return const [];
+  final first = silences.first, last = silences.last;
+  if (first.$1 <= 0 && last.$2 >= total && silences.length == 1) return null;
+  return [
+    if (first.$1 <= 0 && first.$2 - pad > 0) (0, first.$2 - pad),
+    if (last.$2 >= total && last.$1 + pad < total) (last.$1 + pad, total),
+  ];
+}
+
+/// 긴 무음 줄이기: [longer]프레임보다 긴 무음을 [keep]프레임으로 줄인다 (가운데를 잘라 내 앞뒤 반씩 남긴다).
+List<(int, int)> shortenSilenceCuts(List<(int, int)> silences, {required int longer, required int keep}) => [
+  for (final (a, b) in silences)
+    if (b - a > longer && b - a > keep) (a + keep ~/ 2, b - (keep - keep ~/ 2)),
+];

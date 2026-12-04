@@ -48,6 +48,16 @@ class PlaybackStatus {
   int get hashCode => Object.hash(position, playing, finished, error);
 }
 
+/// 무음 찾기 결과 ([AudioEngine.findSilences]): 무음 구간 [start, end) 프레임들과 파일의 실제 프레임 수.
+@immutable
+class SilenceScan {
+  const SilenceScan({required this.ranges, required this.totalFrames, required this.sampleRate});
+
+  final List<(int, int)> ranges;
+  final int totalFrames;
+  final int sampleRate;
+}
+
 /// 파일에서 잰 노이즈: 주파수 칸마다 평균 전력. 노이즈 감소를 걸 때 엔진에 넘긴다.
 @immutable
 class NoiseProfile {
@@ -201,6 +211,10 @@ abstract interface class AudioEngine {
   /// [sec] 앞뒤 20 ms 안에서 가장 가까운 0점 교차의 시간(초, 프레임 경계). 올라가는 교차를 먼저 고른다.
   /// 교차가 없으면(무음, 아주 낮은 소리) [sec] 그대로. 읽을 수 없으면 [AudioOpenException].
   Future<double> nearestZeroCrossing(String path, double sec);
+
+  /// [path]에서 레벨(10 ms 블록 RMS)이 [thresholdDb] dBFS 아래인 곳이 [minSec]초 이상 이어지는 구간들 (파일을 끝까지 읽는다).
+  /// 읽지 못하면 [AudioOpenException].
+  Future<SilenceScan> findSilences(String path, {required double thresholdDb, required double minSec});
 
   /// [path]의 소리(또는 [startSec]부터 [spanSec]초, [spanSec] <= 0이면 끝까지)를 [dest]에 [format]으로 쓴다.
   /// [bits]는 WAV 16·24(정수 PCM)·32(float), FLAC 16·24. [sampleRate]가 0이면 원본 그대로, 아니면 그 값으로 바꾼다.
