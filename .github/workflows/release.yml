@@ -399,10 +399,11 @@ jobs:
           if-no-files-found: error
 
   release:
-    # Tag pushes only — a manual run is a build check (conventions/tagging.md §3).
+    # Tag pushes only — a manual run is a build check (conventions/tagging.md §3),
+    # even when it is started on a tag (github.ref_type is 'tag' then too).
     # !failure() && !cancelled(): still release when build-macos is skipped
     # (BUILD_MACOS unset), but never when a build failed.
-    if: github.ref_type == 'tag' && !failure() && !cancelled()
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !failure() && !cancelled()
     runs-on: ubuntu-latest
     needs: [check, build-macos, build-windows, build-linux]
     permissions:
