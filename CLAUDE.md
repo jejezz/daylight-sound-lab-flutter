@@ -347,6 +347,9 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   지울 때 함께 지운다). macOS: `Info.plist`의 `CFBundleDocumentTypes`(UTI, `LSHandlerRank` Alternate, Viewer) + OGG용
   `UTImportedTypeDeclarations`. Linux: `release.yml`이 만드는 `.desktop`의 `Exec … %F`와 `MimeType`.
   형식을 더하거나 빼면 세 곳을 함께 고친다(`test/file_association_test.dart`가 Windows 목록·macOS UTI를 확인한다).
+- 사용 설명서(한국어): `docs/manual/manual.ko.html` → `python tool/manual/build_pdf.py` → `DaylightSoundLab-UserGuide-ko.pdf`.
+  그림은 Release 앱에서 합성 견본 소리(`tool/manual/make_samples.py`)로 찍는다 — 순서는 `tool/manual/README.md`.
+  기능·문구를 바꾸면 해당 장과 그림도 함께 고친다(단추 이름은 `app_ko.arb` 그대로 쓴다).
 - 렌더링은 Impeller를 끄고 Skia를 쓴다: Windows `windows/runner/main.cpp`의
   `set_impeller_switch(Disabled)`, macOS `Info.plist`의 `FLTEnableImpeller = false`. Linux는 Flutter 기본(Skia).
   daylight-notebook에서 Impeller가 Windows 시작을 약 1.3초 늦추고 macOS 한글 글리프 아틀라스로 메모리를 더 썼기 때문이다.
