@@ -43,7 +43,9 @@ Future<void> _open(WidgetTester tester, FakeAudioEngine engine, {Size size = con
 
 Future<void> _tap(WidgetTester tester, String key) async {
   final f = find.byKey(ValueKey(key));
-  await tester.ensureVisible(f);
+  // 가운데로 끌어온다: 맨 위로 붙이면 독의 머리줄 밑에 가려 누르지 못한다.
+  await Scrollable.ensureVisible(tester.element(f), alignment: 0.5);
+  await tester.pump();
   await tester.tap(f);
   await tester.pumpAndSettle();
 }

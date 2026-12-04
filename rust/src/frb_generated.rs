@@ -1952,14 +1952,19 @@ impl SseDecode for crate::api::player::EngineFilterKind {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <i32>::sse_decode(deserializer);
         return match inner {
-            0 => crate::api::player::EngineFilterKind::HighPass,
-            1 => crate::api::player::EngineFilterKind::LowPass,
-            2 => crate::api::player::EngineFilterKind::BandPass,
-            3 => crate::api::player::EngineFilterKind::Notch,
-            4 => crate::api::player::EngineFilterKind::Peak,
-            5 => crate::api::player::EngineFilterKind::Gain,
-            6 => crate::api::player::EngineFilterKind::Compressor,
-            7 => crate::api::player::EngineFilterKind::Limiter,
+            0 => crate::api::player::EngineFilterKind::DcRemove,
+            1 => crate::api::player::EngineFilterKind::HighPass,
+            2 => crate::api::player::EngineFilterKind::LowPass,
+            3 => crate::api::player::EngineFilterKind::BandPass,
+            4 => crate::api::player::EngineFilterKind::Notch,
+            5 => crate::api::player::EngineFilterKind::Peak,
+            6 => crate::api::player::EngineFilterKind::LowShelf,
+            7 => crate::api::player::EngineFilterKind::HighShelf,
+            8 => crate::api::player::EngineFilterKind::Tilt,
+            9 => crate::api::player::EngineFilterKind::DeEsser,
+            10 => crate::api::player::EngineFilterKind::Gain,
+            11 => crate::api::player::EngineFilterKind::Compressor,
+            12 => crate::api::player::EngineFilterKind::Limiter,
             _ => unreachable!("Invalid variant for EngineFilterKind: {}", inner),
         };
     }
@@ -1980,6 +1985,7 @@ impl SseDecode for crate::api::player::EngineFilterStage {
         let mut var_kneeDb = <f32>::sse_decode(deserializer);
         let mut var_makeupDb = <f32>::sse_decode(deserializer);
         let mut var_ceilingDb = <f32>::sse_decode(deserializer);
+        let mut var_reductionDb = <f32>::sse_decode(deserializer);
         return crate::api::player::EngineFilterStage {
             kind: var_kind,
             freq: var_freq,
@@ -1993,6 +1999,7 @@ impl SseDecode for crate::api::player::EngineFilterStage {
             knee_db: var_kneeDb,
             makeup_db: var_makeupDb,
             ceiling_db: var_ceilingDb,
+            reduction_db: var_reductionDb,
         };
     }
 }
@@ -2783,14 +2790,19 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineExportState>
 impl flutter_rust_bridge::IntoDart for crate::api::player::EngineFilterKind {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
-            Self::HighPass => 0.into_dart(),
-            Self::LowPass => 1.into_dart(),
-            Self::BandPass => 2.into_dart(),
-            Self::Notch => 3.into_dart(),
-            Self::Peak => 4.into_dart(),
-            Self::Gain => 5.into_dart(),
-            Self::Compressor => 6.into_dart(),
-            Self::Limiter => 7.into_dart(),
+            Self::DcRemove => 0.into_dart(),
+            Self::HighPass => 1.into_dart(),
+            Self::LowPass => 2.into_dart(),
+            Self::BandPass => 3.into_dart(),
+            Self::Notch => 4.into_dart(),
+            Self::Peak => 5.into_dart(),
+            Self::LowShelf => 6.into_dart(),
+            Self::HighShelf => 7.into_dart(),
+            Self::Tilt => 8.into_dart(),
+            Self::DeEsser => 9.into_dart(),
+            Self::Gain => 10.into_dart(),
+            Self::Compressor => 11.into_dart(),
+            Self::Limiter => 12.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -2822,6 +2834,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::player::EngineFilterStage {
             self.knee_db.into_into_dart().into_dart(),
             self.makeup_db.into_into_dart().into_dart(),
             self.ceiling_db.into_into_dart().into_dart(),
+            self.reduction_db.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3389,14 +3402,19 @@ impl SseEncode for crate::api::player::EngineFilterKind {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(
             match self {
-                crate::api::player::EngineFilterKind::HighPass => 0,
-                crate::api::player::EngineFilterKind::LowPass => 1,
-                crate::api::player::EngineFilterKind::BandPass => 2,
-                crate::api::player::EngineFilterKind::Notch => 3,
-                crate::api::player::EngineFilterKind::Peak => 4,
-                crate::api::player::EngineFilterKind::Gain => 5,
-                crate::api::player::EngineFilterKind::Compressor => 6,
-                crate::api::player::EngineFilterKind::Limiter => 7,
+                crate::api::player::EngineFilterKind::DcRemove => 0,
+                crate::api::player::EngineFilterKind::HighPass => 1,
+                crate::api::player::EngineFilterKind::LowPass => 2,
+                crate::api::player::EngineFilterKind::BandPass => 3,
+                crate::api::player::EngineFilterKind::Notch => 4,
+                crate::api::player::EngineFilterKind::Peak => 5,
+                crate::api::player::EngineFilterKind::LowShelf => 6,
+                crate::api::player::EngineFilterKind::HighShelf => 7,
+                crate::api::player::EngineFilterKind::Tilt => 8,
+                crate::api::player::EngineFilterKind::DeEsser => 9,
+                crate::api::player::EngineFilterKind::Gain => 10,
+                crate::api::player::EngineFilterKind::Compressor => 11,
+                crate::api::player::EngineFilterKind::Limiter => 12,
                 _ => {
                     unimplemented!("");
                 }
@@ -3421,6 +3439,7 @@ impl SseEncode for crate::api::player::EngineFilterStage {
         <f32>::sse_encode(self.knee_db, serializer);
         <f32>::sse_encode(self.makeup_db, serializer);
         <f32>::sse_encode(self.ceiling_db, serializer);
+        <f32>::sse_encode(self.reduction_db, serializer);
     }
 }
 

@@ -130,10 +130,14 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     구간이 그대로인 알림은 다시 재지 않는다). 파형 머리줄의 계기 단추(`loudnessToggle`)로 줄과 클립 표시를 숨긴다(저장하지 않는다).
   - 필터(DSP): `rust/src/engine/filters.rs`. 스테레오 인터리브 f32를 제자리에서 처리하는 `Effect`와 쌓는 `Chain`(`Stage` 목록).
     주파수 제어는 `Biquad`(RBJ cookbook, f64 상태, 채널별 독립): 하이패스·로우패스는 버터워스 2·4·6·8차(12 dB/옥타브×차수/2),
-    밴드패스(중심 0 dB)·노치(험 제거)·피킹 EQ(±48 dB). 음량 제어는 `Gain`, `Compressor`(피드포워드, 스테레오 링크, 레벨 검출기
+    밴드패스(중심 0 dB)·노치(험 제거)·피킹 EQ(±48 dB)·로우/하이 셸프(Q 1/√2, 모서리에서 이득의 절반, ±24 dB)·틸트 EQ(같은
+    주파수의 로우 셸프 −g/2 + 하이 셸프 +g/2, 축에서 0 dB). `DcBlocker`는 한 극 하이패스(2 Hz, `y = x − x₁ + R·y₁`; 화면에는 값이 없어
+    `FilterStage.summary`가 빈 문자열이고 이름은 `stageLabel`로 붙인다). `DeEsser`는 2차 하이패스로 [freq] 위를 검출해(두 채널 큰 값,
+    어택 1 ms·릴리스 60 ms) 문턱을 넘은 만큼(최대 reduction) 같은 주파수의 하이 셸프를 내린다(16프레임마다 계수 갱신; 넘지 않으면
+    계수가 항등이라 그대로) — 떼어 낸 대역을 빼는 방식은 모서리에서 위상이 돌아 거의 줄지 않아 쓰지 않는다. 음량 제어는 `Gain`, `Compressor`(피드포워드, 스테레오 링크, 레벨 검출기
     어택/릴리스, 문턱·비율·무릎·메이크업), `Limiter`(5 ms 미리 보기: 최솟값 → 같은 길이 이동 평균으로 천장을 **넘지 않음을
     보장**하고 릴리스로 돌아온다; 그만큼 `latency()`가 생기고 `Chain::process_offline`이 앞을 버리고 끝에 무음을 먹여 길이를
-    맞춘다). 권장 순서: 노이즈 억제(`denoise`) → 게인 → EQ → 컴프레서 → 리미터. 파라미터 범위는 만들 때 검사한다(오류 반환).
+    맞춘다). 권장 순서: 노이즈 억제(`denoise`) → DC 제거 → 게인 → EQ(셸프·틸트 포함) → 디에서 → 컴프레서 → 리미터 (Dart `FilterKind` 순서가 곧 거는 순서). 파라미터 범위는 만들 때 검사한다(오류 반환).
     내보내기 파이프라인(`export.rs`의 `Pre`: `Denoiser` → `Chain`, 리샘플 앞, 지연은 앞을 버리고 끝을 흘려 맞춘다)에 연결했고
     Dart에는 `EngineFilterStage`(평평한 구조체 + `EngineFilterKind`)로 `ExportJob.run(filters)`에 넘긴다. 파일을 바꾸는 것은
     [변경 저장]뿐이다.
@@ -146,7 +150,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     결과 `EngineExportResult.gain_db`·`gain_limited`. Dart는 `FilterKind.normalizePeak`·`normalizeLoudness`·`fade`
     (`isEffect`; 두 정규화는 함께 켜지지 않는다), `FilterSettings.stages()`는 필터만, `effects()`는 이펙트만 돌려준다.
     필터 독의 아코디언 "이펙트" 칸(`EffectsSection`), 기록 설명에는 건 이득("−16 LUFS (+4.2 dB)")을 적는다.
-    프리셋·보관함 JSON은 종류 이름으로 저장하므로 그대로 담긴다(기본 프리셋 `podcast`).
+    프리셋·보관함 JSON은 종류 이름으로 저장하므로 그대로 담긴다(기본 프리셋 `podcast`, `voiceEnhance` — 음성 강조: 노이즈 억제·DC 제거·HP 80·로우 셸프 −3 @200·피킹 +3 @3k·디에서·컴프레서 3:1·−16 LUFS).
   - 필터 미리듣기: `rust/src/engine/live.rs`. 같은 `Chain`을 **출력 콜백에서**(리샘플 뒤, 출력 샘플레이트로) 건다 — 디코더 스레드에
     걸면 링 버퍼 0.5초만큼 늦게 들리기 때문이다. `AudioPlayer.set_filters(stages)`(빈 목록이면 끔)가 Dart 스레드에서 체인을 만들어
     잠금 없는 큐(rtrb)로 보내고, 콜백은 옛 체인을 되돌림 큐로 돌려보내 해제는 제어 쪽이 한다(콜백 안 할당·해제 없음 — 그래서
@@ -158,7 +162,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     듣도록 끈다. 원본 칸에서는 미리듣기와 상관없이 노이즈 스위치가 재생에 바로 걸린다.
   - 필터 화면(UX): 재생 화면 양옆에 접히는 독(`lib/player/dock.dart`의 `CollapsibleDock`, 접으면 44 px 띠). 독이 내용 폭을 720 px
     아래로 줄이면 독은 내용 위에 떠서 열린다. 오른쪽 독은 `Accordion`(칸을 더하면 기능이 늘어난다 — `AccordionItem`)으로
-    "프리셋"(기본 6개 `filterPresets` + 내 프리셋 `UserPresets`, 설정 키 `filter_presets`, 최대 50개)과 "필터"(노이즈 억제 + 단계별
+    "프리셋"(기본 8개 `filterPresets` + 내 프리셋 `UserPresets`, 설정 키 `filter_presets`, 최대 50개)과 "필터"(노이즈 억제 + 단계별
     켬/끔·값, `lib/player/filter_model.dart`의 `FilterSettings`·`filterParams`, 화면은 `filter_panel.dart`)를 두고 아래에 [변경 저장].
     창 폭 1280 이상이면 처음부터 펼친다. 프리셋은 값만 채운다(미리듣기가 켜져 있으면 바로 들리고, 파일은 [변경 저장]으로 바뀐다).
     독 제목은 "소리 다듬기"(`dockTitle`; 아코디언 칸 "필터"와 겹치지 않게). 독이 떠야 할 만큼 좁으면 마지막에 펼친 독 하나만
@@ -229,7 +233,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     파일 이름은 "녹음 2026-12-03 15-30-12.wav"(겹치면 " (2)").
   - 여러 파일 처리(배치): 홈 Drop Zone의 [여러 파일 처리](⌘B/Ctrl+B) → `lib/batch/batch_screen.dart`의 `BatchScreen`(경로로 띄운다;
     떠 있는 동안 홈은 놓은 파일을 받지 않고 이 화면의 목록이 받는다 — `_batchOpen`). 왼쪽 파일 목록(놓기·[파일 추가]·빼기, 같은 파일은
-    한 번만, 오디오가 아닌 것은 뺀다), 오른쪽 설정(좁으면 아래): 프리셋 하나(기본 6개 + 내 프리셋 + "형식만 바꾸기", 고르면 그 프리셋의
+    한 번만, 오디오가 아닌 것은 뺀다), 오른쪽 설정(좁으면 아래): 프리셋 하나(기본 8개 + 내 프리셋 + "형식만 바꾸기", 고르면 그 프리셋의
     노이즈 억제 여부를 따른다; 단계 요약을 보인다)·노이즈 억제·강도·형식·비트·샘플레이트(내보내기 창의 문구·`exportRates`)·저장 위치
     (원본 옆에 / 한 폴더에)·이름 뒤에 붙일 말(기본 `-processed`). 설정은 `batch_settings.dart`의 `BatchSettings`(설정 키 `batch_settings`,
     main이 만들어 Workspace → 홈 → 이 화면으로 넘긴다). 처리는 `batch_runner.dart`의 `BatchRunner`가 파일마다 차례로: 파일이 없으면 실패,

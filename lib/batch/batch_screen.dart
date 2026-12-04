@@ -13,7 +13,7 @@ import '../l10n/app_localizations.dart';
 import '../player/audio_engine.dart';
 import '../player/export_dialog.dart' show exportRates, formatKHz;
 import '../player/filter_model.dart';
-import '../player/filter_panel.dart' show filterShortName, presetName;
+import '../player/filter_panel.dart' show stageLabel, presetName;
 import '../player/loudness_info.dart';
 import '../player/user_presets.dart';
 import '../theme/app_icons.dart';
@@ -484,7 +484,7 @@ class _BatchScreenState extends State<BatchScreen> {
     final recipe = _recipe();
     final summary = [
       for (final st in [...recipe.filters, ...recipe.effects])
-        '${filterShortName(l10n, st.kind)} ${st.summary}',
+        stageLabel(l10n, st),
     ].join(', ');
     Widget title(String t) => Padding(
       padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.sm),

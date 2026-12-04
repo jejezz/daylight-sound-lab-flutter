@@ -287,12 +287,17 @@ rust.EngineFilterStage _toEngineStage(FilterStage f) {
   double has(String key) => f.values.containsKey(key) || filterParams[f.kind]!.any((p) => p.key == key) ? f[key] : 0;
   return rust.EngineFilterStage(
     kind: switch (f.kind) {
+      FilterKind.dcRemove => rust.EngineFilterKind.dcRemove,
       FilterKind.gain => rust.EngineFilterKind.gain,
       FilterKind.highPass => rust.EngineFilterKind.highPass,
       FilterKind.lowPass => rust.EngineFilterKind.lowPass,
       FilterKind.bandPass => rust.EngineFilterKind.bandPass,
       FilterKind.notch => rust.EngineFilterKind.notch,
       FilterKind.peak => rust.EngineFilterKind.peak,
+      FilterKind.lowShelf => rust.EngineFilterKind.lowShelf,
+      FilterKind.highShelf => rust.EngineFilterKind.highShelf,
+      FilterKind.tilt => rust.EngineFilterKind.tilt,
+      FilterKind.deEsser => rust.EngineFilterKind.deEsser,
       FilterKind.compressor => rust.EngineFilterKind.compressor,
       FilterKind.limiter => rust.EngineFilterKind.limiter,
       FilterKind.normalizePeak ||
@@ -310,6 +315,7 @@ rust.EngineFilterStage _toEngineStage(FilterStage f) {
     kneeDb: has('knee'),
     makeupDb: has('makeup'),
     ceilingDb: has('ceiling'),
+    reductionDb: has('reduction'),
   );
 }
 

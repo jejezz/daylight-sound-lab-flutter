@@ -1,7 +1,8 @@
-//! 소리 필터(DSP): 주파수 제어(하이패스·로우패스·밴드패스·노치·피킹 EQ)와 음량 제어(게인·컴프레서·리미터).
+//! 소리 필터(DSP): 주파수 제어(하이패스·로우패스·밴드패스·노치·피킹 EQ·셸빙·틸트), DC 제거, 디에서,
+//! 음량 제어(게인·컴프레서·리미터).
 //!
 //! 모두 스테레오 인터리브 f32를 제자리에서 처리하는 [`Effect`]이고 [`Chain`]으로 쌓는다. 권장 순서는
-//! 노이즈 억제(`denoise`) → 게인 → EQ(하이패스 등) → 컴프레서 → 리미터다.
+//! 노이즈 억제(`denoise`) → DC 제거 → 게인 → EQ(하이패스·셸빙 등) → 디에서 → 컴프레서 → 리미터다.
 //!
 //! 필터는 지연이 없고, 리미터만 미리 보기(lookahead) 때문에 [`Effect::latency`]만큼 소리가 늦게 나온다 — 앞의 그만큼을
 //! 버리고 끝에 그만큼의 무음을 더 먹이면 길이가 맞는다 (`Chain::process_offline`이 그렇게 한다).
@@ -36,6 +37,8 @@ enum BiquadKind {
     BandPass,
     Notch,
     Peak { gain_db: f64 },
+    LowShelf { gain_db: f64 },
+    HighShelf { gain_db: f64 },
 }
 
 #[derive(Clone, Copy)]
@@ -61,6 +64,31 @@ fn coeffs(kind: BiquadKind, rate: f64, freq: f64, q: f64) -> Coeffs {
         BiquadKind::Peak { gain_db } => {
             let a = 10f64.powf(gain_db / 40.0);
             (1.0 + alpha * a, -2.0 * cos, 1.0 - alpha * a, 1.0 + alpha / a, -2.0 * cos, 1.0 - alpha / a)
+        }
+        // 셸프: [freq]에서 이득의 절반, 멀어지면 [gain_db]. Q = 1/√2이면 기울기 S = 1 (울컥 솟는 곳 없이 가장 가파르다).
+        BiquadKind::LowShelf { gain_db } => {
+            let a = 10f64.powf(gain_db / 40.0);
+            let k = 2.0 * a.sqrt() * alpha;
+            (
+                a * ((a + 1.0) - (a - 1.0) * cos + k),
+                2.0 * a * ((a - 1.0) - (a + 1.0) * cos),
+                a * ((a + 1.0) - (a - 1.0) * cos - k),
+                (a + 1.0) + (a - 1.0) * cos + k,
+                -2.0 * ((a - 1.0) + (a + 1.0) * cos),
+                (a + 1.0) + (a - 1.0) * cos - k,
+            )
+        }
+        BiquadKind::HighShelf { gain_db } => {
+            let a = 10f64.powf(gain_db / 40.0);
+            let k = 2.0 * a.sqrt() * alpha;
+            (
+                a * ((a + 1.0) + (a - 1.0) * cos + k),
+                -2.0 * a * ((a - 1.0) + (a + 1.0) * cos),
+                a * ((a + 1.0) + (a - 1.0) * cos - k),
+                (a + 1.0) - (a - 1.0) * cos + k,
+                2.0 * ((a - 1.0) - (a + 1.0) * cos),
+                (a + 1.0) - (a - 1.0) * cos - k,
+            )
         }
     };
     Coeffs { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1 / a0, a2: a2 / a0 }
@@ -101,6 +129,15 @@ fn check_freq(rate: u32, freq: f32) -> Result<f64> {
     Ok(freq as f64)
 }
 
+const SHELF_Q: f32 = std::f32::consts::FRAC_1_SQRT_2;
+
+fn check_shelf_gain(gain_db: f32) -> Result<f64> {
+    if !(gain_db.is_finite() && gain_db.abs() <= 24.0) {
+        bail!("shelf gain {gain_db} dB is out of range (±24 dB)");
+    }
+    Ok(gain_db as f64)
+}
+
 fn check_q(q: f32) -> Result<f64> {
     if !(q.is_finite() && (0.1..=100.0).contains(&q)) {
         bail!("Q {q} is out of range (0.1 .. 100)");
@@ -135,6 +172,34 @@ impl Biquad {
             bail!("gain {gain_db} dB is out of range (±48 dB)");
         }
         Self::single(BiquadKind::Peak { gain_db: gain_db as f64 }, rate, freq, q)
+    }
+
+    /// 로우 셸프: [freq] 아래 전체를 [gain_db]만큼 (±24 dB).
+    pub fn low_shelf(rate: u32, freq: f32, gain_db: f32) -> Result<Self> {
+        let g = check_shelf_gain(gain_db)?;
+        Self::single(BiquadKind::LowShelf { gain_db: g }, rate, freq, SHELF_Q)
+    }
+
+    /// 하이 셸프: [freq] 위 전체를 [gain_db]만큼 (±24 dB).
+    pub fn high_shelf(rate: u32, freq: f32, gain_db: f32) -> Result<Self> {
+        let g = check_shelf_gain(gain_db)?;
+        Self::single(BiquadKind::HighShelf { gain_db: g }, rate, freq, SHELF_Q)
+    }
+
+    /// 틸트 EQ: [freq]를 축으로 소리 전체를 기울인다 — 위는 +[gain_db]/2, 아래는 −[gain_db]/2 (+면 밝게, −면 어둡게).
+    /// 같은 주파수의 로우 셸프(−g/2)와 하이 셸프(+g/2)를 잇는다. 축에서는 0 dB.
+    pub fn tilt(rate: u32, freq: f32, gain_db: f32) -> Result<Self> {
+        if !(gain_db.is_finite() && gain_db.abs() <= 24.0) {
+            bail!("tilt {gain_db} dB is out of range (±24 dB)");
+        }
+        let (f, half) = (check_freq(rate, freq)?, gain_db as f64 / 2.0);
+        let r = rate as f64;
+        Ok(Self {
+            sections: vec![
+                Section::new(coeffs(BiquadKind::LowShelf { gain_db: -half }, r, f, SHELF_Q as f64)),
+                Section::new(coeffs(BiquadKind::HighShelf { gain_db: half }, r, f, SHELF_Q as f64)),
+            ],
+        })
     }
 
     fn single(kind: BiquadKind, rate: u32, freq: f32, q: f32) -> Result<Self> {
@@ -215,6 +280,125 @@ fn lin_to_db(x: f64) -> f64 {
 fn time_coeff(ms: f32, rate: u32) -> f64 {
     let n = (ms.max(0.01) as f64 / 1000.0) * rate as f64;
     (-1.0 / n).exp()
+}
+
+// ─────────────────────────── DC 제거 ───────────────────────────
+
+/// DC 오프셋 제거: 한 극 하이패스 `y = x − x₁ + R·y₁` (차단 [DC_CUTOFF_HZ]). 0 Hz는 없애고 20 Hz 위는 0.05 dB 안쪽으로 둔다.
+/// 값싼 녹음 장비가 파형을 한쪽으로 밀어 두면 헤드룸이 줄고 자른 곳에서 딸깍 소리가 난다.
+pub struct DcBlocker {
+    r: f64,
+    x1: [f64; CHANNELS],
+    y1: [f64; CHANNELS],
+}
+
+pub const DC_CUTOFF_HZ: f64 = 2.0;
+
+impl DcBlocker {
+    pub fn new(rate: u32) -> Self {
+        Self { r: (-2.0 * PI * DC_CUTOFF_HZ / rate as f64).exp(), x1: [0.0; CHANNELS], y1: [0.0; CHANNELS] }
+    }
+}
+
+impl Effect for DcBlocker {
+    fn process(&mut self, buf: &mut [f32]) {
+        for frame in buf.as_chunks_mut::<CHANNELS>().0 {
+            for (ch, s) in frame.iter_mut().enumerate() {
+                let x = *s as f64;
+                let y = x - self.x1[ch] + self.r * self.y1[ch];
+                self.x1[ch] = x;
+                self.y1[ch] = y;
+                *s = y as f32;
+            }
+        }
+    }
+
+    fn reset(&mut self) {
+        self.x1 = [0.0; CHANNELS];
+        self.y1 = [0.0; CHANNELS];
+    }
+}
+
+// ───────────────────────────── 디에서 ─────────────────────────────
+
+/// 디에서: 치찰음(ㅅ·ㅆ·ㅊ)이 날카로울 때 그 높은 대역만 순간적으로 줄인다.
+///
+/// 검출: [freq] 위를 2차 버터워스 하이패스로 떼어 두 채널의 큰 값을 빠른 어택(1 ms)·느린 릴리스(60 ms)로 따라간다.
+/// 그 레벨이 [threshold_db]를 넘은 만큼(최대 [reduction_db]) [freq]의 하이 셸프를 내린다 — 셸프 계수는
+/// [DEESS_BLOCK]프레임마다 다시 구한다. 떼어 낸 대역을 빼는 방식은 모서리 근처에서 위상이 돌아 거의 줄지 않으므로 쓰지 않는다.
+/// 넘지 않을 때 셸프 이득은 0 dB(계수가 항등)라 말소리는 그대로다.
+pub struct DeEsser {
+    detect: Biquad,
+    shelf: Section,
+    rate: f64,
+    freq: f64,
+    threshold_db: f64,
+    reduction_db: f64,
+    attack: f64,
+    release: f64,
+    env: f64,
+    /// 다음 계수 갱신까지 남은 프레임.
+    countdown: usize,
+}
+
+pub const DEESS_BLOCK: usize = 16;
+
+impl DeEsser {
+    pub fn new(rate: u32, freq: f32, threshold_db: f32, reduction_db: f32) -> Result<Self> {
+        if !(threshold_db.is_finite() && (-80.0..=0.0).contains(&threshold_db)) {
+            bail!("threshold {threshold_db} dB is out of range (-80 .. 0)");
+        }
+        if !(reduction_db.is_finite() && (0.0..=24.0).contains(&reduction_db)) {
+            bail!("reduction {reduction_db} dB is out of range (0 .. 24)");
+        }
+        let detect = Biquad::high_pass(rate, freq, 2)?;
+        let (r, f) = (rate as f64, freq as f64);
+        Ok(Self {
+            detect,
+            shelf: Section::new(coeffs(BiquadKind::HighShelf { gain_db: 0.0 }, r, f, SHELF_Q as f64)),
+            rate: r,
+            freq: f,
+            threshold_db: threshold_db as f64,
+            reduction_db: reduction_db as f64,
+            attack: time_coeff(1.0, rate),
+            release: time_coeff(60.0, rate),
+            env: 0.0,
+            countdown: 0,
+        })
+    }
+}
+
+impl Effect for DeEsser {
+    fn process(&mut self, buf: &mut [f32]) {
+        for frame in buf.as_chunks_mut::<CHANNELS>().0 {
+            let mut peak = 0.0f64;
+            for (ch, &s) in frame.iter().enumerate() {
+                let mut x = s as f64;
+                for sec in &mut self.detect.sections {
+                    x = sec.tick(ch, x);
+                }
+                peak = peak.max(x.abs());
+            }
+            let coef = if peak > self.env { self.attack } else { self.release };
+            self.env = coef * self.env + (1.0 - coef) * peak;
+            if self.countdown == 0 {
+                let over = (lin_to_db(self.env) - self.threshold_db).clamp(0.0, self.reduction_db);
+                self.shelf.c = coeffs(BiquadKind::HighShelf { gain_db: -over }, self.rate, self.freq, SHELF_Q as f64);
+                self.countdown = DEESS_BLOCK;
+            }
+            self.countdown -= 1;
+            for (ch, s) in frame.iter_mut().enumerate() {
+                *s = self.shelf.tick(ch, *s as f64) as f32;
+            }
+        }
+    }
+
+    fn reset(&mut self) {
+        self.detect.reset();
+        self.shelf.z = [[0.0; 2]; CHANNELS];
+        self.env = 0.0;
+        self.countdown = 0;
+    }
 }
 
 // ─────────────────────────── 컴프레서 ───────────────────────────
@@ -410,11 +594,16 @@ impl Effect for Limiter {
 /// 체인에 넣을 단계 설명.
 #[derive(Clone, Debug)]
 pub enum Stage {
+    DcRemove,
     HighPass { freq: f32, order: u32 },
     LowPass { freq: f32, order: u32 },
     BandPass { freq: f32, q: f32 },
     Notch { freq: f32, q: f32 },
     Peak { freq: f32, q: f32, gain_db: f32 },
+    LowShelf { freq: f32, gain_db: f32 },
+    HighShelf { freq: f32, gain_db: f32 },
+    Tilt { freq: f32, gain_db: f32 },
+    DeEsser { freq: f32, threshold_db: f32, reduction_db: f32 },
     Gain { db: f32 },
     Compressor(CompressorSpec),
     Limiter { ceiling_db: f32, release_ms: f32 },
@@ -435,6 +624,13 @@ impl Chain {
                 Stage::BandPass { freq, q } => Box::new(Biquad::band_pass(rate, *freq, *q)?),
                 Stage::Notch { freq, q } => Box::new(Biquad::notch(rate, *freq, *q)?),
                 Stage::Peak { freq, q, gain_db } => Box::new(Biquad::peak(rate, *freq, *q, *gain_db)?),
+                Stage::DcRemove => Box::new(DcBlocker::new(rate)),
+                Stage::LowShelf { freq, gain_db } => Box::new(Biquad::low_shelf(rate, *freq, *gain_db)?),
+                Stage::HighShelf { freq, gain_db } => Box::new(Biquad::high_shelf(rate, *freq, *gain_db)?),
+                Stage::Tilt { freq, gain_db } => Box::new(Biquad::tilt(rate, *freq, *gain_db)?),
+                Stage::DeEsser { freq, threshold_db, reduction_db } => {
+                    Box::new(DeEsser::new(rate, *freq, *threshold_db, *reduction_db)?)
+                }
                 Stage::Gain { db } => Box::new(Gain::new(*db)?),
                 Stage::Compressor(spec) => Box::new(Compressor::new(rate, *spec)?),
                 Stage::Limiter { ceiling_db, release_ms } => Box::new(Limiter::new(rate, *ceiling_db, *release_ms, 5.0)?),
@@ -555,6 +751,61 @@ mod tests {
     }
 
     #[test]
+    fn shelves_lift_or_cut_one_side_and_meet_halfway_at_the_corner() {
+        let lo = |f| gain_at(&mut Biquad::low_shelf(RATE, 200.0, -6.0).unwrap(), f);
+        assert!((lo(30.0) + 6.0).abs() < 0.3, "below: {}", lo(30.0));
+        assert!((lo(200.0) + 3.0).abs() < 0.2, "half at the corner: {}", lo(200.0));
+        assert!(lo(5000.0).abs() < 0.1, "above untouched: {}", lo(5000.0));
+        let hi = |f| gain_at(&mut Biquad::high_shelf(RATE, 5000.0, 4.0).unwrap(), f);
+        assert!((hi(16_000.0) - 4.0).abs() < 0.3, "above: {}", hi(16_000.0));
+        assert!((hi(5000.0) - 2.0).abs() < 0.2, "{}", hi(5000.0));
+        assert!(hi(200.0).abs() < 0.1, "{}", hi(200.0));
+    }
+
+    #[test]
+    fn tilt_pivots_around_its_center() {
+        let g = |f| gain_at(&mut Biquad::tilt(RATE, 1000.0, 6.0).unwrap(), f);
+        assert!(g(1000.0).abs() < 0.1, "pivot: {}", g(1000.0));
+        assert!((g(20.0) + 3.0).abs() < 0.3, "lows down: {}", g(20.0));
+        assert!((g(18_000.0) - 3.0).abs() < 0.3, "highs up: {}", g(18_000.0));
+        assert!(g(300.0) < -0.5 && g(3000.0) > 0.5, "{} {}", g(300.0), g(3000.0));
+    }
+
+    #[test]
+    fn dc_blocker_removes_an_offset_and_keeps_audio() {
+        let mut dc = DcBlocker::new(RATE);
+        // +0.2 치우친 100 Hz 사인 2초.
+        let mut buf: Vec<f32> = sine(100.0, 0.3, 2.0).iter().map(|x| x + 0.2).collect();
+        dc.process(&mut buf);
+        let tail = &buf[buf.len() / 2..];
+        let mean = tail.iter().map(|&x| x as f64).sum::<f64>() / tail.len() as f64;
+        assert!(mean.abs() < 1e-3, "offset left: {mean}");
+        assert!(gain_at(&mut DcBlocker::new(RATE), 20.0).abs() < 0.05, "{}", gain_at(&mut DcBlocker::new(RATE), 20.0));
+        assert!(gain_at(&mut DcBlocker::new(RATE), 1000.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn de_esser_tames_loud_sibilance_only() {
+        let make = || DeEsser::new(RATE, 6000.0, -30.0, 6.0).unwrap();
+        // 문턱보다 20 dB 넘게 큰 7 kHz(−6 dBFS)는 최대 감소(6 dB)에 가깝게 줄어든다.
+        let s = gain_at(&mut make(), 10_000.0);
+        assert!((-6.2..=-4.5).contains(&s), "sibilance: {s}");
+        let near = gain_at(&mut make(), 7000.0);
+        assert!((-5.0..=-2.5).contains(&near), "near the corner: {near}");
+        // 말소리 대역(500 Hz)은 그대로 — 출력이 입력과 같다.
+        let mut voice = sine(500.0, 0.5, 0.5);
+        let orig = voice.clone();
+        make().process(&mut voice);
+        for (a, b) in voice.iter().zip(&orig) {
+            assert!((a - b).abs() < 1e-6);
+        }
+        // 문턱 아래의 조용한 7 kHz도 그대로.
+        let quiet = gain_at(&mut DeEsser::new(RATE, 6000.0, 0.0, 6.0).unwrap(), 7000.0);
+        assert!(quiet.abs() < 0.05, "quiet: {quiet}");
+        assert!(DeEsser::new(RATE, 6000.0, -30.0, 40.0).is_err());
+    }
+
+    #[test]
     fn channels_are_filtered_independently_and_reset_clears_the_state() {
         let mut f = Biquad::high_pass(RATE, 500.0, 2).unwrap();
         let mut buf: Vec<f32> = (0..2000).flat_map(|i| [if i % 100 < 50 { 0.5 } else { -0.5 }, 0.0]).collect();
@@ -574,6 +825,8 @@ mod tests {
         assert!(Biquad::high_pass(RATE, 100.0, 3).is_err(), "odd order");
         assert!(Biquad::notch(RATE, 60.0, 0.0).is_err());
         assert!(Biquad::peak(RATE, 1000.0, 1.0, 100.0).is_err());
+        assert!(Biquad::low_shelf(RATE, 200.0, 30.0).is_err());
+        assert!(Biquad::tilt(RATE, 1000.0, f32::NAN).is_err());
         assert!(Gain::new(f32::NAN).is_err());
         assert!(Compressor::new(RATE, CompressorSpec { ratio: 0.5, ..Default::default() }).is_err());
         assert!(Compressor::new(RATE, CompressorSpec { threshold_db: 3.0, ..Default::default() }).is_err());

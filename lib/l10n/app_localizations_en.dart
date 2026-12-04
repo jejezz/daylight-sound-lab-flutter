@@ -1546,4 +1546,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get batchStartEmpty => 'Start processing';
+
+  @override
+  String get filterDcRemove => 'DC offset removal';
+
+  @override
+  String get filterDcRemoveHint =>
+      'Recenters a waveform that sits off zero (0 Hz). You won\'t hear a difference, but it frees headroom and softens clicks at cuts.';
+
+  @override
+  String get filterLowShelf => 'Low shelf (all lows)';
+
+  @override
+  String get filterHighShelf => 'High shelf (all highs)';
+
+  @override
+  String get filterTilt => 'Tilt EQ (brighter / darker)';
+
+  @override
+  String get filterDeEsser => 'De-esser (tame sibilance)';
+
+  @override
+  String get paramReduction => 'Max cut';
+
+  @override
+  String get presetVoiceEnhance => 'Voice enhance';
 }
