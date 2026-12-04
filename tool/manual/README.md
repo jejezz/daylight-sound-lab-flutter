@@ -27,3 +27,6 @@ python tool/manual/build_pdf.py
 
 전체 화면 그림은 1280×800 창 그대로, 독·메뉴·카드는 잘라서 쓴다. 100 KB 넘는 그림은 JPEG(품질 90)로 둔다.
 그림 위의 분홍 번호는 HTML의 `<span class="m" style="left:…%;top:…%">`로 얹는다.
+
+찍을 때는 사용자가 띄운 Debug 앱은 건드리지 않고, 띄운 Release 앱의 PID만 끈다.
+macOS에는 Chrome이 없으면 `CHROME` 대신 Whale도 찾는다(`build_pdf.py`의 후보 목록).
