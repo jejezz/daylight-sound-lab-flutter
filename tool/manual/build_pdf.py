@@ -23,6 +23,7 @@ CANDIDATES = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/Applications/Whale.app/Contents/MacOS/Whale",
     shutil.which("google-chrome") or "",
     shutil.which("chromium") or "",
 ]
@@ -36,7 +37,9 @@ def main() -> int:
     if OUTPUT.exists():
         OUTPUT.unlink()  # 인쇄가 실패해도 옛 PDF 를 새 것으로 착각하지 않게
     # 쓰던 브라우저와 프로필을 섞지 않는다.
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+    # Python 3.9에도 돌게 TemporaryDirectory(ignore_cleanup_errors=…) 대신 직접 지운다.
+    profile = tempfile.mkdtemp()
+    try:
         subprocess.run(
             [
                 browser,
@@ -53,6 +56,8 @@ def main() -> int:
             check=True,
             timeout=180,
         )
+    finally:
+        shutil.rmtree(profile, ignore_errors=True)
     if not OUTPUT.is_file():
         print("PDF 가 만들어지지 않았습니다.", file=sys.stderr)
         return 1
