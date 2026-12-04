@@ -269,7 +269,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String _editLabel(AppLocalizations l10n, List<FilterStage> stages, bool noise, double strength, ExportResult result) => [
     if (noise) '${l10n.filterNoise.split(' (').first} ${(strength * 100).round()}%',
     for (final st in stages)
-      ['${filterShortName(l10n, st.kind)} ${st.summary}', if (st.kind.isNormalize) ' (${_gainText(l10n, result)})'].join(),
+      [stageLabel(l10n, st), if (st.kind.isNormalize) ' (${_gainText(l10n, result)})'].join(),
   ].join(', ');
 
   static String _gainText(AppLocalizations l10n, ExportResult r) {
@@ -1194,7 +1194,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       // 재생에 걸린 노이즈 억제는 원본에 거는 것이라, 원본 칸을 저장할 때만 고를 수 있다.
       noiseActive: isCurrent && entry.isOriginal && _noiseOn && _noiseProfile != null,
       sourceRate: _session?.info.sampleRate,
-      effectsLabel: effects.isEmpty ? null : [for (final e in effects) '${filterShortName(l10nNow, e.kind)} ${e.summary}'].join(', '),
+      effectsLabel: effects.isEmpty ? null : [for (final e in effects) stageLabel(l10nNow, e)].join(', '),
       // 이 칸을 만들 때 같은 종류의 이펙트를 이미 구워 넣었다: 다시 걸면 페이드가 겹친다.
       effectsBaked: effects.any((e) => entry.settings?.stages.containsKey(e.kind) ?? false),
     );

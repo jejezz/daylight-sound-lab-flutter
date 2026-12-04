@@ -2,17 +2,23 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
-/// 필터 단계의 종류. 순서가 곧 거는 순서다 (게인 → EQ → 컴프레서 → 리미터 → 정규화 → 페이드; 노이즈 억제는 따로 맨 앞).
+/// 필터 단계의 종류. 순서가 곧 거는 순서다 (DC 제거 → 게인 → EQ → 디에서 → 컴프레서 → 리미터 → 정규화 → 페이드;
+/// 노이즈 억제는 따로 맨 앞). 저장은 이름으로 하므로 중간에 더해도 옛 프리셋이 그대로 읽힌다.
 ///
 /// 정규화·페이드는 **이펙트**([isEffect])다: 파일 전체를 보고 걸므로 재생 미리듣기에는 넣지 않고 [변경 저장]으로만 들어간다.
 /// 저장(프리셋·보관함)은 다른 단계와 같이 이름으로 한다.
 enum FilterKind {
+  dcRemove,
   gain,
   highPass,
   lowPass,
+  lowShelf,
+  highShelf,
+  tilt,
   bandPass,
   notch,
   peak,
+  deEsser,
   compressor,
   limiter,
   normalizePeak,
@@ -105,15 +111,28 @@ class ParamSpec {
 
 /// 단계별 값 목록 (화면의 슬라이더 순서).
 const Map<FilterKind, List<ParamSpec>> filterParams = {
+  // 값 없음: 켜면 0 Hz 치우침만 없앤다 (2 Hz 한 극 하이패스).
+  FilterKind.dcRemove: [],
   FilterKind.gain: [ParamSpec('gain', ParamUnit.db, -24, 24, 3)],
   FilterKind.highPass: [ParamSpec('freq', ParamUnit.hz, 20, 2000, 80, log: true), ParamSpec('order', ParamUnit.order, 2, 8, 4)],
   FilterKind.lowPass: [ParamSpec('freq', ParamUnit.hz, 1000, 20000, 12000, log: true), ParamSpec('order', ParamUnit.order, 2, 8, 4)],
+  // 셸프: 주파수에서 이득의 절반, 멀어지면 전부.
+  FilterKind.lowShelf: [ParamSpec('freq', ParamUnit.hz, 40, 1000, 200, log: true), ParamSpec('gain', ParamUnit.db, -12, 12, -3)],
+  FilterKind.highShelf: [ParamSpec('freq', ParamUnit.hz, 1000, 16000, 8000, log: true), ParamSpec('gain', ParamUnit.db, -12, 12, 3)],
+  // 축 위는 +gain/2, 아래는 −gain/2 (+면 밝게).
+  FilterKind.tilt: [ParamSpec('freq', ParamUnit.hz, 200, 5000, 1000, log: true), ParamSpec('gain', ParamUnit.db, -12, 12, 3)],
   FilterKind.bandPass: [ParamSpec('freq', ParamUnit.hz, 100, 8000, 1000, log: true), ParamSpec('q', ParamUnit.q, 0.3, 20, 1, log: true)],
   FilterKind.notch: [ParamSpec('freq', ParamUnit.hz, 20, 2000, 50, log: true), ParamSpec('q', ParamUnit.q, 2, 60, 20, log: true)],
   FilterKind.peak: [
     ParamSpec('freq', ParamUnit.hz, 50, 12000, 1000, log: true),
     ParamSpec('q', ParamUnit.q, 0.3, 10, 1, log: true),
     ParamSpec('gain', ParamUnit.db, -12, 12, 3),
+  ],
+  // 치찰음 대역의 레벨이 문턱을 넘은 만큼(최대 reduction) 그 위를 순간적으로 내린다.
+  FilterKind.deEsser: [
+    ParamSpec('freq', ParamUnit.hz, 3000, 12000, 6000, log: true),
+    ParamSpec('threshold', ParamUnit.db, -60, 0, -30),
+    ParamSpec('reduction', ParamUnit.db, 0, 18, 6),
   ],
   FilterKind.compressor: [
     ParamSpec('threshold', ParamUnit.db, -60, 0, -18),
@@ -143,13 +162,21 @@ class FilterStage {
 
   double operator [](String key) => values[key] ?? filterParams[kind]!.firstWhere((p) => p.key == key).initial;
 
-  /// 기록에 적을 짧은 설명: "하이패스 80 Hz" 같은 값 요약 (이름은 화면이 붙인다).
+  /// 기록에 적을 짧은 설명: "하이패스 80 Hz" 같은 값 요약 (이름은 화면이 붙인다). 값이 없는 단계는 빈 문자열.
   String get summary {
     final specs = filterParams[kind]!;
     String f(String key) => specs.firstWhere((p) => p.key == key).format(this[key]);
     switch (kind) {
+      case FilterKind.dcRemove:
+        return '';
       case FilterKind.gain:
         return f('gain');
+      case FilterKind.lowShelf:
+      case FilterKind.highShelf:
+      case FilterKind.tilt:
+        return '${f('freq')} · ${f('gain')}';
+      case FilterKind.deEsser:
+        return '${f('freq')} · ${f('threshold')}';
       case FilterKind.highPass:
       case FilterKind.lowPass:
         return '${f('freq')} · ${f('order')}';
@@ -232,6 +259,20 @@ const filterPresets = <FilterPreset>[
     stages: {
       FilterKind.compressor: {'threshold': -24, 'ratio': 4, 'attack': 10, 'release': 200, 'knee': 6, 'makeup': 6},
       FilterKind.limiter: {'ceiling': -1, 'release': 100},
+    },
+  ),
+  // 말소리를 또렷하게: 치우침·웅웅거림을 걷고, 탁한 저음을 덜고 발음 대역(3 kHz)을 살린 뒤 치찰음을 누르고 고르게 맞춘다.
+  FilterPreset(
+    'voiceEnhance',
+    noise: true,
+    stages: {
+      FilterKind.dcRemove: {},
+      FilterKind.highPass: {'freq': 80, 'order': 4},
+      FilterKind.lowShelf: {'freq': 200, 'gain': -3},
+      FilterKind.peak: {'freq': 3000, 'q': 1, 'gain': 3},
+      FilterKind.deEsser: {'freq': 6000, 'threshold': -30, 'reduction': 6},
+      FilterKind.compressor: {'threshold': -20, 'ratio': 3, 'attack': 10, 'release': 150, 'knee': 6, 'makeup': 0},
+      FilterKind.normalizeLoudness: {'target': -16},
     },
   ),
   // 말소리 녹음을 팟캐스트·스트리밍 음량(−16 LUFS)으로 맞추고 앞뒤를 부드럽게.

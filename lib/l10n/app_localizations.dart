@@ -2640,6 +2640,54 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'처리 시작'**
   String get batchStartEmpty;
+
+  /// No description provided for @filterDcRemove.
+  ///
+  /// In ko, this message translates to:
+  /// **'DC 오프셋 제거'**
+  String get filterDcRemove;
+
+  /// No description provided for @filterDcRemoveHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'파형이 한쪽으로 치우쳐 있으면(0 Hz 성분) 가운데로 되돌려요. 들리는 소리는 바뀌지 않고, 헤드룸이 늘고 자른 곳의 딸깍 소리가 줄어요.'**
+  String get filterDcRemoveHint;
+
+  /// No description provided for @filterLowShelf.
+  ///
+  /// In ko, this message translates to:
+  /// **'로우 셸프 (저음 전체)'**
+  String get filterLowShelf;
+
+  /// No description provided for @filterHighShelf.
+  ///
+  /// In ko, this message translates to:
+  /// **'하이 셸프 (고음 전체)'**
+  String get filterHighShelf;
+
+  /// No description provided for @filterTilt.
+  ///
+  /// In ko, this message translates to:
+  /// **'틸트 EQ (밝게·어둡게)'**
+  String get filterTilt;
+
+  /// No description provided for @filterDeEsser.
+  ///
+  /// In ko, this message translates to:
+  /// **'디에서 (치찰음 줄이기)'**
+  String get filterDeEsser;
+
+  /// No description provided for @paramReduction.
+  ///
+  /// In ko, this message translates to:
+  /// **'최대 감소'**
+  String get paramReduction;
+
+  /// No description provided for @presetVoiceEnhance.
+  ///
+  /// In ko, this message translates to:
+  /// **'음성 강조'**
+  String get presetVoiceEnhance;
 }
 
 class _AppLocalizationsDelegate

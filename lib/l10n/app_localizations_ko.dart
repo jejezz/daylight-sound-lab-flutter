@@ -1501,4 +1501,29 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get batchStartEmpty => '처리 시작';
+
+  @override
+  String get filterDcRemove => 'DC 오프셋 제거';
+
+  @override
+  String get filterDcRemoveHint =>
+      '파형이 한쪽으로 치우쳐 있으면(0 Hz 성분) 가운데로 되돌려요. 들리는 소리는 바뀌지 않고, 헤드룸이 늘고 자른 곳의 딸깍 소리가 줄어요.';
+
+  @override
+  String get filterLowShelf => '로우 셸프 (저음 전체)';
+
+  @override
+  String get filterHighShelf => '하이 셸프 (고음 전체)';
+
+  @override
+  String get filterTilt => '틸트 EQ (밝게·어둡게)';
+
+  @override
+  String get filterDeEsser => '디에서 (치찰음 줄이기)';
+
+  @override
+  String get paramReduction => '최대 감소';
+
+  @override
+  String get presetVoiceEnhance => '음성 강조';
 }

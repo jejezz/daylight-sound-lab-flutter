@@ -8,12 +8,17 @@ import 'filter_model.dart';
 import 'user_presets.dart';
 
 String filterName(AppLocalizations l10n, FilterKind k) => switch (k) {
+  FilterKind.dcRemove => l10n.filterDcRemove,
   FilterKind.gain => l10n.filterGain,
   FilterKind.highPass => l10n.filterHighPass,
   FilterKind.lowPass => l10n.filterLowPass,
   FilterKind.bandPass => l10n.filterBandPass,
   FilterKind.notch => l10n.filterNotch,
   FilterKind.peak => l10n.filterPeak,
+  FilterKind.lowShelf => l10n.filterLowShelf,
+  FilterKind.highShelf => l10n.filterHighShelf,
+  FilterKind.tilt => l10n.filterTilt,
+  FilterKind.deEsser => l10n.filterDeEsser,
   FilterKind.compressor => l10n.filterCompressor,
   FilterKind.limiter => l10n.filterLimiter,
   FilterKind.normalizePeak => l10n.filterNormalizePeak,
@@ -23,6 +28,10 @@ String filterName(AppLocalizations l10n, FilterKind k) => switch (k) {
 
 /// 기록에 적는 짧은 이름 (괄호 설명 없이): "하이패스", "컴프레서".
 String filterShortName(AppLocalizations l10n, FilterKind k) => filterName(l10n, k).split(' (').first;
+
+/// 기록·요약에 적는 한 단계: "하이패스 80 Hz · 24 dB/oct" (값이 없는 단계는 이름만).
+String stageLabel(AppLocalizations l10n, FilterStage st) =>
+    [filterShortName(l10n, st.kind), st.summary].where((s) => s.isNotEmpty).join(' ');
 
 String _paramLabel(AppLocalizations l10n, String key) => switch (key) {
   'freq' => l10n.paramFreq,
@@ -36,6 +45,7 @@ String _paramLabel(AppLocalizations l10n, String key) => switch (key) {
   'knee' => l10n.paramKnee,
   'makeup' => l10n.paramMakeup,
   'ceiling' => l10n.paramCeiling,
+  'reduction' => l10n.paramReduction,
   'target' => l10n.paramTarget,
   'in' => l10n.paramFadeIn,
   'out' => l10n.paramFadeOut,
@@ -51,6 +61,7 @@ String presetName(AppLocalizations l10n, FilterPreset p) => switch (p.id) {
   'muffled' => l10n.presetMuffled,
   'level' => l10n.presetLevel,
   'podcast' => l10n.presetPodcast,
+  'voiceEnhance' => l10n.presetVoiceEnhance,
   _ => p.id,
 };
 
@@ -287,10 +298,13 @@ class EffectsSection extends StatelessWidget {
 Widget _kindTile(AppLocalizations l10n, FilterSettings settings, FilterKind k) => _StageTile(
   id: k.name,
   title: filterName(l10n, k),
-  summary: settings.isEnabled(k) ? FilterStage(k, {for (final p in filterParams[k]!) p.key: settings.value(k, p.key)}).summary : null,
+  summary: settings.isEnabled(k) && filterParams[k]!.isNotEmpty
+      ? FilterStage(k, {for (final p in filterParams[k]!) p.key: settings.value(k, p.key)}).summary
+      : null,
   enabled: settings.isEnabled(k),
   onEnabled: (v) => settings.setEnabled(k, v),
   body: [
+    if (k == FilterKind.dcRemove) _DcHint(text: l10n.filterDcRemoveHint),
     for (final spec in filterParams[k]!)
       _SliderRow(
         key: ValueKey('param_${k.name}_${spec.key}'),
@@ -403,6 +417,23 @@ class _StageTileState extends State<_StageTile> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// 값이 없는 단계의 펼친 칸에 보이는 설명.
+class _DcHint extends StatelessWidget {
+  const _DcHint({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      text,
+      key: const ValueKey('dcRemoveHint'),
+      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
     );
   }
 }

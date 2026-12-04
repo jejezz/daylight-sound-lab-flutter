@@ -666,5 +666,13 @@
   "@batchDone": {"placeholders": {"done": {"type": "String"}, "failed": {"type": "String"}}},
   "batchStart": "Process {count} files",
   "@batchStart": {"placeholders": {"count": {"type": "String"}}},
-  "batchStartEmpty": "Start processing"
+  "batchStartEmpty": "Start processing",
+  "filterDcRemove": "DC offset removal",
+  "filterDcRemoveHint": "Recenters a waveform that sits off zero (0 Hz). You won't hear a difference, but it frees headroom and softens clicks at cuts.",
+  "filterLowShelf": "Low shelf (all lows)",
+  "filterHighShelf": "High shelf (all highs)",
+  "filterTilt": "Tilt EQ (brighter / darker)",
+  "filterDeEsser": "De-esser (tame sibilance)",
+  "paramReduction": "Max cut",
+  "presetVoiceEnhance": "Voice enhance"
 }

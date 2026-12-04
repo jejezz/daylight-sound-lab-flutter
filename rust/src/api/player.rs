@@ -402,11 +402,16 @@ pub enum EngineExportFormat {
 
 /// 필터 단계의 종류.
 pub enum EngineFilterKind {
+    DcRemove,
     HighPass,
     LowPass,
     BandPass,
     Notch,
     Peak,
+    LowShelf,
+    HighShelf,
+    Tilt,
+    DeEsser,
     Gain,
     Compressor,
     Limiter,
@@ -417,6 +422,9 @@ pub enum EngineFilterKind {
 /// - HighPass·LowPass: [freq], [order](2·4·6·8)
 /// - BandPass·Notch: [freq], [q]
 /// - Peak: [freq], [q], [gain_db]
+/// - LowShelf·HighShelf·Tilt: [freq], [gain_db]
+/// - DeEsser: [freq], [threshold_db], [reduction_db]
+/// - DcRemove: 값 없음
 /// - Gain: [gain_db]
 /// - Compressor: [threshold_db], [ratio], [attack_ms], [release_ms], [knee_db], [makeup_db]
 /// - Limiter: [ceiling_db], [release_ms]
@@ -433,6 +441,7 @@ pub struct EngineFilterStage {
     pub knee_db: f32,
     pub makeup_db: f32,
     pub ceiling_db: f32,
+    pub reduction_db: f32,
 }
 
 impl From<EngineFilterStage> for Stage {
@@ -443,6 +452,13 @@ impl From<EngineFilterStage> for Stage {
             EngineFilterKind::BandPass => Stage::BandPass { freq: f.freq, q: f.q },
             EngineFilterKind::Notch => Stage::Notch { freq: f.freq, q: f.q },
             EngineFilterKind::Peak => Stage::Peak { freq: f.freq, q: f.q, gain_db: f.gain_db },
+            EngineFilterKind::DcRemove => Stage::DcRemove,
+            EngineFilterKind::LowShelf => Stage::LowShelf { freq: f.freq, gain_db: f.gain_db },
+            EngineFilterKind::HighShelf => Stage::HighShelf { freq: f.freq, gain_db: f.gain_db },
+            EngineFilterKind::Tilt => Stage::Tilt { freq: f.freq, gain_db: f.gain_db },
+            EngineFilterKind::DeEsser => {
+                Stage::DeEsser { freq: f.freq, threshold_db: f.threshold_db, reduction_db: f.reduction_db }
+            }
             EngineFilterKind::Gain => Stage::Gain { db: f.gain_db },
             EngineFilterKind::Compressor => Stage::Compressor(CompressorSpec {
                 threshold_db: f.threshold_db,
