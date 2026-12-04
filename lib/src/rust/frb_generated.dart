@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1932334797;
+  int get rustContentHash => -842342651;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -220,6 +220,12 @@ abstract class RustLibApi extends BaseApi {
   Future<List<EngineInputDevice>> crateApiPlayerListInputDevices();
 
   Future<EngineLoudness> crateApiPlayerMeasureLoudness({
+    required String path,
+    required double startSec,
+    required double spanSec,
+  });
+
+  Future<EngineSpectrum> crateApiPlayerMeasureSpectrum({
     required String path,
     required double startSec,
     required double spanSec,
@@ -1497,6 +1503,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<EngineSpectrum> crateApiPlayerMeasureSpectrum({
+    required String path,
+    required double startSec,
+    required double spanSec,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          sse_encode_f_64(startSec, serializer);
+          sse_encode_f_64(spanSec, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 38,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_engine_spectrum,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiPlayerMeasureSpectrumConstMeta,
+        argValues: [path, startSec, spanSec],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerMeasureSpectrumConstMeta =>
+      const TaskConstMeta(
+        debugName: "measure_spectrum",
+        argNames: ["path", "startSec", "spanSec"],
+      );
+
+  @override
   Future<double> crateApiPlayerNearestZeroCrossing({
     required String path,
     required double sec,
@@ -1510,7 +1553,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 38,
+            funcId: 39,
             port: port_,
           );
         },
@@ -1986,6 +2029,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EngineSpectrum dco_decode_engine_spectrum(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return EngineSpectrum(
+      sampleRate: dco_decode_u_32(arr[0]),
+      fftSize: dco_decode_u_32(arr[1]),
+      hzPerBin: dco_decode_f_64(arr[2]),
+      db: dco_decode_list_prim_f_32_strict(arr[3]),
+      peaks: dco_decode_list_engine_spectrum_peak(arr[4]),
+    );
+  }
+
+  @protected
+  EngineSpectrumPeak dco_decode_engine_spectrum_peak(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return EngineSpectrumPeak(
+      hz: dco_decode_f_64(arr[0]),
+      db: dco_decode_f_32(arr[1]),
+      prominence: dco_decode_f_32(arr[2]),
+    );
+  }
+
+  @protected
   EngineStatus dco_decode_engine_status(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2066,6 +2137,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<EngineSilence> dco_decode_list_engine_silence(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_engine_silence).toList();
+  }
+
+  @protected
+  List<EngineSpectrumPeak> dco_decode_list_engine_spectrum_peak(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_engine_spectrum_peak).toList();
   }
 
   @protected
@@ -2690,6 +2767,38 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EngineSpectrum sse_decode_engine_spectrum(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_sampleRate = sse_decode_u_32(deserializer);
+    var var_fftSize = sse_decode_u_32(deserializer);
+    var var_hzPerBin = sse_decode_f_64(deserializer);
+    var var_db = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_peaks = sse_decode_list_engine_spectrum_peak(deserializer);
+    return EngineSpectrum(
+      sampleRate: var_sampleRate,
+      fftSize: var_fftSize,
+      hzPerBin: var_hzPerBin,
+      db: var_db,
+      peaks: var_peaks,
+    );
+  }
+
+  @protected
+  EngineSpectrumPeak sse_decode_engine_spectrum_peak(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_hz = sse_decode_f_64(deserializer);
+    var var_db = sse_decode_f_32(deserializer);
+    var var_prominence = sse_decode_f_32(deserializer);
+    return EngineSpectrumPeak(
+      hz: var_hz,
+      db: var_db,
+      prominence: var_prominence,
+    );
+  }
+
+  @protected
   EngineStatus sse_decode_engine_status(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_positionMs = sse_decode_u_32(deserializer);
@@ -2810,6 +2919,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <EngineSilence>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_engine_silence(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<EngineSpectrumPeak> sse_decode_list_engine_spectrum_peak(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <EngineSpectrumPeak>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_engine_spectrum_peak(deserializer));
     }
     return ans_;
   }
@@ -3392,6 +3515,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_engine_spectrum(
+    EngineSpectrum self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.sampleRate, serializer);
+    sse_encode_u_32(self.fftSize, serializer);
+    sse_encode_f_64(self.hzPerBin, serializer);
+    sse_encode_list_prim_f_32_strict(self.db, serializer);
+    sse_encode_list_engine_spectrum_peak(self.peaks, serializer);
+  }
+
+  @protected
+  void sse_encode_engine_spectrum_peak(
+    EngineSpectrumPeak self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_64(self.hz, serializer);
+    sse_encode_f_32(self.db, serializer);
+    sse_encode_f_32(self.prominence, serializer);
+  }
+
+  @protected
   void sse_encode_engine_status(EngineStatus self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self.positionMs, serializer);
@@ -3494,6 +3641,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_engine_silence(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_engine_spectrum_peak(
+    List<EngineSpectrumPeak> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_engine_spectrum_peak(item, serializer);
     }
   }
 

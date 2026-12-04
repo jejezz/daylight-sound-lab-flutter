@@ -58,5 +58,6 @@
   "loudness": "gauge",
   "clip": "warningOctagon",
   "batch": "stack",
-  "waiting": "circleDashed"
+  "waiting": "circleDashed",
+  "spectrum": "chartLine"
 }

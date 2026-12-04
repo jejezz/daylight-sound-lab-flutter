@@ -2796,6 +2796,102 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'가장 조용한 곳(또는 고른 구간)에서 잰 노이즈로 시작해, 배경 소리가 커지거나 작아지면 따라가요. 노이즈만 1–2초 이어지는 곳이 가끔 있어야 잘 따라가요.'**
   String get filterNoiseHint;
+
+  /// No description provided for @playerSelectionSpectrum.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 구간의 스펙트럼 보기'**
+  String get playerSelectionSpectrum;
+
+  /// No description provided for @spectrumTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'구간 스펙트럼'**
+  String get spectrumTitle;
+
+  /// No description provided for @spectrumMeasuring.
+  ///
+  /// In ko, this message translates to:
+  /// **'주파수를 재는 중…'**
+  String get spectrumMeasuring;
+
+  /// No description provided for @spectrumFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'스펙트럼을 재지 못했어요. 구간이 너무 짧으면(1024프레임보다 짧으면) 잴 수 없어요.'**
+  String get spectrumFailed;
+
+  /// No description provided for @spectrumHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'곡선이나 봉우리를 눌러 주파수를 고르면 필터에 넘길 수 있어요. 험은 말소리가 쉬는 곳을 골라야 잘 보여요.'**
+  String get spectrumHint;
+
+  /// No description provided for @spectrumReadout.
+  ///
+  /// In ko, this message translates to:
+  /// **'{hz} · {db} dB'**
+  String spectrumReadout(String hz, String db);
+
+  /// No description provided for @spectrumResolution.
+  ///
+  /// In ko, this message translates to:
+  /// **'창 {fft} · {hz} Hz 간격'**
+  String spectrumResolution(int fft, String hz);
+
+  /// No description provided for @spectrumPeaks.
+  ///
+  /// In ko, this message translates to:
+  /// **'두드러진 봉우리 (주변보다 솟은 정도)'**
+  String get spectrumPeaks;
+
+  /// No description provided for @spectrumNoPeaks.
+  ///
+  /// In ko, this message translates to:
+  /// **'주변보다 6 dB 넘게 솟은 곳이 없어요.'**
+  String get spectrumNoPeaks;
+
+  /// No description provided for @spectrumPeakTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'크기 {db} dB'**
+  String spectrumPeakTip(String db);
+
+  /// No description provided for @spectrumPickFirst.
+  ///
+  /// In ko, this message translates to:
+  /// **'주파수를 먼저 고르세요'**
+  String get spectrumPickFirst;
+
+  /// No description provided for @spectrumPicked.
+  ///
+  /// In ko, this message translates to:
+  /// **'고른 주파수 {hz}'**
+  String spectrumPicked(String hz);
+
+  /// No description provided for @spectrumToNotch.
+  ///
+  /// In ko, this message translates to:
+  /// **'노치로 깎기'**
+  String get spectrumToNotch;
+
+  /// No description provided for @spectrumToPeak.
+  ///
+  /// In ko, this message translates to:
+  /// **'EQ 밴드로 {db} dB'**
+  String spectrumToPeak(String db);
+
+  /// No description provided for @spectrumToHum.
+  ///
+  /// In ko, this message translates to:
+  /// **'험 제거 기본음으로'**
+  String get spectrumToHum;
+
+  /// No description provided for @spectrumApplied.
+  ///
+  /// In ko, this message translates to:
+  /// **'{filter} — {hz}에 맞추고 켰어요. 미리듣기로 들어 보고 [변경 저장]으로 파일에 넣어요.'**
+  String spectrumApplied(String filter, String hz);
 }
 
 class _AppLocalizationsDelegate

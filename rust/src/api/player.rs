@@ -176,6 +176,38 @@ pub fn measure_loudness(path: String, start_sec: f64, span_sec: f64) -> anyhow::
     Ok(crate::engine::stats::measure(std::path::Path::new(&path), start, Some(frames))?.into())
 }
 
+/// 구간 평균 스펙트럼의 봉우리.
+pub struct EngineSpectrumPeak {
+    pub hz: f64,
+    pub db: f32,
+    /// 주변보다 솟은 정도 (dB).
+    pub prominence: f32,
+}
+
+/// 구간 평균 스펙트럼. 칸 b의 주파수는 b × `hz_per_bin`, 크기는 dB(진폭 1인 사인 = 0 dB).
+pub struct EngineSpectrum {
+    pub sample_rate: u32,
+    pub fft_size: u32,
+    pub hz_per_bin: f64,
+    pub db: Vec<f32>,
+    /// 솟은 정도가 큰 것부터 (최대 8개).
+    pub peaks: Vec<EngineSpectrumPeak>,
+}
+
+/// [start_sec]부터 [span_sec]초의 평균 스펙트럼과 두드러진 봉우리 (선택 구간 스펙트럼 창).
+pub fn measure_spectrum(path: String, start_sec: f64, span_sec: f64) -> anyhow::Result<EngineSpectrum> {
+    let rate = waveform_rate(&path)?;
+    let (start, frames) = frame_range(rate, start_sec, span_sec);
+    let s = crate::engine::spectrum::measure(std::path::Path::new(&path), start, frames)?;
+    Ok(EngineSpectrum {
+        sample_rate: s.sample_rate,
+        fft_size: s.fft_size as u32,
+        hz_per_bin: s.hz_per_bin,
+        db: s.db,
+        peaks: s.peaks.into_iter().map(|p| EngineSpectrumPeak { hz: p.hz, db: p.db, prominence: p.prominence }).collect(),
+    })
+}
+
 /// 파일을 끝까지 디코딩해 파형 피크를 만든다 (재생과 따로 돈다; 긴 파일은 수 초 걸린다).
 pub fn compute_waveform(path: String) -> anyhow::Result<EnginePeaks> {
     let p = waveform::compute(std::path::Path::new(&path), FRAMES_PER_PEAK)?;

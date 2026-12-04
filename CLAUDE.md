@@ -39,6 +39,17 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     로그 그림은 격자를 줄마다 다시 놓아 만든다(`gridToImageRows`, 이웃 칸 보간; 전체는 512줄). FFT 자동 길이는 `freqResolutionZoom`
     (보이는 범위 가운데의 Hz/높이를 나이퀴스트에 견준 값 — 선형이면 `freqZoom`과 같고 로그 전체 보기는 약 4.7 → 8192)로 고른다.
     눈금은 `freqTickValues`(로그는 1-2-5 × 10^k, 좁으면 고른 간격)이고 왼쪽 칸 글자는 겹치면 건너뛴다.
+  - 구간 스펙트럼: 선택 막대의 스펙트럼 단추(`selectionSpectrum`) → `lib/player/spectrum_dialog.dart`의 창. 엔진
+    `rust/src/engine/spectrum.rs`(API `measure_spectrum(path, start_sec, span_sec)`, **지금 칸의 파일** `_workPath`)가 구간을 Hann 창
+    (50% 겹친 창이 8개 넘게 들어가는 가장 긴 2의 거듭제곱, 1024..16384 — 창 하나의 잡음은 아무 데나 10 dB쯤 솟는다)로 두 채널
+    전력을 평균해 dB(진폭 1 사인 = 0 dB)와 봉우리를 준다 — 20 Hz..0.95 나이퀴스트에서 ±2칸 최댓값이 주변(±1/6 옥타브, 가운데 ±1/24 뺌;
+    낮은 곳은 뺀 칸보다 8칸 더) 가운데 값보다 `min_prominence`(17/√창 수, 적어도 6 dB) 넘게 솟은 곳, 최댓값 −70 dB 위,
+    포물선 보간, 솟은 정도순으로 1/12 옥타브 안에 겹치지 않게 8개까지. 1024프레임보다 짧으면 오류. 화면(`lib/player/spectrum.dart`의
+    `AverageSpectrum`)은 로그 축 20 Hz..나이퀴스트에 칸마다 최댓값(`columns`)으로 곡선을 그리고 봉우리 칩·읽기값을 보인다. 곡선을 누르면
+    그 주파수(10 px 안의 봉우리로 맞춤)를 고르고 [노치로 깎기]·[EQ 밴드로 −6 dB]·[험 제거 기본음으로]로 넘긴다 — 그 필터의 주파수 범위
+    (노치 20–2000, 피킹 50–12000, 험 40–70 Hz) 밖이면 막힌다. `applySpectrumTarget`이 주파수(피킹은 이득 −6 dB도)를 넣고 단계를 켠 뒤
+    필터 독을 펼친다(Q·다른 값은 그대로). 미리듣기로 듣고 [변경 저장]으로 파일에 넣는다. 말소리가 섞인 긴 구간의 평균에서는
+    험이 묻히므로 쉬는 곳을 고르라고 안내한다.
   - 파형 세로(진폭) 확대: `ViewRange.ampZoom`(1–64배, `reset`에 포함), 파형 머리줄의 진폭 단추 묶음(`AmpZoomGroup`)과
     파형 위 Alt+휠. 왼쪽 눈금은 ±1/배율, 넘치는 값은 가장자리에서 자른다.
   - `PaneHeader`의 단추 묶음은 좁으면 옆으로 밀린다(가로 스크롤) — 넘치지 않는다.

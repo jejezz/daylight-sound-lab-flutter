@@ -1587,4 +1587,66 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get filterNoiseHint =>
       '가장 조용한 곳(또는 고른 구간)에서 잰 노이즈로 시작해, 배경 소리가 커지거나 작아지면 따라가요. 노이즈만 1–2초 이어지는 곳이 가끔 있어야 잘 따라가요.';
+
+  @override
+  String get playerSelectionSpectrum => '이 구간의 스펙트럼 보기';
+
+  @override
+  String get spectrumTitle => '구간 스펙트럼';
+
+  @override
+  String get spectrumMeasuring => '주파수를 재는 중…';
+
+  @override
+  String get spectrumFailed =>
+      '스펙트럼을 재지 못했어요. 구간이 너무 짧으면(1024프레임보다 짧으면) 잴 수 없어요.';
+
+  @override
+  String get spectrumHint =>
+      '곡선이나 봉우리를 눌러 주파수를 고르면 필터에 넘길 수 있어요. 험은 말소리가 쉬는 곳을 골라야 잘 보여요.';
+
+  @override
+  String spectrumReadout(String hz, String db) {
+    return '$hz · $db dB';
+  }
+
+  @override
+  String spectrumResolution(int fft, String hz) {
+    return '창 $fft · $hz Hz 간격';
+  }
+
+  @override
+  String get spectrumPeaks => '두드러진 봉우리 (주변보다 솟은 정도)';
+
+  @override
+  String get spectrumNoPeaks => '주변보다 6 dB 넘게 솟은 곳이 없어요.';
+
+  @override
+  String spectrumPeakTip(String db) {
+    return '크기 $db dB';
+  }
+
+  @override
+  String get spectrumPickFirst => '주파수를 먼저 고르세요';
+
+  @override
+  String spectrumPicked(String hz) {
+    return '고른 주파수 $hz';
+  }
+
+  @override
+  String get spectrumToNotch => '노치로 깎기';
+
+  @override
+  String spectrumToPeak(String db) {
+    return 'EQ 밴드로 $db dB';
+  }
+
+  @override
+  String get spectrumToHum => '험 제거 기본음으로';
+
+  @override
+  String spectrumApplied(String filter, String hz) {
+    return '$filter — $hz에 맞추고 켰어요. 미리듣기로 들어 보고 [변경 저장]으로 파일에 넣어요.';
+  }
 }

@@ -185,6 +185,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineSpectrogramRange dco_decode_engine_spectrogram_range(dynamic raw);
 
   @protected
+  EngineSpectrum dco_decode_engine_spectrum(dynamic raw);
+
+  @protected
+  EngineSpectrumPeak dco_decode_engine_spectrum_peak(dynamic raw);
+
+  @protected
   EngineStatus dco_decode_engine_status(dynamic raw);
 
   @protected
@@ -216,6 +222,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<EngineSilence> dco_decode_list_engine_silence(dynamic raw);
+
+  @protected
+  List<EngineSpectrumPeak> dco_decode_list_engine_spectrum_peak(dynamic raw);
 
   @protected
   List<double> dco_decode_list_prim_f_32_loose(dynamic raw);
@@ -442,6 +451,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  EngineSpectrum sse_decode_engine_spectrum(SseDeserializer deserializer);
+
+  @protected
+  EngineSpectrumPeak sse_decode_engine_spectrum_peak(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   EngineStatus sse_decode_engine_status(SseDeserializer deserializer);
 
   @protected
@@ -479,6 +496,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<EngineSilence> sse_decode_list_engine_silence(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<EngineSpectrumPeak> sse_decode_list_engine_spectrum_peak(
     SseDeserializer deserializer,
   );
 
@@ -752,6 +774,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_engine_spectrum(
+    EngineSpectrum self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_engine_spectrum_peak(
+    EngineSpectrumPeak self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_engine_status(EngineStatus self, SseSerializer serializer);
 
   @protected
@@ -799,6 +833,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_engine_silence(
     List<EngineSilence> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_engine_spectrum_peak(
+    List<EngineSpectrumPeak> self,
     SseSerializer serializer,
   );
 

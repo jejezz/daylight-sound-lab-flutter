@@ -1633,4 +1633,68 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get filterNoiseHint =>
       'Starts from the noise measured in the quietest part (or the chosen range) and follows the background as it gets louder or quieter. It follows best when there are occasional moments of noise alone, a second or two long.';
+
+  @override
+  String get playerSelectionSpectrum => 'Show the spectrum of this range';
+
+  @override
+  String get spectrumTitle => 'Range spectrum';
+
+  @override
+  String get spectrumMeasuring => 'Measuring frequencies…';
+
+  @override
+  String get spectrumFailed =>
+      'Could not measure the spectrum. A range shorter than 1024 frames is too short.';
+
+  @override
+  String get spectrumHint =>
+      'Click the curve or a peak to pick a frequency and hand it to a filter. Hum shows best in a pause between words.';
+
+  @override
+  String spectrumReadout(String hz, String db) {
+    return '$hz · $db dB';
+  }
+
+  @override
+  String spectrumResolution(int fft, String hz) {
+    return '$fft-point window · $hz Hz apart';
+  }
+
+  @override
+  String get spectrumPeaks =>
+      'Prominent peaks (how far above their surroundings)';
+
+  @override
+  String get spectrumNoPeaks =>
+      'Nothing stands more than 6 dB above its surroundings.';
+
+  @override
+  String spectrumPeakTip(String db) {
+    return 'Level $db dB';
+  }
+
+  @override
+  String get spectrumPickFirst => 'Pick a frequency first';
+
+  @override
+  String spectrumPicked(String hz) {
+    return 'Picked $hz';
+  }
+
+  @override
+  String get spectrumToNotch => 'Notch it out';
+
+  @override
+  String spectrumToPeak(String db) {
+    return 'EQ band $db dB';
+  }
+
+  @override
+  String get spectrumToHum => 'Use as hum base';
+
+  @override
+  String spectrumApplied(String filter, String hz) {
+    return '$filter set to $hz and turned on. Listen with Preview, then Save changes to put it in the file.';
+  }
 }
