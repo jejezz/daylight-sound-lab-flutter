@@ -16,6 +16,8 @@ import '../player/player_screen.dart';
 import '../player/preview_player.dart';
 import '../player/spectrogram_options.dart';
 import '../player/user_presets.dart';
+import '../batch/batch_screen.dart';
+import '../batch/batch_settings.dart';
 import '../record/record_screen.dart';
 import '../record/record_settings.dart';
 import '../settings/settings_dialog.dart';
@@ -39,6 +41,7 @@ class HomeScreen extends StatefulWidget {
     this.archive,
     this.spectrogramOptions,
     this.recordSettings,
+    this.batchSettings,
     this.recordingsDir = defaultRecordingsDir,
     this.revealFile = revealInFileManager,
     this.onOpenFiles,
@@ -65,6 +68,9 @@ class HomeScreen extends StatefulWidget {
 
   /// 녹음 장치·폴더 설정 (없으면 녹음 화면이 메모리에만 둔다).
   final RecordSettings? recordSettings;
+
+  /// 여러 파일 처리 설정.
+  final BatchSettings? batchSettings;
 
   /// 녹음 파일을 두는 폴더 (테스트에서 바꾼다).
   final Future<Directory> Function() recordingsDir;
@@ -156,6 +162,21 @@ class _HomeScreenState extends State<HomeScreen> {
     if (path != null && mounted) await _open([path]);
   }
 
+  /// 여러 파일 처리 화면이 떠 있다 (그동안 이 화면은 파일을 받지 않는다 — 놓은 파일은 그 화면의 목록으로 간다).
+  bool _batchOpen = false;
+
+  /// 여러 파일 처리 화면을 연다.
+  Future<void> _batch() async {
+    _preview.stop();
+    setState(() => _batchOpen = true);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => BatchScreen(engine: widget.engine, settings: widget.batchSettings, userPresets: widget.presets),
+      ),
+    );
+    if (mounted) setState(() => _batchOpen = false);
+  }
+
   Future<void> _openEntry(HistoryEntry entry) async {
     if (!File(entry.path).existsSync()) {
       _snack(AppLocalizations.of(context).historyMissingSnack(p.basename(entry.path)));
@@ -186,6 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
         SingleActivator(LogicalKeyboardKey.comma, control: !_isMac, meta: _isMac): () => showSettingsDialog(context),
         SingleActivator(LogicalKeyboardKey.keyO, control: !_isMac, meta: _isMac): _pick,
         SingleActivator(LogicalKeyboardKey.keyR, control: !_isMac, meta: _isMac): _record,
+        SingleActivator(LogicalKeyboardKey.keyB, control: !_isMac, meta: _isMac): _batch,
       },
       child: Focus(
         autofocus: true,
@@ -210,7 +232,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           body: DropTarget(
-            enable: widget.dropEnabled,
+            enable: widget.dropEnabled && !_batchOpen,
             onDragEntered: (_) => setState(() => _dragging = true),
             onDragExited: (_) => setState(() => _dragging = false),
             onDragDone: (details) {
@@ -225,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _DropZone(highlighted: _dragging, onOpen: _pick, onRecord: _record),
+                      _DropZone(highlighted: _dragging, onOpen: _pick, onRecord: _record, onBatch: _batch),
                       const SizedBox(height: AppSpacing.xl),
                       Expanded(
                         child: ListenableBuilder(
@@ -260,11 +282,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
 /// 점선 테두리 상자. 파일을 끌고 창에 들어오면 주색으로 강조된다.
 class _DropZone extends StatelessWidget {
-  const _DropZone({required this.highlighted, required this.onOpen, required this.onRecord});
+  const _DropZone({required this.highlighted, required this.onOpen, required this.onRecord, required this.onBatch});
 
   final bool highlighted;
   final VoidCallback onOpen;
   final VoidCallback onRecord;
+  final VoidCallback onBatch;
 
   @override
   Widget build(BuildContext context) {
@@ -317,6 +340,15 @@ class _DropZone extends StatelessWidget {
                     onPressed: onRecord,
                     icon: AppIcon(AppIcons.record, size: 18, color: scheme.onError),
                     label: Text(l10n.homeRecordAction),
+                  ),
+                ),
+                Tooltip(
+                  message: _isMac ? '⌘B' : 'Ctrl+B',
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('homeBatch'),
+                    onPressed: onBatch,
+                    icon: const AppIcon(AppIcons.batch, size: 18),
+                    label: Text(l10n.batchHomeAction),
                   ),
                 ),
               ],

@@ -164,6 +164,9 @@ class FakeAudioEngine implements AudioEngine {
       >[];
   String? exportError;
 
+  /// 원본 경로마다 다른 오류 (null이면 그 파일은 성공).
+  String? Function(String path)? exportErrorFor;
+
   /// 내보내기 결과에 넣을 정규화 이득.
   double exportGainDb = 0;
   bool exportGainLimited = false;
@@ -258,8 +261,9 @@ class FakeAudioEngine implements AudioEngine {
       },
     );
     lastExport = task;
-    if (exportError != null) {
-      scheduleMicrotask(() => task.fail(AudioOpenException(exportError!)));
+    final failFor = exportErrorFor?.call(path);
+    if (exportError != null || failFor != null) {
+      scheduleMicrotask(() => task.fail(AudioOpenException(failFor ?? exportError!)));
     } else if (!holdExport) {
       scheduleMicrotask(finishExport);
     }

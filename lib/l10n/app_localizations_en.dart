@@ -1424,4 +1424,126 @@ class AppLocalizationsEn extends AppLocalizations {
   String loudnessClipCount(String count) {
     return '$count';
   }
+
+  @override
+  String get batchTitle => 'Process many files';
+
+  @override
+  String get batchHomeAction => 'Process many files';
+
+  @override
+  String get batchLeaveTitle => 'Stop processing?';
+
+  @override
+  String get batchLeaveBody =>
+      'The current file stops and the rest are not processed. Files already made stay.';
+
+  @override
+  String get batchLeaveKeep => 'Keep going';
+
+  @override
+  String get batchLeaveStop => 'Stop and leave';
+
+  @override
+  String get batchAddFiles => 'Add files…';
+
+  @override
+  String get batchClear => 'Remove all';
+
+  @override
+  String get batchEmpty =>
+      'Drop audio files here or choose them with Add files.\nThe same preset is applied to every file, one after another.';
+
+  @override
+  String get batchNoiseSkipped =>
+      'no noise-only part, so noise reduction was left out';
+
+  @override
+  String get batchMissing => 'File not found';
+
+  @override
+  String get batchCancelledItem => 'Stopped';
+
+  @override
+  String get batchRemove => 'Remove from the list';
+
+  @override
+  String get batchPreset => 'Preset';
+
+  @override
+  String get batchConvertOnly => 'Convert only (no filters)';
+
+  @override
+  String get batchPresetNone => 'No filters or effects';
+
+  @override
+  String get batchNoise => 'Noise reduction';
+
+  @override
+  String get batchNoiseHint =>
+      'Measures the quietest part of each file as its noise';
+
+  @override
+  String get batchStrength => 'Strength';
+
+  @override
+  String get batchSaveTo => 'Save to';
+
+  @override
+  String get batchBesideOriginal => 'Next to each original';
+
+  @override
+  String get batchOneFolder => 'One folder';
+
+  @override
+  String get batchSuffix => 'Add to the name';
+
+  @override
+  String get batchStop => 'Stop';
+
+  @override
+  String get batchRestart => 'Process all again';
+
+  @override
+  String batchSkippedFiles(String count) {
+    return 'Left out $count files that aren\'t audio';
+  }
+
+  @override
+  String batchFileCount(String count) {
+    return '$count files';
+  }
+
+  @override
+  String batchClips(String count) {
+    return '$count clips';
+  }
+
+  @override
+  String batchFailed(String message) {
+    return 'Failed: $message';
+  }
+
+  @override
+  String batchSuffixHint(String example) {
+    return 'e.g. $example · a number is added if the name is taken';
+  }
+
+  @override
+  String batchRunning(String current, String total) {
+    return 'Processing $current of $total…';
+  }
+
+  @override
+  String batchDone(String done, String failed) {
+    return 'Finished — $done done, $failed failed';
+  }
+
+  @override
+  String batchStart(String count) {
+    return 'Process $count files';
+  }
+
+  @override
+  String get batchStartEmpty => 'Start processing';
 }

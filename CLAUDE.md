@@ -227,6 +227,17 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     `RecordSettings`(설정 키 `record_settings`, main이 만들어 홈 → 녹음 화면으로 넘긴다)에 남는다 — 기본 장치는 id 대신 null로
     두어 운영체제 기본을 따라가고, 기본 폴더를 고르면 null. 기본 폴더는 문서 폴더/`Daylight Sound Lab`,
     파일 이름은 "녹음 2026-12-03 15-30-12.wav"(겹치면 " (2)").
+  - 여러 파일 처리(배치): 홈 Drop Zone의 [여러 파일 처리](⌘B/Ctrl+B) → `lib/batch/batch_screen.dart`의 `BatchScreen`(경로로 띄운다;
+    떠 있는 동안 홈은 놓은 파일을 받지 않고 이 화면의 목록이 받는다 — `_batchOpen`). 왼쪽 파일 목록(놓기·[파일 추가]·빼기, 같은 파일은
+    한 번만, 오디오가 아닌 것은 뺀다), 오른쪽 설정(좁으면 아래): 프리셋 하나(기본 6개 + 내 프리셋 + "형식만 바꾸기", 고르면 그 프리셋의
+    노이즈 억제 여부를 따른다; 단계 요약을 보인다)·노이즈 억제·강도·형식·비트·샘플레이트(내보내기 창의 문구·`exportRates`)·저장 위치
+    (원본 옆에 / 한 폴더에)·이름 뒤에 붙일 말(기본 `-processed`). 설정은 `batch_settings.dart`의 `BatchSettings`(설정 키 `batch_settings`,
+    main이 만들어 Workspace → 홈 → 이 화면으로 넘긴다). 처리는 `batch_runner.dart`의 `BatchRunner`가 파일마다 차례로: 파일이 없으면 실패,
+    노이즈 억제면 `noiseProfile`(못 재면 노이즈 억제만 빼고 `noiseSkipped`) → `exportAudio`(파일 전체, 진행률) → 만든 파일을
+    `measureLoudness`로 재 줄에 통합 LUFS·트루 피크(−1 dBTP 넘으면 주황)·클립을 보인다. 한 파일 실패는 건너뛰고 끝에
+    "N개 완료, M개 실패". 목적지는 `batchDest`: 같은 이름이 있거나 이번 처리에서 이미 정했거나 원본과 같으면 " (2)"… — 덮어쓰지 않는다.
+    [중지]는 지금 파일을 취소하고 남은 파일은 기다림으로 둔다(다시 시작하면 끝나지 않은 것만). 다 끝났으면 단추가 [모두 다시 처리].
+    처리 중에 나가면 멈출지 묻고, 화면이 닫히면 멈춘다.
   - 제목줄에 이 프로세스의 메모리(`ProcessInfo.currentRss`, 2초마다)를 보이고, 올리면 최고치(`maxRss`)와 작업 사본 크기가 뜬다.
   - 노이즈 감소: `rust/src/engine/denoise.rs`. `estimate`(`compute_noise_profile`, 재생과 따로 `Future`)가 에너지 하위 10%의 가장
     조용한 창(1024, 디지털 무음 제외)을 노이즈로 보고 칸별 평균 전력(513개)을 구한다. `Denoiser`는 디코더 스레드에서 리샘플 앞에
@@ -245,7 +256,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     (Rust 크레이트는 정적 링크라 LGPL도 안 된다). symphonia는 MPL-2.0이다 — 고치지 않고 쓰며 소스 위치를 라이선스 화면에 적는다.
   - Linux 빌드에는 `libasound2-dev`가 필요하다(cpal의 ALSA). 릴리스 워크플로에 넣어 두었다.
 - **메인 화면(`lib/home/home_screen.dart`)은 항상 Drop Zone(위) + History(아래, 지우기 버튼)로 구성한다.** History가
-  비어 있어도 칸과 제목 줄은 남긴다. 창 전체가 드롭 영역이고 ⌘O/Ctrl+O로 연다. 녹음 단추([녹음], ⌘R/Ctrl+R)는 Drop Zone 안 [파일 열기] 옆에 둔다(칸 구성은 그대로). History(`lib/home/file_history.dart`,
+  비어 있어도 칸과 제목 줄은 남긴다. 창 전체가 드롭 영역이고 ⌘O/Ctrl+O로 연다. 녹음 단추([녹음], ⌘R/Ctrl+R)는 Drop Zone 안 [파일 열기] 옆에 둔다(칸 구성은 그대로). 그 옆에 [여러 파일 처리](⌘B/Ctrl+B). History(`lib/home/file_history.dart`,
   설정 키 `file_history`, 최신순 최대 50줄)는 사라진 파일도 "파일 없음"으로 남기며, 지우기는 확인 창 없이 스낵바
   [되돌리기]를 준다. 열면(놓기·고르기·기록 누르기) 첫 파일이 재생 화면(`lib/player/player_screen.dart`)으로 열린다.
   기록 줄 끝에는 [폴더에서 보기](`lib/home/reveal_file.dart`: Windows `explorer /select,`, macOS `open -R`, Linux는 폴더만;

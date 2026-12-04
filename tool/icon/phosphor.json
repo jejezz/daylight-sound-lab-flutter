@@ -56,5 +56,7 @@
   "editTrimSilence": "arrowsInSimple",
   "editShortenSilence": "timer",
   "loudness": "gauge",
-  "clip": "warningOctagon"
+  "clip": "warningOctagon",
+  "batch": "stack",
+  "waiting": "circleDashed"
 }
