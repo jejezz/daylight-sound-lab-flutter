@@ -8,7 +8,18 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `frame_range`, `new`, `to_segment`, `to_u32`, `waveform_rate`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`
+
+/// [start_sec]부터 [span_sec]초의 음량 정보를 잰다 (선택 구간; 그 구간만 읽는다).
+Future<EngineLoudness> measureLoudness({
+  required String path,
+  required double startSec,
+  required double spanSec,
+}) => RustLib.instance.api.crateApiPlayerMeasureLoudness(
+  path: path,
+  startSec: startSec,
+  spanSec: spanSec,
+);
 
 /// 파일을 끝까지 디코딩해 파형 피크를 만든다 (재생과 따로 돈다; 긴 파일은 수 초 걸린다).
 Future<EnginePeaks> computeWaveform({required String path}) =>
@@ -232,6 +243,24 @@ class EngineAudioInfo {
           channels == other.channels &&
           bitsPerSample == other.bitsPerSample &&
           durationMs == other.durationMs;
+}
+
+class EngineClip {
+  final BigInt startFrame;
+  final BigInt endFrame;
+
+  const EngineClip({required this.startFrame, required this.endFrame});
+
+  @override
+  int get hashCode => startFrame.hashCode ^ endFrame.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineClip &&
+          runtimeType == other.runtimeType &&
+          startFrame == other.startFrame &&
+          endFrame == other.endFrame;
 }
 
 /// 필터 뒤에 거는 이펙트: 정규화와 페이드 (파일 전체를 봐야 해서 미리듣기에는 없다).
@@ -464,6 +493,66 @@ class EngineInputDevice {
           isDefault == other.isDefault;
 }
 
+/// 음량 정보 (재생 화면). 음량은 LUFS, LRA는 LU, 피크는 dBFS/dBTP다. 너무 짧거나(순간 0.4초·단기 3초) 무음이면 None.
+class EngineLoudness {
+  final int sampleRate;
+
+  /// 잰 프레임 수.
+  final BigInt frames;
+  final double? integratedLufs;
+  final double? momentaryMaxLufs;
+  final double? shortTermMaxLufs;
+  final double? loudnessRangeLu;
+  final double? samplePeakDb;
+  final double? truePeakDb;
+
+  /// 클립 (|값| ≥ 0.999가 3샘플 넘게 이어지는 곳, 10 ms 안은 합친다). 위치는 파일 안 프레임, 최대 5000개.
+  final List<EngineClip> clips;
+  final BigInt clipCount;
+
+  const EngineLoudness({
+    required this.sampleRate,
+    required this.frames,
+    this.integratedLufs,
+    this.momentaryMaxLufs,
+    this.shortTermMaxLufs,
+    this.loudnessRangeLu,
+    this.samplePeakDb,
+    this.truePeakDb,
+    required this.clips,
+    required this.clipCount,
+  });
+
+  @override
+  int get hashCode =>
+      sampleRate.hashCode ^
+      frames.hashCode ^
+      integratedLufs.hashCode ^
+      momentaryMaxLufs.hashCode ^
+      shortTermMaxLufs.hashCode ^
+      loudnessRangeLu.hashCode ^
+      samplePeakDb.hashCode ^
+      truePeakDb.hashCode ^
+      clips.hashCode ^
+      clipCount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineLoudness &&
+          runtimeType == other.runtimeType &&
+          sampleRate == other.sampleRate &&
+          frames == other.frames &&
+          integratedLufs == other.integratedLufs &&
+          momentaryMaxLufs == other.momentaryMaxLufs &&
+          shortTermMaxLufs == other.shortTermMaxLufs &&
+          loudnessRangeLu == other.loudnessRangeLu &&
+          samplePeakDb == other.samplePeakDb &&
+          truePeakDb == other.truePeakDb &&
+          clips == other.clips &&
+          clipCount == other.clipCount;
+}
+
 /// 파일에서 구한 노이즈 프로파일: 주파수 칸마다 평균 전력 (칸 수는 `denoise::BINS`).
 class EngineNoiseProfile {
   final Float32List power;
@@ -503,6 +592,9 @@ class EnginePeaks {
   final double? floorDb;
   final double? medianDb;
 
+  /// 같은 읽기에서 잰 음량 정보.
+  final EngineLoudness loudness;
+
   const EnginePeaks({
     required this.sampleRate,
     required this.framesPerPeak,
@@ -510,6 +602,7 @@ class EnginePeaks {
     required this.maxs,
     this.floorDb,
     this.medianDb,
+    required this.loudness,
   });
 
   @override
@@ -519,7 +612,8 @@ class EnginePeaks {
       mins.hashCode ^
       maxs.hashCode ^
       floorDb.hashCode ^
-      medianDb.hashCode;
+      medianDb.hashCode ^
+      loudness.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -531,7 +625,8 @@ class EnginePeaks {
           mins == other.mins &&
           maxs == other.maxs &&
           floorDb == other.floorDb &&
-          medianDb == other.medianDb;
+          medianDb == other.medianDb &&
+          loudness == other.loudness;
 }
 
 /// 마친 녹음.

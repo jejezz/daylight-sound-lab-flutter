@@ -1,12 +1,14 @@
 //! 파형 개요: 파일 전체를 디코딩하며 일정한 프레임 수마다 최솟값·최댓값(피크)을 남긴다.
 //! 화면은 이 고운 피크를 픽셀 폭에 맞춰 다시 묶어 그린다 (확대하면 더 고운 단계를 그대로 쓴다).
 //! 같은 읽기에서 음량 분포(바닥 잡음·보통 크기)도 잰다 — 무음 정리 창이 권장 문턱을 보이려고 쓴다 (파일을 다시 읽지 않게).
+//! 재생 화면의 음량 정보(`stats.rs`: LUFS·LRA·트루 피크·클립)도 같은 읽기에서 잰다.
 
 use std::path::Path;
 
 use anyhow::Result;
 
 use super::source::Source;
+use super::stats::{Analyzer, Stats};
 
 /// 피크 하나가 묶는 원본 프레임 수. 44.1 kHz에서 약 5.8 ms, 1시간이면 약 62만 개.
 pub const FRAMES_PER_PEAK: u32 = 256;
@@ -19,6 +21,8 @@ pub struct Peaks {
     pub maxs: Vec<f32>,
     /// 음량 분포. 디지털 무음뿐이면 None.
     pub levels: Option<Levels>,
+    /// 음량 정보 (재생 화면).
+    pub stats: Stats,
 }
 
 /// 10 ms 블록 RMS(큰 채널)의 분포 (dBFS). 디지털 무음 블록(−120 dBFS 아래)은 빼고 센다.
@@ -66,12 +70,14 @@ pub fn compute(path: &Path, frames_per_peak: u32) -> Result<Peaks> {
     let block = ((LEVEL_BLOCK_SEC * sample_rate as f64).round() as usize).max(1);
     let mut powers = Vec::with_capacity(expected * frames_per_peak as usize / block + 1);
     let (mut sum_l, mut sum_r, mut in_block) = (0f64, 0f64, 0usize);
+    let mut analyzer = Analyzer::new(sample_rate, source.info.channels == 1, 0);
     let mut buf = Vec::new();
     loop {
         buf.clear();
         if !source.read_stereo(&mut buf)? {
             break;
         }
+        analyzer.push(&buf);
         let (frames, _) = buf.as_chunks::<2>();
         for frame in frames {
             lo = lo.min(frame[0]).min(frame[1]);
@@ -100,7 +106,7 @@ pub fn compute(path: &Path, frames_per_peak: u32) -> Result<Peaks> {
     if in_block > 0 {
         powers.push(sum_l.max(sum_r) / in_block as f64);
     }
-    Ok(Peaks { sample_rate, frames_per_peak, mins, maxs, levels: levels_of(powers) })
+    Ok(Peaks { sample_rate, frames_per_peak, mins, maxs, levels: levels_of(powers), stats: analyzer.finish() })
 }
 
 /// 파일의 일부를 가로 [columns]칸으로 묶은 파형. 칸 i는 구간의 [i*n/칸, (i+1)*n/칸) 프레임 (n = 읽은 프레임 수)이다.

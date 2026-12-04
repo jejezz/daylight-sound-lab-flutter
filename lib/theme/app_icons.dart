@@ -355,6 +355,18 @@ abstract final class AppIcons {
     IconData(0xe493, fontFamily: _family),
     IconData(0xe492, fontFamily: _family),
   );
+
+  /// `gauge`
+  static const loudness = AppIconData(
+    IconData(0xe629, fontFamily: _family),
+    IconData(0xe628, fontFamily: _family),
+  );
+
+  /// `warningOctagon`
+  static const clip = AppIconData(
+    IconData(0xe4e5, fontFamily: _family),
+    IconData(0xe4e4, fontFamily: _family),
+  );
 }
 
 /// Duotone 아이콘 하나. 크기와 색은 `Icon`처럼 주변 테마를 따른다.

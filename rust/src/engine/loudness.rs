@@ -14,6 +14,9 @@ const STEP_MS: u64 = 100;
 const BLOCK_STEPS: usize = 4;
 const ABSOLUTE_GATE: f64 = -70.0;
 const RELATIVE_GATE: f64 = -10.0;
+/// 단기 음량 창 (3 s = 30걸음)과 LRA의 상대 게이트 (EBU Tech 3342).
+const SHORT_TERM_STEPS: usize = 30;
+const LRA_RELATIVE_GATE: f64 = -20.0;
 
 #[derive(Clone, Copy)]
 struct Biquad {
@@ -131,6 +134,48 @@ impl Meter {
         }
         Some(lufs(gated.iter().sum::<f64>() / gated.len() as f64))
     }
+
+    /// [steps]걸음(100 ms 단위) 창을 한 걸음씩 밀며 잰 평균 제곱들.
+    fn windows(&self, steps: usize) -> impl Iterator<Item = f64> + '_ {
+        self.steps.windows(steps).map(move |w| w.iter().sum::<f64>() / steps as f64)
+    }
+
+    /// 순간 음량(400 ms)의 최대 (LUFS). 400 ms보다 짧거나 무음이면 `None`.
+    pub fn momentary_max(&self) -> Option<f64> {
+        max_lufs(self.windows(BLOCK_STEPS))
+    }
+
+    /// 단기 음량(3 s)의 최대 (LUFS). 3초보다 짧거나 무음이면 `None`.
+    pub fn short_term_max(&self) -> Option<f64> {
+        max_lufs(self.windows(SHORT_TERM_STEPS))
+    }
+
+    /// 음량 범위 LRA (LU, EBU Tech 3342): 100 ms마다 잰 단기 음량 가운데 절대 게이트(−70 LUFS)와 상대 게이트
+    /// (그 평균 −20 LU)를 지난 값들의 95% 값 − 10% 값. 3초보다 짧거나 무음이면 `None`.
+    pub fn loudness_range(&self) -> Option<f64> {
+        let above: Vec<f64> = self.windows(SHORT_TERM_STEPS).filter(|&ms| lufs(ms) > ABSOLUTE_GATE).collect();
+        if above.is_empty() {
+            return None;
+        }
+        let relative = lufs(above.iter().sum::<f64>() / above.len() as f64) + LRA_RELATIVE_GATE;
+        let mut gated: Vec<f64> = above.into_iter().map(lufs).filter(|&l| l > relative).collect();
+        if gated.is_empty() {
+            return None;
+        }
+        gated.sort_by(f64::total_cmp);
+        let at = |q: f64| gated[((gated.len() - 1) as f64 * q).round() as usize];
+        Some(at(0.95) - at(0.10))
+    }
+}
+
+/// 평균 제곱 → LUFS (BS.1770).
+fn lufs(ms: f64) -> f64 {
+    -0.691 + 10.0 * ms.max(1e-20).log10()
+}
+
+/// 창들 가운데 가장 큰 음량. 모두 절대 게이트(−70 LUFS) 아래면 `None`.
+fn max_lufs(windows: impl Iterator<Item = f64>) -> Option<f64> {
+    windows.map(lufs).filter(|&l| l > ABSOLUTE_GATE).reduce(f64::max)
 }
 
 /// 정규화 방식.

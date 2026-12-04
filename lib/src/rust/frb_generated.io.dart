@@ -110,6 +110,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_box_autoadd_f_32(dynamic raw);
 
   @protected
+  double dco_decode_box_autoadd_f_64(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
@@ -117,6 +120,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EngineAudioInfo dco_decode_engine_audio_info(dynamic raw);
+
+  @protected
+  EngineClip dco_decode_engine_clip(dynamic raw);
 
   @protected
   EngineEffects dco_decode_engine_effects(dynamic raw);
@@ -141,6 +147,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EngineInputDevice dco_decode_engine_input_device(dynamic raw);
+
+  @protected
+  EngineLoudness dco_decode_engine_loudness(dynamic raw);
 
   @protected
   EngineNoiseProfile dco_decode_engine_noise_profile(dynamic raw);
@@ -194,6 +203,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_i_32(dynamic raw);
 
   @protected
+  List<EngineClip> dco_decode_list_engine_clip(dynamic raw);
+
+  @protected
   List<EngineFilterStage> dco_decode_list_engine_filter_stage(dynamic raw);
 
   @protected
@@ -224,6 +236,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double? dco_decode_opt_box_autoadd_f_32(dynamic raw);
+
+  @protected
+  double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
@@ -330,6 +345,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_box_autoadd_f_32(SseDeserializer deserializer);
 
   @protected
+  double sse_decode_box_autoadd_f_64(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
@@ -337,6 +355,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EngineAudioInfo sse_decode_engine_audio_info(SseDeserializer deserializer);
+
+  @protected
+  EngineClip sse_decode_engine_clip(SseDeserializer deserializer);
 
   @protected
   EngineEffects sse_decode_engine_effects(SseDeserializer deserializer);
@@ -373,6 +394,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EngineInputDevice sse_decode_engine_input_device(
     SseDeserializer deserializer,
   );
+
+  @protected
+  EngineLoudness sse_decode_engine_loudness(SseDeserializer deserializer);
 
   @protected
   EngineNoiseProfile sse_decode_engine_noise_profile(
@@ -436,6 +460,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
+  List<EngineClip> sse_decode_list_engine_clip(SseDeserializer deserializer);
+
+  @protected
   List<EngineFilterStage> sse_decode_list_engine_filter_stage(
     SseDeserializer deserializer,
   );
@@ -474,6 +501,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double? sse_decode_opt_box_autoadd_f_32(SseDeserializer deserializer);
+
+  @protected
+  double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
@@ -596,6 +626,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_f_32(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
@@ -606,6 +639,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     EngineAudioInfo self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_engine_clip(EngineClip self, SseSerializer serializer);
 
   @protected
   void sse_encode_engine_effects(EngineEffects self, SseSerializer serializer);
@@ -649,6 +685,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_engine_input_device(
     EngineInputDevice self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_engine_loudness(
+    EngineLoudness self,
     SseSerializer serializer,
   );
 
@@ -731,6 +773,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_engine_clip(
+    List<EngineClip> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_engine_filter_stage(
     List<EngineFilterStage> self,
     SseSerializer serializer,
@@ -783,6 +831,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_f_32(double? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);

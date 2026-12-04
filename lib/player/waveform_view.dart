@@ -32,6 +32,7 @@ class WaveformView extends StatefulWidget {
     this.selection,
     this.onSelectionDone,
     this.cutMarks,
+    this.clipMarks,
   });
 
   /// 마우스를 올렸을 때 구석에 뜨는 조작 안내.
@@ -45,6 +46,9 @@ class WaveformView extends StatefulWidget {
 
   /// 아직 자르지 않은 자를 곳들 ([ZoomSurface.cutMarks]).
   final List<(double, double)>? cutMarks;
+
+  /// 클립 위치들 ([ZoomSurface.clipMarks]).
+  final List<double>? clipMarks;
   final Waveform waveform;
   final ViewRange view;
   final double fraction;
@@ -151,6 +155,7 @@ class _WaveformViewState extends State<WaveformView> {
         selection: widget.selection,
         onSelectionDone: widget.onSelectionDone,
         cutMarks: widget.cutMarks,
+        clipMarks: widget.clipMarks,
         builder: (context, size, play) {
           if ((size.width - _width).abs() > 0.5) {
             _width = size.width;

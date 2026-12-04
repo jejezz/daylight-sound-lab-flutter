@@ -54,5 +54,7 @@
   "editSilence": "speakerSimpleSlash",
   "editInsertSilence": "arrowsOutLineHorizontal",
   "editTrimSilence": "arrowsInSimple",
-  "editShortenSilence": "timer"
+  "editShortenSilence": "timer",
+  "loudness": "gauge",
+  "clip": "warningOctagon"
 }

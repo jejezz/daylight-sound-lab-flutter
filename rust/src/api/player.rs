@@ -126,6 +126,54 @@ pub struct EnginePeaks {
     pub maxs: Vec<f32>,
     pub floor_db: Option<f32>,
     pub median_db: Option<f32>,
+    /// 같은 읽기에서 잰 음량 정보.
+    pub loudness: EngineLoudness,
+}
+
+/// 음량 정보 (재생 화면). 음량은 LUFS, LRA는 LU, 피크는 dBFS/dBTP다. 너무 짧거나(순간 0.4초·단기 3초) 무음이면 None.
+pub struct EngineLoudness {
+    pub sample_rate: u32,
+    /// 잰 프레임 수.
+    pub frames: u64,
+    pub integrated_lufs: Option<f64>,
+    pub momentary_max_lufs: Option<f64>,
+    pub short_term_max_lufs: Option<f64>,
+    pub loudness_range_lu: Option<f64>,
+    pub sample_peak_db: Option<f32>,
+    pub true_peak_db: Option<f32>,
+    /// 클립 (|값| ≥ 0.999가 3샘플 넘게 이어지는 곳, 10 ms 안은 합친다). 위치는 파일 안 프레임, 최대 5000개.
+    pub clips: Vec<EngineClip>,
+    pub clip_count: u64,
+}
+
+pub struct EngineClip {
+    pub start_frame: u64,
+    pub end_frame: u64,
+}
+
+impl From<crate::engine::stats::Stats> for EngineLoudness {
+    fn from(s: crate::engine::stats::Stats) -> Self {
+        let db = |v: f32| (v > 0.0).then(|| 20.0 * v.log10());
+        Self {
+            sample_rate: s.sample_rate,
+            frames: s.frames,
+            integrated_lufs: s.integrated,
+            momentary_max_lufs: s.momentary_max,
+            short_term_max_lufs: s.short_term_max,
+            loudness_range_lu: s.loudness_range,
+            sample_peak_db: db(s.sample_peak),
+            true_peak_db: db(s.true_peak),
+            clips: s.clips.into_iter().map(|(a, b)| EngineClip { start_frame: a, end_frame: b }).collect(),
+            clip_count: s.clip_count,
+        }
+    }
+}
+
+/// [start_sec]부터 [span_sec]초의 음량 정보를 잰다 (선택 구간; 그 구간만 읽는다).
+pub fn measure_loudness(path: String, start_sec: f64, span_sec: f64) -> anyhow::Result<EngineLoudness> {
+    let rate = waveform_rate(&path)?;
+    let (start, frames) = frame_range(rate, start_sec, span_sec);
+    Ok(crate::engine::stats::measure(std::path::Path::new(&path), start, Some(frames))?.into())
 }
 
 /// 파일을 끝까지 디코딩해 파형 피크를 만든다 (재생과 따로 돈다; 긴 파일은 수 초 걸린다).
@@ -138,6 +186,7 @@ pub fn compute_waveform(path: String) -> anyhow::Result<EnginePeaks> {
         maxs: p.maxs,
         floor_db: p.levels.map(|l| l.floor_db),
         median_db: p.levels.map(|l| l.median_db),
+        loudness: p.stats.into(),
     })
 }
 

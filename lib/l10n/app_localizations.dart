@@ -2298,6 +2298,144 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'자르기'**
   String get cutPreviewConfirm;
+
+  /// No description provided for @loudnessToggle.
+  ///
+  /// In ko, this message translates to:
+  /// **'음량 정보 보이기·숨기기'**
+  String get loudnessToggle;
+
+  /// No description provided for @loudnessScopeFile.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일 전체'**
+  String get loudnessScopeFile;
+
+  /// No description provided for @loudnessScopeSelection.
+  ///
+  /// In ko, this message translates to:
+  /// **'선택 구간'**
+  String get loudnessScopeSelection;
+
+  /// No description provided for @loudnessMeasuring.
+  ///
+  /// In ko, this message translates to:
+  /// **'재는 중…'**
+  String get loudnessMeasuring;
+
+  /// No description provided for @loudnessUnknown.
+  ///
+  /// In ko, this message translates to:
+  /// **'잴 수 없어요'**
+  String get loudnessUnknown;
+
+  /// No description provided for @loudnessIntegrated.
+  ///
+  /// In ko, this message translates to:
+  /// **'통합'**
+  String get loudnessIntegrated;
+
+  /// No description provided for @loudnessIntegratedTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'통합 음량 (ITU-R BS.1770): 전체를 사람 귀에 맞춰 평균한 크기. 팟캐스트 −16, 방송 −23 LUFS가 흔한 목표예요.'**
+  String get loudnessIntegratedTip;
+
+  /// No description provided for @loudnessShortTerm.
+  ///
+  /// In ko, this message translates to:
+  /// **'단기 최대'**
+  String get loudnessShortTerm;
+
+  /// No description provided for @loudnessShortTermTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'3초 창으로 잰 음량 가운데 가장 큰 값 (LUFS)'**
+  String get loudnessShortTermTip;
+
+  /// No description provided for @loudnessMomentary.
+  ///
+  /// In ko, this message translates to:
+  /// **'순간 최대'**
+  String get loudnessMomentary;
+
+  /// No description provided for @loudnessMomentaryTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'0.4초 창으로 잰 음량 가운데 가장 큰 값 (LUFS)'**
+  String get loudnessMomentaryTip;
+
+  /// No description provided for @loudnessRange.
+  ///
+  /// In ko, this message translates to:
+  /// **'음량 범위'**
+  String get loudnessRange;
+
+  /// No description provided for @loudnessRangeTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'LRA (EBU Tech 3342): 큰 소리와 작은 소리의 차이 (LU). 말소리는 보통 3–8 LU, 크면 컴프레서로 줄여요.'**
+  String get loudnessRangeTip;
+
+  /// No description provided for @loudnessSamplePeak.
+  ///
+  /// In ko, this message translates to:
+  /// **'샘플 피크'**
+  String get loudnessSamplePeak;
+
+  /// No description provided for @loudnessSamplePeakTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'가장 큰 샘플 값 (dBFS)'**
+  String get loudnessSamplePeakTip;
+
+  /// No description provided for @loudnessTruePeak.
+  ///
+  /// In ko, this message translates to:
+  /// **'트루 피크'**
+  String get loudnessTruePeak;
+
+  /// No description provided for @loudnessClips.
+  ///
+  /// In ko, this message translates to:
+  /// **'클립'**
+  String get loudnessClips;
+
+  /// No description provided for @loudnessNoClips.
+  ///
+  /// In ko, this message translates to:
+  /// **'없음'**
+  String get loudnessNoClips;
+
+  /// No description provided for @loudnessClipsTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'끝까지 찬(0 dBFS) 샘플이 3개 넘게 이어지는 곳 — 소리가 잘려 찌그러졌을 수 있어요. 파형 위 붉은 표시를 누르면 그리로 가요.'**
+  String get loudnessClipsTip;
+
+  /// No description provided for @loudnessClipPrev.
+  ///
+  /// In ko, this message translates to:
+  /// **'앞 클립 (1초 앞부터 듣기)'**
+  String get loudnessClipPrev;
+
+  /// No description provided for @loudnessClipNext.
+  ///
+  /// In ko, this message translates to:
+  /// **'다음 클립 (1초 앞부터 듣기)'**
+  String get loudnessClipNext;
+
+  /// No description provided for @loudnessTruePeakTip.
+  ///
+  /// In ko, this message translates to:
+  /// **'샘플 사이까지 본 실제 봉우리 (dBTP, 4배 오버샘플링). {ceiling} dBTP를 넘으면 변환·압축 뒤 찌그러질 수 있어요.'**
+  String loudnessTruePeakTip(String ceiling);
+
+  /// No description provided for @loudnessClipCount.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}곳'**
+  String loudnessClipCount(String count);
 }
 
 class _AppLocalizationsDelegate

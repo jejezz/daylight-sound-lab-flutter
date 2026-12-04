@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'filter_model.dart';
+import 'loudness_info.dart';
 import 'spectrogram.dart';
 import 'timeline.dart';
 import 'waveform.dart';
@@ -215,6 +216,10 @@ abstract interface class AudioEngine {
   /// [path]에서 레벨(10 ms 블록 RMS)이 [thresholdDb] dBFS 아래인 곳이 [minSec]초 이상 이어지는 구간들 (파일을 끝까지 읽는다).
   /// 읽지 못하면 [AudioOpenException].
   Future<SilenceScan> findSilences(String path, {required double thresholdDb, required double minSec});
+
+  /// [path]의 [startSec]부터 [spanSec]초의 음량 정보 (선택 구간; 그 구간만 읽는다). 파일 전체 값은 [waveform]이 함께 준다.
+  /// 읽지 못하면 [AudioOpenException].
+  Future<LoudnessStats> measureLoudness(String path, {required double startSec, required double spanSec});
 
   /// [path]의 소리(또는 [startSec]부터 [spanSec]초, [spanSec] <= 0이면 끝까지)를 [dest]에 [format]으로 쓴다.
   /// [bits]는 WAV 16·24(정수 PCM)·32(float), FLAC 16·24. [sampleRate]가 0이면 원본 그대로, 아니면 그 값으로 바꾼다.

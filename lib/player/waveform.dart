@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'loudness_info.dart';
+
 /// 파일 전체의 파형 개요. 피크 i는 프레임 [i*framesPerPeak, (i+1)*framesPerPeak)의 최솟값·최댓값(-1..1)이다.
 @immutable
 class Waveform {
@@ -10,6 +12,7 @@ class Waveform {
     required this.maxs,
     this.floorDb,
     this.medianDb,
+    this.loudness,
   }) : assert(mins.length == maxs.length);
 
   final int sampleRate;
@@ -20,6 +23,9 @@ class Waveform {
   /// 같은 읽기에서 잰 음량 분포 (10 ms 블록 RMS, dBFS): 하위 10%(바닥 잡음쯤)와 가운데 값(보통 크기). 디지털 무음뿐이면 null.
   /// 무음 정리 창이 권장 문턱을 보이는 데 쓴다.
   final double? floorDb, medianDb;
+
+  /// 같은 읽기에서 잰 음량 정보 (재생 화면의 음량 줄; 모르면 null).
+  final LoudnessStats? loudness;
 
   int get length => mins.length;
 
