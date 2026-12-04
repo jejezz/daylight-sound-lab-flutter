@@ -35,7 +35,7 @@ enum FilterKind {
 }
 
 /// 값의 단위. 화면 표기와 슬라이더 모양을 정한다.
-enum ParamUnit { hz, db, ms, ratio, q, order, sec, lufs, percent, count, expandRatio }
+enum ParamUnit { hz, db, ms, ratio, q, order, sec, lufs, percent, count, expandRatio, dbtp }
 
 /// 필터 값 하나의 범위와 기본값.
 @immutable
@@ -82,6 +82,7 @@ class ParamSpec {
       case ParamUnit.count:
         return v.roundToDouble();
       case ParamUnit.db:
+      case ParamUnit.dbtp:
         return (v * 10).round() / 10;
       case ParamUnit.lufs:
         return (v * 2).round() / 2;
@@ -97,6 +98,9 @@ class ParamSpec {
         return v >= 1000 ? '${_trim(v / 1000)} kHz' : (v < 100 ? '${_trim(v)} Hz' : '${v.round()} Hz');
       case ParamUnit.db:
         return '${_trim(v).replaceFirst('-', '−')} dB';
+      // 트루 피크(샘플 사이 봉우리까지 본 값).
+      case ParamUnit.dbtp:
+        return '${_trim(v).replaceFirst('-', '−')} dBTP';
       case ParamUnit.ms:
         return '${_trim(v)} ms';
       case ParamUnit.ratio:
@@ -175,7 +179,7 @@ const Map<FilterKind, List<ParamSpec>> filterParams = {
     ParamSpec('knee', ParamUnit.db, 0, 24, 6),
     ParamSpec('makeup', ParamUnit.db, 0, 24, 0),
   ],
-  FilterKind.limiter: [ParamSpec('ceiling', ParamUnit.db, -12, 0, -1), ParamSpec('release', ParamUnit.ms, 10, 500, 100, log: true)],
+  FilterKind.limiter: [ParamSpec('ceiling', ParamUnit.dbtp, -12, 0, -1), ParamSpec('release', ParamUnit.ms, 10, 500, 100, log: true)],
   // 가장 큰 표본을 목표 dBFS로.
   FilterKind.normalizePeak: [ParamSpec('target', ParamUnit.db, -12, 0, -1)],
   // 통합 음량(BS.1770)을 목표 LUFS로: −16 팟캐스트·스트리밍, −23 방송(EBU R128). 엔진이 피크를 −1 dBFS 아래로 묶는다.

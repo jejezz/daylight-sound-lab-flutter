@@ -320,6 +320,9 @@ Widget _kindTile(AppLocalizations l10n, FilterSettings settings, FilterKind k, {
     if (k == FilterKind.aiDenoise) _StageHint(key: const ValueKey('aiDenoiseHint'), text: l10n.filterAiDenoiseHint),
     if (k == FilterKind.humRemove && onDetectHum != null) _HumDetect(settings: settings, detect: onDetectHum),
     if (k == FilterKind.gate) _StageHint(key: const ValueKey('gateHint'), text: l10n.filterGateHint),
+    if (k == FilterKind.limiter) _StageHint(key: const ValueKey('limiterHint'), text: l10n.filterLimiterHint),
+    if (k == FilterKind.normalizeLoudness)
+      _StageHint(key: const ValueKey('normalizeLoudnessHint'), text: l10n.normalizeLoudnessHint),
     for (final spec in filterParams[k]!)
       _SliderRow(
         key: ValueKey('param_${k.name}_${spec.key}'),

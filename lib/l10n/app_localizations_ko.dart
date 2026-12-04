@@ -907,7 +907,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String normalizeGainLimited(String db) {
-    return '$db dB, 피크 한도';
+    return '$db dB, 트루 피크 한도';
   }
 
   @override
@@ -1575,4 +1575,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get humDetectFailed => '파일을 읽지 못했어요.';
+
+  @override
+  String get filterLimiterHint =>
+      '샘플 사이에서 솟는 봉우리(트루 피크)까지 보고 천장 아래로 지켜요. 손실 압축·재생 장치에서 찌그러지지 않게 보통 −1 dBTP로 둬요.';
+
+  @override
+  String get normalizeLoudnessHint =>
+      '목표까지 올리다 트루 피크가 −1 dBTP에 닿으면 거기서 멈춰요. 더 크게 하려면 필터의 컴프레서·리미터로 봉우리를 먼저 눌러 두세요.';
 }

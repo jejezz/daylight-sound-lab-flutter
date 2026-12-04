@@ -183,23 +183,25 @@ fn max_lufs(windows: impl Iterator<Item = f64>) -> Option<f64> {
 pub enum Normalize {
     /// 가장 큰 표본이 [target_db] dBFS가 되게.
     Peak { target_db: f32 },
-    /// 통합 음량이 [target_lufs]가 되게. 그러면 피크가 [LOUDNESS_PEAK_CEILING_DB]를 넘으면 거기까지만 올린다.
+    /// 통합 음량이 [target_lufs]가 되게. 그러면 트루 피크가 [LOUDNESS_PEAK_CEILING_DB] dBTP를 넘으면 거기까지만 올린다.
     Loudness { target_lufs: f32 },
 }
 
-/// 음량 정규화 뒤 피크가 넘지 않게 하는 천장 (dBFS).
+/// 음량 정규화 뒤 트루 피크가 넘지 않게 하는 천장 (dBTP — EBU R128·스트리밍 업로드 권장값).
 pub const LOUDNESS_PEAK_CEILING_DB: f32 = -1.0;
 /// 거의 무음인 파일을 끝없이 키우지 않게 하는 상한 (dB).
 pub const MAX_GAIN_DB: f32 = 60.0;
 
-/// 잰 값으로 정규화 이득(dB)을 정한다. 두 번째 값은 천장·상한 때문에 목표까지 못 올렸는가.
-/// 무음이면 (0, false) — 건드리지 않는다.
-pub fn normalize_gain(mode: Normalize, meter: &Meter) -> (f32, bool) {
+/// 잰 값으로 정규화 이득(dB)을 정한다. [true_peak]는 같은 소리의 트루 피크(선형, `stats.rs`의 `TruePeak`).
+/// 두 번째 값은 천장·상한 때문에 목표까지 못 올렸는가. 무음이면 (0, false) — 건드리지 않는다.
+/// 이득은 모든 샘플에 같이 곱하므로 트루 피크도 그만큼 그대로 움직인다.
+pub fn normalize_gain(mode: Normalize, meter: &Meter, true_peak: f32) -> (f32, bool) {
     let peak_db = if meter.peak() > 0.0 { 20.0 * meter.peak().log10() } else { return (0.0, false) };
+    let true_peak_db = 20.0 * true_peak.max(meter.peak()).log10();
     let (wanted, ceiling) = match mode {
         Normalize::Peak { target_db } => (target_db - peak_db, f32::INFINITY),
         Normalize::Loudness { target_lufs } => match meter.integrated() {
-            Some(l) => (target_lufs - l as f32, LOUDNESS_PEAK_CEILING_DB - peak_db),
+            Some(l) => (target_lufs - l as f32, LOUDNESS_PEAK_CEILING_DB - true_peak_db),
             None => return (0.0, false),
         },
     };
@@ -332,15 +334,24 @@ mod tests {
     fn gain_for_peak_and_loudness_with_ceiling() {
         let mut m = Meter::new(48_000, false);
         m.push(&sine(48_000, 997.0, 0.1, 5.0, true)); // 피크 −20 dBFS, −20 LUFS
-        let (g, limited) = normalize_gain(Normalize::Peak { target_db: -1.0 }, &m);
+        let tp = m.peak(); // 997 Hz는 샘플 사이도 거의 같다
+        let (g, limited) = normalize_gain(Normalize::Peak { target_db: -1.0 }, &m, tp);
         assert!((g - 19.0).abs() < 0.05 && !limited);
-        let (g, limited) = normalize_gain(Normalize::Loudness { target_lufs: -23.0 }, &m);
+        let (g, limited) = normalize_gain(Normalize::Loudness { target_lufs: -23.0 }, &m, tp);
         assert!((g + 3.0).abs() < 0.1 && !limited);
         // −10 LUFS로 올리려면 +10 dB지만 피크가 −10 dBFS라 괜찮다. 0 LUFS는 +20 dB라 천장 −1에 걸린다.
-        let (g, limited) = normalize_gain(Normalize::Loudness { target_lufs: 0.0 }, &m);
+        let (g, limited) = normalize_gain(Normalize::Loudness { target_lufs: 0.0 }, &m, tp);
         assert!((g - 19.0).abs() < 0.05 && limited);
+        // 샘플 사이 봉우리가 2 dB 더 높으면 천장도 그만큼 내려온다 (피크 정규화는 샘플 피크 그대로).
+        let tp2 = tp * 10f32.powf(2.0 / 20.0);
+        let (g, limited) = normalize_gain(Normalize::Loudness { target_lufs: 0.0 }, &m, tp2);
+        assert!((g - 17.0).abs() < 0.05 && limited);
+        let (g, _) = normalize_gain(Normalize::Loudness { target_lufs: -10.0 }, &m, tp2);
+        assert!((g - 10.0).abs() < 0.1, "still room: {g}");
+        let (g, _) = normalize_gain(Normalize::Peak { target_db: -1.0 }, &m, tp2);
+        assert!((g - 19.0).abs() < 0.05);
         let silent = Meter::new(48_000, false);
-        assert_eq!(normalize_gain(Normalize::Peak { target_db: -1.0 }, &silent), (0.0, false));
+        assert_eq!(normalize_gain(Normalize::Peak { target_db: -1.0 }, &silent, 0.0), (0.0, false));
     }
 
     #[test]

@@ -120,7 +120,8 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   - 음량 정보: `rust/src/engine/stats.rs`의 `Analyzer`(= `loudness.rs`의 `Meter` + 트루 피크 + 클립). **파일 전체 값은 파형을 재는 같은
     읽기에서 잰다**(`waveform.rs` → `EnginePeaks.loudness` → `Waveform.loudness`, 칸마다 파형과 함께 캐시). 값: 통합 LUFS,
     순간(0.4 s)·단기(3 s) 최대, LRA(EBU Tech 3342: 100 ms마다 단기 음량, 절대 −70·상대 −20 LU 게이트, 95% − 10%), 샘플 피크,
-    트루 피크(48 kHz 이하 4배·96 kHz 이하 2배 오버샘플링, 위상당 16탭 Blackman sinc; 덩어리의 최댓값 × 필터 |계수| 합이 지금
+    트루 피크(`TruePeak` — 보간은 `Interpolator`: 48 kHz 이하 4배·96 kHz 이하 2배 오버샘플링, 위상당 16탭 Blackman sinc, 보간값은
+    마지막 프레임보다 8프레임(`Interpolator::DELAY`) 늦다; 리미터도 같은 보간기를 쓴다. 덩어리의 최댓값 × 필터 |계수| 합이 지금
     최댓값을 못 넘으면 건너뛴다), 클립(한 채널 |값| ≥ 0.999가 3샘플 넘게, 10 ms 안은 합침; 위치는 파일 프레임, 최대 5000개).
     선택 구간은 API `measure_loudness(path, start_sec, span_sec)`가 그 구간만 읽는다.
     화면 `lib/player/loudness_info.dart`의 `LoudnessBar`: 분석 카드의 스크롤 막대 아래 한 줄(좁으면 가로 스크롤, 값마다 툴팁),
@@ -155,8 +156,10 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     ≈ 20 ms, 테스트가 상호상관으로 확인). 콜백에서도 돌므로 버퍼는 만들 때 잡지만, easyfft가 스레드마다 처음 한 번 FFT 계획·작업 버퍼를
     만든다(첫 덩어리 때 한 번 할당). `reset`은 FIFO·리샘플러만 비우고 모델 상태는 이어 간다. 흰 잡음 −28 dB, 모음 −0.1 dB(테스트).
     음량 제어는 `Gain`, `Compressor`(피드포워드, 스테레오 링크, 레벨 검출기
-    어택/릴리스, 문턱·비율·무릎·메이크업), `Limiter`(5 ms 미리 보기: 최솟값 → 같은 길이 이동 평균으로 천장을 **넘지 않음을
-    보장**하고 릴리스로 돌아온다; 그만큼 `latency()`가 생기고 `Chain::process_offline`이 앞을 버리고 끝에 무음을 먹여 길이를
+    어택/릴리스, 문턱·비율·무릎·메이크업), `Limiter`(**트루 피크** 리미터, 천장은 dBTP — Dart `ParamUnit.dbtp`: 프레임 크기는 샘플과
+    그 앞뒤 사이의 보간값(`stats.rs`의 `Interpolator`, 측정과 같은 오버샘플링) 중 큰 값이고, 보간값이 8프레임 늦게 나오므로 신호도 그만큼
+    더 늦춘다. 5 ms 미리 보기: 최솟값 → 같은 길이 이동 평균으로 천장을 넘지 않게 하고 릴리스로 돌아온다 — 이득이 보간 필터 폭 안에서
+    거의 일정하지만 다시 재면 0.001 dB쯤 넘을 수 있어 0.01 dB 아래를 겨눈다(`TRUE_PEAK_MARGIN_DB`; 천장을 넘지 않음은 테스트); 96 kHz 넘으면 샘플 피크. 지연은 5 ms − 1 + 8프레임이고 `Chain::process_offline`이 앞을 버리고 끝에 무음을 먹여 길이를
     맞춘다). 권장 순서: 노이즈 억제(`denoise`) → DC 제거 → AI 노이즈 제거 → 게인 → EQ(셸프·틸트·험 제거 포함) → 디에서 → 게이트 → 컴프레서 → 리미터 (Dart `FilterKind` 순서가 곧 거는 순서). 파라미터 범위는 만들 때 검사한다(오류 반환).
     내보내기 파이프라인(`export.rs`의 `Pre`: `Denoiser` → `Chain`, 리샘플 앞, 지연은 앞을 버리고 끝을 흘려 맞춘다)에 연결했고
     Dart에는 `EngineFilterStage`(평평한 구조체 + `EngineFilterKind`)로 `ExportJob.run(filters)`에 넘긴다. 파일을 바꾸는 것은
@@ -165,8 +168,10 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     내보내기 창은 켜진 이펙트가 있으면 "이펙트 적용"(기본 켬)을 보이되, 내보낼 칸의 설정(`EditEntry.settings`)에 같은 종류가
     이미 있으면(구워 넣음) 꺼 둔다 — 페이드가 두 번 걸리지 않게. 정규화했으면 완료 알림에 건 이득을 적는다. `Meter`는 ITU-R BS.1770-4 음량계(K 가중은 libebur128식 쌍일차 변환 — RBJ
     셸프로는 0.26 dB 어긋난다; 400 ms 블록·100 ms 간격, 절대 −70·상대 −10 LU 게이트, 모노는 한 채널)와 샘플 피크.
-    `Normalize::Peak`(목표 dBFS)·`Loudness`(목표 LUFS, 피크는 −1 dBFS를 넘지 않게 줄이고 `limited`로 알린다, 이득 상한
-    60 dB, 무음은 0). `Fade`는 sin² 곡선이고 겹치면 비율대로 줄인다. API는 `ExportJob.run(..., effects: EngineEffects)`,
+    `Normalize::Peak`(목표 dBFS)·`Loudness`(목표 LUFS, **트루 피크**가 −1 dBTP를 넘지 않게 덜 올리고 `limited`로 알린다 —
+    내보내기의 재는 읽기에서 `TruePeak`도 함께 재 `normalize_gain(mode, meter, true_peak)`에 넘긴다; 이득 상한 60 dB, 무음은 0; 독에 안내
+    `normalizeLoudnessHint`, 리미터에는 `filterLimiterHint`). 화면의 트루 피크 경고 색(`truePeakOver`)은 보이는 값(0.1 dB 단위)으로 견준다 —
+    정규화가 딱 −1 dBTP로 맞춘 파일이 "−1.0 dBTP" 주황으로 보이지 않게. `Fade`는 sin² 곡선이고 겹치면 비율대로 줄인다. API는 `ExportJob.run(..., effects: EngineEffects)`,
     결과 `EngineExportResult.gain_db`·`gain_limited`. Dart는 `FilterKind.normalizePeak`·`normalizeLoudness`·`fade`
     (`isEffect`; 두 정규화는 함께 켜지지 않는다), `FilterSettings.stages()`는 필터만, `effects()`는 이펙트만 돌려준다.
     필터 독의 아코디언 "이펙트" 칸(`EffectsSection`), 기록 설명에는 건 이득("−16 LUFS (+4.2 dB)")을 적는다.

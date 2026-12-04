@@ -935,7 +935,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String normalizeGainLimited(String db) {
-    return '$db dB, peak-limited';
+    return '$db dB, true-peak-limited';
   }
 
   @override
@@ -1621,4 +1621,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get humDetectFailed => 'Could not read the file.';
+
+  @override
+  String get filterLimiterHint =>
+      'Keeps even the peaks between samples (true peak) under the ceiling. −1 dBTP is the usual choice so lossy encoding and playback devices don\'t distort.';
+
+  @override
+  String get normalizeLoudnessHint =>
+      'Stops raising the level once the true peak reaches −1 dBTP. To get louder, tame the peaks first with the compressor or limiter in Filters.';
 }

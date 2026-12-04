@@ -378,7 +378,7 @@ class _BatchScreenState extends State<BatchScreen> {
                 TextSpan(
                   text: '   ${formatLevel(tp, signed: true)} dBTP',
                   style: tabular?.copyWith(
-                    color: tp != null && tp > truePeakCeilingDb
+                    color: truePeakOver(tp)
                         ? const Color(0xFFE67E22)
                         : null,
                   ),

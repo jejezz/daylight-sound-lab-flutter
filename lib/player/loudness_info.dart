@@ -40,6 +40,9 @@ class LoudnessStats {
 /// 트루 피크가 이보다 높으면 경고 색으로 보인다 (EBU R128·스트리밍 권장 −1 dBTP).
 const truePeakCeilingDb = -1.0;
 
+/// 트루 피크가 천장을 넘는가 — 보이는 값(0.1 dB 단위)으로 견준다: "−1.0 dBTP"가 경고 색이면 헷갈린다.
+bool truePeakOver(double? tp) => tp != null && (tp * 10).round() / 10 > truePeakCeilingDb;
+
 /// −18.34 → "−18.3", 0.26 → "+0.3" ([signed]일 때). null은 "—".
 String formatLevel(double? v, {bool signed = false}) {
   if (v == null) return '—';
@@ -190,7 +193,7 @@ class LoudnessBar extends StatelessWidget {
           l10n.loudnessTruePeak,
           '${formatLevel(tp, signed: true)} dBTP',
           l10n.loudnessTruePeakTip(formatLevel(truePeakCeilingDb)),
-          color: tp != null && tp > truePeakCeilingDb ? warn : null,
+          color: truePeakOver(tp) ? warn : null,
         ),
         metric(
           'clips',

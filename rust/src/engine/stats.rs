@@ -85,7 +85,7 @@ impl Analyzer {
             loudness_range: self.meter.loudness_range(),
             sample_peak,
             // 보간값이 원래 샘플보다 낮게 나오는 곳도 있으니 샘플 피크 아래로는 내려가지 않는다.
-            true_peak: self.true_peak.max.max(sample_peak),
+            true_peak: self.true_peak.max().max(sample_peak),
             clips: self.clips.marks,
             clip_count: self.clips.count,
         }
@@ -114,8 +114,11 @@ pub fn measure(path: &Path, start_frame: u64, frames: Option<u64>) -> Result<Sta
     Ok(analyzer.finish())
 }
 
-/// 오버샘플링해 샘플 사이의 봉우리를 잰다.
-struct TruePeak {
+/// 오버샘플링 보간기: 샘플 사이의 값을 만든다 (트루 피크 측정과 트루 피크 리미터가 같이 쓴다).
+///
+/// 위상 p의 보간값은 마지막으로 넣은 프레임이 t일 때 t − 8 + (p + 0.5)/factor 자리, 곧 (t − 8, t − 7) 사이에 있다
+/// ([Interpolator::DELAY]). 할당은 만들 때만 한다 (재생 출력 콜백에서도 돈다).
+pub struct Interpolator {
     factor: usize,
     /// 위상마다 [TAPS]개, 가장 오래된 샘플부터 곱하도록 뒤집어 두었다.
     phases: Vec<[f32; TAPS]>,
@@ -124,11 +127,14 @@ struct TruePeak {
     /// 채널마다 최근 [TAPS]샘플을 두 번씩 적는 고리 (늘 이어진 조각으로 읽는다).
     hist: [[f32; TAPS * 2]; 2],
     pos: usize,
-    max: f32,
 }
 
-impl TruePeak {
-    fn new(rate: u32) -> Self {
+impl Interpolator {
+    /// 보간값이 마지막 프레임보다 늦는 프레임 수: 보간값은 `DELAY` 프레임 전과 그다음 프레임 사이에 있다.
+    pub const DELAY: usize = TAPS / 2;
+
+    /// 48 kHz 이하는 4배, 96 kHz 이하는 2배, 그 위는 1배(보간 없음).
+    pub fn new(rate: u32) -> Self {
         let factor = if rate <= 48_000 {
             4
         } else if rate <= 96_000 {
@@ -159,46 +165,93 @@ impl TruePeak {
             gain = gain.max(c.iter().map(|v| v.abs()).sum());
             phases.push(c);
         }
-        Self { factor, phases, gain, hist: [[0.0; TAPS * 2]; 2], pos: 0, max: 0.0 }
+        Self { factor, phases, gain, hist: [[0.0; TAPS * 2]; 2], pos: 0 }
     }
 
-    fn push(&mut self, stereo: &[f32]) {
+    /// 보간하는가 (1배면 샘플 피크와 같다).
+    pub fn oversamples(&self) -> bool {
+        self.factor > 1
+    }
+
+    /// 한 프레임을 고리에 넣는다. 그 뒤 `hist[ch][pos..pos+TAPS]`가 오래된 것부터 최근 [TAPS]샘플이다.
+    #[inline]
+    pub fn write(&mut self, f: &[f32; 2]) {
+        for (h, &x) in self.hist.iter_mut().zip(f) {
+            h[self.pos] = x;
+            h[self.pos + TAPS] = x;
+        }
+        self.pos = (self.pos + 1) % TAPS;
+    }
+
+    /// 마지막으로 넣은 프레임에서 [back]프레임 전의 샘플 (back < [TAPS]).
+    #[inline]
+    pub fn sample(&self, back: usize) -> [f32; 2] {
+        let i = self.pos + TAPS - 1 - back;
+        [self.hist[0][i], self.hist[1][i]]
+    }
+
+    /// 지금 자리(마지막 프레임에서 [Self::DELAY]와 그 앞 프레임 사이)의 보간값 |값| 최댓값 (두 채널).
+    #[inline]
+    pub fn peak(&self) -> f32 {
+        let mut m = 0f32;
+        for h in &self.hist {
+            let recent = &h[self.pos..self.pos + TAPS];
+            for c in &self.phases {
+                let y: f32 = c.iter().zip(recent).map(|(a, b)| a * b).sum();
+                m = m.max(y.abs());
+            }
+        }
+        m
+    }
+
+    /// 고리에 남은 값의 |값| 최댓값.
+    fn held(&self) -> f32 {
+        self.hist.iter().flat_map(|h| h.iter()).fold(0f32, |m, v| m.max(v.abs()))
+    }
+
+    /// 고리를 비운다.
+    pub fn reset(&mut self) {
+        self.hist = [[0.0; TAPS * 2]; 2];
+        self.pos = 0;
+    }
+}
+
+/// 오버샘플링해 샘플 사이의 봉우리를 잰다.
+pub struct TruePeak {
+    interp: Interpolator,
+    max: f32,
+}
+
+impl TruePeak {
+    pub fn new(rate: u32) -> Self {
+        Self { interp: Interpolator::new(rate), max: 0.0 }
+    }
+
+    /// 지금까지의 트루 피크 (선형). 샘플 피크보다 낮을 수 있다 — 쓰는 쪽이 샘플 피크와 큰 값을 고른다.
+    pub fn max(&self) -> f32 {
+        self.max
+    }
+
+    pub fn push(&mut self, stereo: &[f32]) {
         let pairs = stereo.as_chunks::<2>().0;
-        if self.factor == 1 {
+        if !self.interp.oversamples() {
             for f in pairs {
                 self.max = self.max.max(f[0].abs()).max(f[1].abs());
             }
             return;
         }
         // 이 덩어리에서 나올 수 있는 가장 큰 보간값이 지금 최댓값을 못 넘으면 고리만 채운다.
-        let held = self.hist.iter().flat_map(|h| h.iter()).fold(0f32, |m, v| m.max(v.abs()));
         let incoming = stereo.iter().fold(0f32, |m, v| m.max(v.abs()));
-        if held.max(incoming) * self.gain <= self.max {
+        if self.interp.held().max(incoming) * self.interp.gain <= self.max {
             for f in &pairs[pairs.len().saturating_sub(TAPS)..] {
-                self.write(f);
+                self.interp.write(f);
             }
             return;
         }
         for f in pairs {
-            self.write(f);
-            for ch in 0..2 {
-                let recent = &self.hist[ch][self.pos..self.pos + TAPS];
-                for c in &self.phases {
-                    let y: f32 = c.iter().zip(recent).map(|(a, b)| a * b).sum();
-                    self.max = self.max.max(y.abs());
-                }
-            }
+            self.interp.write(f);
+            self.max = self.max.max(self.interp.peak());
         }
-    }
-
-    /// 한 프레임을 고리에 넣는다. 그 뒤 `hist[ch][pos..pos+TAPS]`가 오래된 것부터 최근 [TAPS]샘플이다.
-    #[inline]
-    fn write(&mut self, f: &[f32; 2]) {
-        for (h, &x) in self.hist.iter_mut().zip(f) {
-            h[self.pos] = x;
-            h[self.pos + TAPS] = x;
-        }
-        self.pos = (self.pos + 1) % TAPS;
     }
 }
 
