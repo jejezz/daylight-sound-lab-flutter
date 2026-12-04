@@ -18,6 +18,7 @@ use flacenc::source::{Context as FlacContext, Fill, FrameBuf};
 use super::denoise::Denoiser;
 use super::filters::{Chain, Stage};
 use super::loudness::{normalize_gain, Fade, Meter, Normalize, Post};
+use super::stats::TruePeak;
 use super::resample::Resampler;
 use super::source::Source;
 use super::timeline::{self, Segment, TimelineReader};
@@ -150,6 +151,7 @@ fn run(
     let (mut gain_db, mut gain_limited, mut fade_total) = (0.0, false, total_in);
     if measure {
         let mut meter = Meter::new(in_rate, mono);
+        let mut true_peak = TruePeak::new(in_rate);
         let mut pre = Pre::new(spec, in_rate, None)?;
         let mut first = open_at(src, spec)?;
         let mut half = |p: f32| progress(p * 0.5);
@@ -158,14 +160,16 @@ fn run(
             let out = pre.process(chunk);
             frames += (out.len() / 2) as u64;
             meter.push(out);
+            true_peak.push(out);
             Ok(())
         })?;
         let tail = pre.finish();
         frames += (tail.len() / 2) as u64;
         meter.push(&tail);
+        true_peak.push(&tail);
         fade_total = Some(frames);
         if let Some(mode) = spec.normalize {
-            (gain_db, gain_limited) = normalize_gain(mode, &meter);
+            (gain_db, gain_limited) = normalize_gain(mode, &meter, true_peak.max());
         }
     }
     let post = Post::new(in_rate, gain_db, spec.fade, fade_total);

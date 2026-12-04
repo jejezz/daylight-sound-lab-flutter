@@ -488,6 +488,38 @@ fn export_normalizes_after_the_filters_and_fades_the_ends() {
     assert!((l + 26.0).abs() < 0.3, "middle reads {l} LUFS");
 }
 
+/// 음량 정규화의 천장은 트루 피크(−1 dBTP)다: 샘플은 −1 dBFS 아래여도 샘플 사이 봉우리가 넘지 않게 덜 올린다.
+#[test]
+fn loudness_normalization_stops_at_minus_one_dbtp() {
+    use super::loudness::Normalize;
+    let rate = 48_000;
+    // 1 kHz(0.15) 사이에 20 ms만 fs/4에서 45° 어긋난 사인(샘플 ±0.212, 봉우리 0.3 — 샘플 사이가 3 dB 높다).
+    let src = write_wav_with("export_tp_src.wav", rate, 2, rate * 2, |n| {
+        let t = n as f64 / rate as f64;
+        let v = if (0.5..0.52).contains(&t) {
+            0.3 * (std::f64::consts::FRAC_PI_2 * n as f64 + std::f64::consts::FRAC_PI_4).sin()
+        } else {
+            0.15 * (std::f64::consts::TAU * 1000.0 * t).sin()
+        };
+        (v * 32767.0) as i16
+    });
+    let dest = exported("export_tp.wav");
+    let mut s = spec(0, None, 32);
+    s.normalize = Some(Normalize::Loudness { target_lufs: -5.0 });
+    let done = export_wav(&src, &dest, s).unwrap();
+    assert!(done.gain_limited);
+    let out = decode_all(&mut Source::open(&dest).unwrap());
+    let stats = {
+        let mut a = super::stats::Analyzer::new(rate, false, 0);
+        a.push(&out);
+        a.finish()
+    };
+    let tp = 20.0 * stats.true_peak.log10();
+    let sp = 20.0 * stats.sample_peak.log10();
+    assert!((tp + 1.0).abs() < 0.05, "true peak {tp} dBTP");
+    assert!((sp + 4.0).abs() < 0.1, "samples stay 3 dB lower: {sp} dBFS");
+}
+
 /// 취소 없이 진행률도 안 받는 내보내기.
 fn export_wav(src: &Path, dest: &Path, spec: super::export::ExportSpec) -> anyhow::Result<super::export::ExportDone> {
     let cancel = std::sync::atomic::AtomicBool::new(false);

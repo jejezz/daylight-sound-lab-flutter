@@ -423,7 +423,7 @@
   "paramFadeOut": "Fade out",
   "presetPodcast": "Podcast",
   "normalizeGain": "{db} dB",
-  "normalizeGainLimited": "{db} dB, peak-limited",
+  "normalizeGainLimited": "{db} dB, true-peak-limited",
   "filterApplying": "Applying… {percent}%",
   "@filterApplying": {
     "placeholders": {
@@ -690,5 +690,7 @@
   "humFound": "Found at {freq}",
   "@humFound": {"placeholders": {"freq": {"type": "String"}}},
   "humNotFound": "No clear hum.",
-  "humDetectFailed": "Could not read the file."
+  "humDetectFailed": "Could not read the file.",
+  "filterLimiterHint": "Keeps even the peaks between samples (true peak) under the ceiling. −1 dBTP is the usual choice so lossy encoding and playback devices don't distort.",
+  "normalizeLoudnessHint": "Stops raising the level once the true peak reaches −1 dBTP. To get louder, tame the peaks first with the compressor or limiter in Filters."
 }

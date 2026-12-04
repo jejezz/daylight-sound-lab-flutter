@@ -15,6 +15,7 @@ use std::collections::VecDeque;
 use std::f64::consts::PI;
 
 use anyhow::{bail, Result};
+use super::stats::Interpolator;
 
 const CHANNELS: usize = 2;
 
@@ -635,10 +636,18 @@ impl Effect for Compressor {
 
 // ───────────────────────────── 리미터 ─────────────────────────────
 
-/// 미리 보기 리미터: 출력이 [ceiling_db]를 넘지 않는 것을 보장한다 (되돌림 없는 하드 천장).
+/// 트루 피크 리미터가 천장보다 이만큼 아래를 겨눈다 (dB).
+const TRUE_PEAK_MARGIN_DB: f64 = 0.01;
+
+/// 미리 보기 트루 피크 리미터: 출력의 트루 피크(샘플 사이 봉우리)가 [ceiling_db] dBTP를 넘지 않게 한다.
 ///
 /// 각 프레임이 천장을 넘지 않게 하는 이득을 구해, 미리 보기 구간의 최솟값 → 같은 길이의 이동 평균으로 부드럽게 줄인다
 /// (이 조합이면 그 프레임에 걸리는 이득이 필요한 값 이하임이 보장된다). 올라올 때는 [release_ms]로 천천히 돌아온다.
+/// 프레임의 크기는 샘플 값과 그 앞뒤 샘플 사이의 보간값(`stats.rs`의 [Interpolator], 트루 피크 측정과 같은 4배·2배
+/// 오버샘플링) 가운데 큰 값이다. 보간값은 [Interpolator::DELAY]프레임 늦게 나오므로 그만큼 신호를 더 늦춰 맞춘다.
+/// 이득은 미리 보기 길이(5 ms)에 걸쳐 바뀌므로 보간 필터 폭(±8프레임) 안에서는 거의 일정하지만, 다시 재면 천장을
+/// 0.001 dB쯤 넘을 수 있어 [TRUE_PEAK_MARGIN_DB]만큼 아래를 겨눈다 (출력이 천장을 넘지 않는다 — 테스트).
+/// 96 kHz를 넘으면 보간하지 않는다(샘플 피크 = 트루 피크로 잰다).
 pub struct Limiter {
     ceiling: f64,
     n: usize,
@@ -652,6 +661,9 @@ pub struct Limiter {
     t: u64,
     /// 릴리스를 거친 마지막 이득.
     last: f64,
+    interp: Interpolator,
+    /// 앞 프레임과 그 앞 사이의 보간값 크기.
+    prev_between: f32,
 }
 
 impl Limiter {
@@ -665,7 +677,7 @@ impl Limiter {
         }
         let n = ((lookahead_ms as f64 / 1000.0 * rate as f64).round() as usize).max(2);
         let mut l = Self {
-            ceiling: db_to_lin(ceiling_db as f64),
+            ceiling: db_to_lin(ceiling_db as f64 - TRUE_PEAK_MARGIN_DB),
             n,
             release: time_coeff(release_ms, rate),
             // 처리 중에는 길이가 n+1을 넘지 않는다: 미리 자리를 잡아 재생 콜백에서 할당하지 않게 한다.
@@ -675,18 +687,27 @@ impl Limiter {
             sum: 0.0,
             t: 0,
             last: 1.0,
+            interp: Interpolator::new(rate),
+            prev_between: 0.0,
         };
         l.reset();
         Ok(l)
+    }
+
+    /// 보간값을 기다리느라 더 늦추는 프레임 수.
+    fn lag(&self) -> usize {
+        if self.interp.oversamples() { Interpolator::DELAY } else { 0 }
     }
 }
 
 impl Effect for Limiter {
     fn latency(&self) -> usize {
-        self.n - 1
+        self.n - 1 + self.lag()
     }
 
     fn reset(&mut self) {
+        self.interp.reset();
+        self.prev_between = 0.0;
         // 자리를 다시 잡지 않는다 (재생 출력 콜백에서도 부른다 — 할당 없음).
         self.delay.clear();
         self.delay.extend(std::iter::repeat_n([0.0; CHANNELS], self.n - 1));
@@ -700,7 +721,17 @@ impl Effect for Limiter {
 
     fn process(&mut self, buf: &mut [f32]) {
         for frame in buf.as_chunks_mut::<CHANNELS>().0 {
-            let peak = frame[0].abs().max(frame[1].abs()) as f64;
+            // 보간하면 [Interpolator::DELAY]프레임 전 샘플을 다룬다: 그 앞뒤 사이의 보간값이 이제 다 나왔다.
+            let (x, peak) = if self.interp.oversamples() {
+                self.interp.write(&[frame[0], frame[1]]);
+                let x = self.interp.sample(Interpolator::DELAY);
+                let between = self.interp.peak();
+                let p = x[0].abs().max(x[1].abs()).max(between).max(self.prev_between);
+                self.prev_between = between;
+                (x, p as f64)
+            } else {
+                ([frame[0], frame[1]], frame[0].abs().max(frame[1].abs()) as f64)
+            };
             let target = if peak > self.ceiling { self.ceiling / peak } else { 1.0 };
             // 최근 n개 이득의 최솟값.
             while self.min_q.back().is_some_and(|&(_, g)| g >= target) {
@@ -719,7 +750,7 @@ impl Effect for Limiter {
             self.last = if avg < self.last { avg } else { self.release * self.last + (1.0 - self.release) * avg };
             let gain = self.last as f32;
 
-            self.delay.push_back([frame[0], frame[1]]);
+            self.delay.push_back(x);
             let out = self.delay.pop_front().unwrap_or([0.0; CHANNELS]);
             frame[0] = out[0] * gain;
             frame[1] = out[1] * gain;
@@ -1104,6 +1135,60 @@ mod tests {
         assert!(max > ceiling * 0.9, "should still reach near the ceiling: {max}");
     }
 
+    /// 트루 피크 (dB, 샘플 피크와 큰 값).
+    fn true_peak_db(buf: &[f32], rate: u32) -> f32 {
+        let mut tp = super::super::stats::TruePeak::new(rate);
+        tp.push(buf);
+        let sample = buf.iter().fold(0f32, |m, x| m.max(x.abs()));
+        20.0 * tp.max().max(sample).log10()
+    }
+
+    #[test]
+    fn limiter_keeps_the_true_peak_under_the_ceiling_between_samples() {
+        for rate in [44_100u32, 48_000, 96_000] {
+            // 나이퀴스트 절반(fs/4)에서 45° 어긋난 사인: 샘플은 봉우리의 0.707배라 샘플 사이가 3 dB 높다.
+            let tone = |amp: f32, secs: f32| -> Vec<f32> {
+                let n = (secs * rate as f32) as usize;
+                (0..n)
+                    .flat_map(|i| {
+                        let v = amp * (std::f32::consts::FRAC_PI_2 * i as f32 + std::f32::consts::FRAC_PI_4).sin();
+                        [v, -v]
+                    })
+                    .collect()
+            };
+            let mut buf = tone(0.1, 0.2);
+            buf.extend(tone(1.0, 0.3)); // 샘플 피크 −3 dBFS, 트루 피크 0 dBTP
+            // 넓은 대역 잡음 폭발도: 샘플 사이 봉우리가 아무 데나 생긴다.
+            let mut seed = 0x2545_f491u32;
+            for _ in 0..(rate as usize / 5) {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                let v = (seed as f32 / u32::MAX as f32 * 2.0 - 1.0) * 1.4;
+                buf.extend([v, v * 0.8]);
+            }
+            buf.extend(tone(0.1, 0.2));
+            assert!(true_peak_db(&buf, rate) > 0.0);
+
+            let out = Chain::new(rate, &[Stage::Limiter { ceiling_db: -1.0, release_ms: 80.0 }])
+                .unwrap()
+                .process_offline(&buf);
+            assert_eq!(out.len(), buf.len());
+            let tp = true_peak_db(&out, rate);
+            assert!(tp <= -1.0, "{rate}: true peak {tp} dBTP");
+            assert!(tp > -1.5, "{rate}: still reaches near the ceiling: {tp}");
+            // 샘플 피크만 보면 −3 dBFS라 줄이지 않았을 사인도 트루 피크로 −1 dBTP에 맞춰 줄었다.
+            // (96 kHz는 2배 오버샘플링이라 보간 자리가 사인 봉우리(샘플 한가운데)를 비껴간다 — 측정도 같은 값을 본다.)
+            if rate > 48_000 {
+                continue;
+            }
+            let start = (0.35 * rate as f32) as usize * 2;
+            let sine = &out[start..start + 2000];
+            let peak = sine.iter().fold(0f32, |m, x| m.max(x.abs()));
+            assert!((20.0 * peak.log10() + 4.0).abs() < 0.2, "{rate}: sine samples at {}", 20.0 * peak.log10());
+        }
+    }
+
     #[test]
     fn limiter_leaves_quiet_audio_untouched_apart_from_the_delay() {
         let mut lim = Limiter::new(RATE, -1.0, 80.0, 5.0).unwrap();
@@ -1142,7 +1227,8 @@ mod tests {
             Stage::Limiter { ceiling_db: -1.0, release_ms: 100.0 },
         ];
         let mut chain = Chain::new(RATE, &stages).unwrap();
-        assert_eq!(chain.latency(), (0.005 * RATE as f64).round() as usize - 1);
+        // 미리 보기 5 ms + 트루 피크 보간을 기다리는 프레임.
+        assert_eq!(chain.latency(), (0.005 * RATE as f64).round() as usize - 1 + Interpolator::DELAY);
         // 낮은 웅웅거림(40 Hz)과 말소리 대역(1 kHz)을 섞은 입력.
         let hum = sine(40.0, 0.4, 1.0);
         let voice = sine(1000.0, 0.2, 1.0);
