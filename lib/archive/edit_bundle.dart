@@ -79,6 +79,7 @@ class BundleEdit {
     required this.entry,
     this.settings,
     this.noiseStrength,
+    this.timeline,
   });
 
   final int number;
@@ -87,6 +88,9 @@ class BundleEdit {
   /// 보관함에 적힌 그대로의 필터 설정 JSON.
   final String? settings;
   final double? noiseStrength;
+
+  /// 보관함에 적힌 그대로의 구간 편집 JSON (없으면 원본 전체). 판 1에 나중에 더한 필드라 옛 앱은 읽지 않고 넘긴다.
+  final String? timeline;
 
   /// 만든 때 (ms). 같은 묶음을 두 번 가져와도 겹치지 않게 크기와 함께 같은 칸인지 가린다.
   final int created;
@@ -98,6 +102,7 @@ class BundleEdit {
     'label': label,
     'settings': settings,
     'noiseStrength': noiseStrength,
+    if (timeline != null) 'timeline': timeline,
     'created': created,
     'bytes': bytes,
     'entry': entry,
@@ -106,11 +111,13 @@ class BundleEdit {
   factory BundleEdit.fromJson(Object? j) {
     if (j is! Map) throw const BundleException('broken manifest');
     final number = j['number'], label = j['label'], created = j['created'], bytes = j['bytes'], entry = j['entry'];
-    final settings = j['settings'], noise = j['noiseStrength'];
+    final settings = j['settings'], noise = j['noiseStrength'], timeline = j['timeline'];
     if (number is! int || label is! String || created is! int || bytes is! int || entry is! String) {
       throw const BundleException('broken manifest');
     }
-    if ((settings != null && settings is! String) || (noise != null && noise is! num)) throw const BundleException('broken manifest');
+    if ((settings != null && settings is! String) || (noise != null && noise is! num) || (timeline != null && timeline is! String)) {
+      throw const BundleException('broken manifest');
+    }
     return BundleEdit(
       number: number,
       label: label,
@@ -119,6 +126,7 @@ class BundleEdit {
       entry: entry,
       settings: settings as String?,
       noiseStrength: (noise as num?)?.toDouble(),
+      timeline: timeline as String?,
     );
   }
 }

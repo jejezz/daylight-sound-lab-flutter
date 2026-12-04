@@ -13,6 +13,7 @@ pub mod record;
 mod resample;
 mod source;
 pub mod spectrogram;
+pub mod timeline;
 pub mod waveform;
 pub mod zero_cross;
 

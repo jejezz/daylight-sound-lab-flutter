@@ -454,7 +454,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get playerShortcutsHint =>
-      'Space 재생·일시정지  ·  ←/→ 5초 이동  ·  Home 처음으로  ·  Esc 돌아가기';
+      'Space 재생·일시정지  ·  ←/→ 5초 이동  ·  Home 처음으로  ·  Delete 선택 구간 잘라내기  ·  Esc 돌아가기';
 
   @override
   String get playerWaveform => '파형 — 눌러서 그 위치로 이동';
@@ -1152,4 +1152,70 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tabList => '열린 탭 목록';
+
+  @override
+  String get editMenu => '구간 편집';
+
+  @override
+  String get editCut => '잘라내기';
+
+  @override
+  String get editKeep => '선택 구간만 남기기';
+
+  @override
+  String get editSilence => '무음으로 바꾸기';
+
+  @override
+  String get editInsertSilence => '무음 넣기…';
+
+  @override
+  String editCutLabel(String range) {
+    return '잘라내기 $range';
+  }
+
+  @override
+  String editKeepLabel(String range) {
+    return '남기기 $range';
+  }
+
+  @override
+  String editSilenceLabel(String range) {
+    return '무음으로 $range';
+  }
+
+  @override
+  String editInsertLabel(String at, String seconds) {
+    return '무음 넣기 $at ($seconds초)';
+  }
+
+  @override
+  String editTimelineCount(int n) {
+    return '구간 편집 $n번';
+  }
+
+  @override
+  String get editNothingLeft => '모두 잘라 내면 남는 소리가 없어요';
+
+  @override
+  String get editBusy => '반영하는 동안에는 편집할 수 없어요';
+
+  @override
+  String get insertSilenceTitle => '무음 넣기';
+
+  @override
+  String insertSilenceBody(String at) {
+    return '$at 위치에 넣을 무음 길이';
+  }
+
+  @override
+  String get insertSilenceSeconds => '초';
+
+  @override
+  String get insertSilenceInvalid => '0.01–600초 사이로 적어 주세요';
+
+  @override
+  String get insertSilenceConfirm => '넣기';
+
+  @override
+  String get previewBaseMaking => '편집한 구간으로 미리듣기를 준비하는 중…';
 }

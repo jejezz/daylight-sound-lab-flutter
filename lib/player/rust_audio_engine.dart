@@ -7,6 +7,7 @@ import '../src/rust/frb_generated.dart';
 import 'audio_engine.dart';
 import 'filter_model.dart';
 import 'spectrogram.dart';
+import 'timeline.dart';
 import 'waveform.dart';
 
 /// Rust 엔진(`rust/src/api/player.rs`: symphonia 디코딩 → rubato 리샘플 → cpal 출력)을 [AudioEngine]으로 감싼다.
@@ -177,6 +178,7 @@ class RustAudioEngine implements AudioEngine {
     double strength = 0.5,
     List<FilterStage> filters = const [],
     List<FilterStage> effects = const [],
+    Timeline? timeline,
   }) {
     final job = rust.ExportJob();
     final task = ExportTask(onCancel: job.cancel);
@@ -196,6 +198,15 @@ class RustAudioEngine implements AudioEngine {
           strength: strength,
           filters: [for (final f in filters) _toEngineStage(f)],
           effects: _toEngineEffects(effects),
+          timeline: [
+            if (timeline != null && !timeline.isWhole)
+              for (final s in timeline.segments)
+                rust.EngineSegment(
+                  startFrame: BigInt.from(s.start),
+                  frames: s.length == null ? null : BigInt.from(s.length!),
+                  silence: s.silence,
+                ),
+          ],
         )
         .listen(
           (e) {

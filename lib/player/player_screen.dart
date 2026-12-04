@@ -20,10 +20,12 @@ import 'export_dialog.dart';
 import 'filter_model.dart';
 import 'filter_panel.dart';
 import 'history_panel.dart';
+import 'segment_edit.dart';
 import 'selection.dart';
 import 'spectrogram.dart';
 import 'spectrogram_options.dart';
 import 'spectrogram_view.dart';
+import 'timeline.dart';
 import 'user_presets.dart';
 import 'view_range.dart';
 import 'waveform.dart';
@@ -218,6 +220,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Directory? _workDir;
   int _editSerial = 0;
 
+  /// 구간을 편집한 칸에서 미리듣기를 켤 때 쓰는 "원본 + 구간 목록"만 건 사본 (필터 없음, 임시 폴더). 미리듣기는 이 위에 독의 설정을 건다.
+  final _bases = <Timeline, String>{};
+
   /// 제목줄의 메모리(RSS)와 작업 사본 디스크의 남은 공간. [memoryInterval]마다 읽는다.
   Timer? _memoryTimer;
   int _rss = 0, _peakRss = 0, _freeDisk = 0;
@@ -289,6 +294,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       noise: noise,
       strength: _noiseStrength,
       settings: _filters.snapshot('', noise: noise != null),
+      timeline: _history.current.timeline,
     );
   }
 
@@ -311,7 +317,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       });
     }
 
-    if (!on && stages.isEmpty && effects.isEmpty) {
+    if (!on && stages.isEmpty && effects.isEmpty && (entry.timeline?.isWhole ?? true)) {
       // 노이즈 억제만 있던 칸을 끄면 원본과 같은 소리라 만들 것이 없다.
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).filterApplyNone)));
       return revert();
@@ -326,6 +332,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       noise: noise,
       strength: _noiseStrength,
       settings: settings,
+      timeline: entry.timeline,
     );
     if (!made) revert();
   }
@@ -357,7 +364,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  /// 원본에 설정 한 벌을 구워 변경본을 만든다. [replace]를 주면 그 칸을 바꾸고(번호 그대로), 아니면 맨 뒤에 붙인다.
+  /// 원본에 구간 목록([timeline])과 설정 한 벌을 구워 변경본을 만든다. [replace]를 주면 그 칸을 바꾸고(번호 그대로),
+  /// 아니면 맨 뒤에 붙인다. 기록 설명은 [describe]가 있으면 그것, 없으면 필터 설정에서 만든다.
   /// 만든 칸으로 가며, 만들었으면 true.
   Future<bool> _bake({
     EditEntry? replace,
@@ -365,8 +373,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     required List<FilterStage> effects,
     required NoiseProfile? noise,
     required double strength,
-    required FilterPreset settings,
+    required FilterPreset? settings,
+    Timeline? timeline,
+    String Function(ExportResult)? describe,
+    Duration? seekTo,
   }) async {
+    if (timeline != null && timeline.isWhole) timeline = null;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     void say(String m) => messenger.showSnackBar(SnackBar(content: Text(m)));
@@ -399,6 +411,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       strength: strength,
       filters: stages,
       effects: effects,
+      timeline: timeline,
     );
     setState(() => _applyTask = task);
     final ExportResult result;
@@ -418,7 +431,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return false;
     }
     if (!mounted) return false;
-    final label = _editLabel(l10n, [...stages, ...effects], noise != null, strength, result);
+    final label = describe != null
+        ? describe(result)
+        : [
+            if (timeline != null) l10n.editTimelineCount(timeline.edits),
+            _editLabel(l10n, [...stages, ...effects], noise != null, strength, result),
+          ].where((s) => s.isNotEmpty).join(', ');
     final file = File(dest);
     final made = EditEntry(
       path: dest,
@@ -426,6 +444,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       label: label,
       settings: settings,
       noiseStrength: noise != null ? strength : null,
+      timeline: timeline,
     );
     if (replace != null && _history.entries.contains(replace)) {
       _history.replace(replace, made);
@@ -441,6 +460,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       bytes: made.bytes,
       settings: settings,
       noiseStrength: made.noiseStrength,
+      timeline: timeline,
     );
     if (replace != null) _removeEditFile(replace);
     // 보관함 용량 상한을 넘으면 오래된 다른 원본의 기록부터 지운다 (지금 파일의 기록은 남긴다).
@@ -456,7 +476,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _noiseOn = made.noiseBaked;
     });
     say(replace != null ? l10n.noiseRebuilt(made.number) : l10n.filterApplied(made.number));
-    await _switchSession();
+    await _switchSession(seekTo: seekTo);
     return true;
   }
 
@@ -466,6 +486,110 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (archived != null) return archived;
     final dir = _workDir ??= Directory.systemTemp.createTempSync('daylight-sound-lab-');
     return p.join(dir.path, 'edit-${++_editSerial}.wav');
+  }
+
+  /// 미리듣기용 "원본 + 구간 목록" 사본을 임시 폴더에 만든다 (필터·노이즈 억제 없음; 진행률은 [지금 반영] 자리에 보인다).
+  /// 만들지 못하면 알리고 null.
+  Future<String?> _makeBase(Timeline timeline) async {
+    if (_applyTask != null) return null;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final String dest;
+    try {
+      final dir = _workDir ??= Directory.systemTemp.createTempSync('daylight-sound-lab-');
+      dest = p.join(dir.path, 'base-${++_editSerial}.wav');
+    } on FileSystemException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.filterPreviewFailed(e.message))));
+      return null;
+    }
+    final task = widget.engine.exportAudio(
+      widget.path,
+      dest,
+      format: ExportFormat.wav,
+      startSec: 0,
+      spanSec: 0,
+      bits: 32,
+      timeline: timeline,
+    );
+    setState(() => _applyTask = task);
+    messenger.showSnackBar(SnackBar(content: Text(l10n.previewBaseMaking)));
+    try {
+      await task.result;
+      return dest;
+    } on ExportCancelled {
+      return null;
+    } on AudioOpenException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.filterPreviewFailed(e.message))));
+      return null;
+    } finally {
+      if (mounted) setState(() => _applyTask = null);
+    }
+  }
+
+  /// 구간 편집: 지금 칸의 시간으로 고른 구간을 원본 프레임으로 바꿔 새 구간 목록을 만들고, 지금 칸의 필터 설정
+  /// (노이즈 억제 포함) 그대로 원본에서 새 변경본을 만든다. 원본과 앞 칸들은 그대로 남는다.
+  Future<void> _editSegments(SegmentEdit op) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final session = _session, d = _duration;
+    if (session == null || d == null || d.inMicroseconds <= 0 || _noiseMeasuring) return;
+    if (_applyTask != null) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.editBusy)));
+      return;
+    }
+    if (op.needsSelection && _selection.isEmpty) return;
+    final rate = session.info.sampleRate;
+    final secs = d.inMicroseconds / 1e6;
+    int frameAt(double sec) => (sec * rate).round();
+    final aSec = _selection.isEmpty ? _status.position.inMicroseconds / 1e6 : _selection.start * secs;
+    final bSec = _selection.end * secs;
+    String time(double sec) => formatTick(sec, 0.001);
+    final range = '${time(aSec)}–${time(bSec)}';
+    final entry = _history.current;
+    final before = entry.timeline ?? Timeline.whole;
+    Timeline after;
+    String opLabel;
+    var landAt = aSec;
+    try {
+      switch (op) {
+        case SegmentEdit.cut:
+          after = before.cut(frameAt(aSec), frameAt(bSec));
+          opLabel = l10n.editCutLabel(range);
+        case SegmentEdit.keep:
+          after = before.keep(frameAt(aSec), frameAt(bSec));
+          opLabel = l10n.editKeepLabel(range);
+          landAt = 0;
+        case SegmentEdit.silence:
+          after = before.silence(frameAt(aSec), frameAt(bSec));
+          opLabel = l10n.editSilenceLabel(range);
+        case SegmentEdit.insertSilence:
+          final len = await showInsertSilenceDialog(context, at: time(aSec));
+          if (len == null || !mounted || !identical(entry, _history.current)) return;
+          after = before.insertSilence(frameAt(aSec), frameAt(len).clamp(1, 1 << 40));
+          opLabel = l10n.editInsertLabel(time(aSec), len.toStringAsFixed(2));
+      }
+    } on StateError {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.editNothingLeft)));
+      return;
+    }
+    // 지금 칸의 필터 설정을 그대로 다시 건다 (원본이면 없음).
+    final recipe = FilterSettings();
+    if (entry.settings != null) recipe.applyPreset(entry.settings!);
+    final stages = recipe.stages(), effects = recipe.effects();
+    recipe.dispose();
+    final noise = entry.noiseBaked ? await _originalNoiseProfile() : null;
+    if (!mounted || !identical(entry, _history.current) || (entry.noiseBaked && noise == null)) return;
+    final made = await _bake(
+      stages: stages,
+      effects: effects,
+      noise: noise,
+      strength: entry.noiseStrength ?? _noiseStrength,
+      settings: entry.settings,
+      timeline: after,
+      describe: (_) => entry.isOriginal ? opLabel : '$opLabel, ${entry.label}',
+      seekTo: Duration(microseconds: (landAt * 1e6).round()),
+    );
+    if (made) _selection.clear();
   }
 
   /// 버리거나 지운 변경본의 파일과 보관함 기록을 지운다.
@@ -486,7 +610,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (archived.isEmpty) return 0;
     _history.restore([
       for (final a in archived)
-        EditEntry(path: a.path, bytes: a.bytes, label: a.label, settings: a.settings, noiseStrength: a.noiseStrength)..number = a.number,
+        EditEntry(
+          path: a.path,
+          bytes: a.bytes,
+          label: a.label,
+          settings: a.settings,
+          noiseStrength: a.noiseStrength,
+          timeline: a.timeline,
+        )..number = a.number,
     ]);
     final last = _history.current;
     if (last.settings != null) _filters.applyPreset(last.settings!);
@@ -567,7 +698,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// 들을 파일([_playPath])로 재생 세션을 바꾼다. 위치·재생 여부·음량·반복은 이어 가고, 파형·스펙트로그램은 칸에 남겨 둔 것을 쓴다.
   /// 원본을 들으면 필터 독의 설정을 재생에 건다 (미리듣기의 필터, 켜져 있으면 노이즈 억제). 변경본은 구운 그대로 듣는다.
-  Future<void> _switchSession() async {
+  Future<void> _switchSession({Duration? seekTo}) async {
     final entry = _history.current;
     final path = _playPath;
     final pos = _status.position, playing = _status.playing;
@@ -585,6 +716,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
     final old = _session;
+    // 구간 편집으로 길이가 바뀌었으면 보는 범위·선택은 옛 길이의 비율이라 버린다.
+    final lengthChanged = next.info.duration != null && next.info.duration != old?.info.duration;
+    final oldView = lengthChanged ? _view : null;
+    if (lengthChanged) {
+      _view = null;
+      _selection.clear();
+      // 옛 범위를 듣던 위젯이 이번 그리기에서 떨어져 나간 뒤에 버린다.
+      if (oldView != null) WidgetsBinding.instance.addPostFrameCallback((_) => oldView.dispose());
+    }
     setState(() {
       _session = next;
       _sessionPath = path;
@@ -599,7 +739,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _previewSent = false;
     _pushPreview(); // 새 세션에는 필터가 없다: 미리듣기가 켜져 있으면 다시 건다.
     next.setVolume(_volume);
-    if (pos > Duration.zero) next.seek(pos);
+    final at = seekTo ?? pos;
+    if (at > Duration.zero) next.seek(at);
     _loopApplied = null;
     _syncLoop();
     if (playing) next.play();
@@ -610,15 +751,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// 재생 세션이 여는 파일: 원본을 고른 때와 미리듣기 중에는 원본(독의 설정을 재생에 건다), 아니면 고른 변경본.
-  String get _playPath => _noiseBaked ? _history.current.path : widget.path;
+  /// 구간을 편집한 칸이면 원본 대신 "원본 + 그 구간 목록" 사본([_bases])이다 — 시간 축이 화면과 맞아야 한다.
+  String get _playPath {
+    if (_noiseBaked) return _history.current.path;
+    final t = _history.current.timeline;
+    if (t == null || t.isWhole) return widget.path;
+    return _bases[t] ?? _history.current.path;
+  }
 
   /// 지금 고른 변경본을 구운 그대로 듣고 있다. 이때 노이즈 억제 조작은 재생에 걸지 않고 그 칸을 원본에서 다시 만든다.
   bool get _noiseBaked => !_preview && !_history.current.isOriginal;
 
   /// 필터 미리듣기를 켜거나 끈다. 켜면 필터 독의 값이 바뀔 때마다 재생에 곧바로 걸린다 ([_pushPreview]).
   /// 미리듣기는 원본에 독의 설정을 거는 것이라, 변경본을 보고 있으면 원본으로 바꿔 듣고 끄면 그 변경본으로 돌아온다.
-  void _setPreview(bool on) {
+  Future<void> _setPreview(bool on) async {
     if (on == _preview) return;
+    final t = _history.current.timeline;
+    if (on && t != null && !t.isWhole && !_bases.containsKey(t)) {
+      final entry = _history.current;
+      final made = await _makeBase(t);
+      if (!mounted || made == null || !identical(entry, _history.current)) return;
+      _bases[t] = made;
+    }
+    if (!mounted) return;
     setState(() => _preview = on);
     if (_sessionPath != _playPath) {
       unawaited(_switchSession());
@@ -943,7 +1098,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final d = _duration;
     if (_selection.isEmpty || d == null || _noiseMeasuring || _applyTask != null) return;
     final secs = d.inMicroseconds / 1e6;
-    final from = _selection.start * secs, span = _selection.length * secs;
+    var from = _selection.start * secs, span = _selection.length * secs;
+    // 구간을 편집한 칸이면 고른 곳을 원본 위치로 바꾼다 (여러 조각에 걸치면 가장 긴 조각).
+    final t = _history.current.timeline;
+    final rate = _session?.info.sampleRate ?? 0;
+    if (t != null && !t.isWhole && rate > 0) {
+      final piece = t.longestSourceIn((from * rate).round(), ((from + span) * rate).round());
+      if (piece == null) {
+        setState(() => _noiseRangeFailed = true);
+        return;
+      }
+      from = piece.start / rate;
+      span = (piece.end - piece.start) / rate;
+    }
     _accordion.open('filters');
     setState(() {
       _setDock(left: false, open: true); // 노이즈 억제는 필터 독에 있다
@@ -1086,6 +1253,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
         const SingleActivator(LogicalKeyboardKey.arrowRight): () => _seek(_status.position + _step),
         const SingleActivator(LogicalKeyboardKey.home): () => _seek(Duration.zero),
         const SingleActivator(LogicalKeyboardKey.escape): _back,
+        const SingleActivator(LogicalKeyboardKey.delete): () {
+          if (!_selection.isEmpty) _editSegments(SegmentEdit.cut);
+        },
       },
       child: Focus(
         autofocus: true,
@@ -1543,6 +1713,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       onPlay: _playSelection,
                       onUseAsNoise: _useSelectionAsNoise,
                       onToggleSnap: _toggleSnap,
+                      onEdit: _applyTask == null ? _editSegments : null,
                     ),
                   ],
                 ),
@@ -1576,42 +1747,65 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Row(
-          children: [
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: _exportTask == null
-                    ? TextButton.icon(
-                        key: const ValueKey('exportButton'),
-                        icon: const AppIcon(AppIcons.export, size: 18),
-                        label: Text(l10n.playerExport),
-                        onPressed: _export,
-                      )
-                    : _exportProgress(l10n, _exportTask!),
-              ),
-            ),
-            IconButton(tooltip: l10n.playerRestart, icon: const AppIcon(AppIcons.skipBack), onPressed: () => _seek(Duration.zero)),
-            const SizedBox(width: AppSpacing.sm),
-            SizedBox.square(
-              dimension: 56,
-              child: IconButton.filled(
-                key: const ValueKey('playPause'),
-                tooltip: _status.playing ? l10n.playerPause : l10n.playerPlay,
-                iconSize: 28,
-                icon: AppIcon(_status.playing ? AppIcons.pause : AppIcons.play),
-                onPressed: _togglePlay,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            IconButton(tooltip: l10n.playerStop, icon: const AppIcon(AppIcons.stop), onPressed: _stop),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: _VolumeControl(volume: _volume, onChanged: _setVolume),
-              ),
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, controls) {
+            // 양옆 칸이 넉넉해야 [내보내기] 옆에 "구간 편집" 글자까지 들어간다.
+            final wideControls = controls.maxWidth >= 760;
+            return Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: _exportTask == null
+                              ? TextButton.icon(
+                                  key: const ValueKey('exportButton'),
+                                  icon: const AppIcon(AppIcons.export, size: 18),
+                                  label: Text(l10n.playerExport),
+                                  onPressed: _export,
+                                )
+                              : _exportProgress(l10n, _exportTask!),
+                        ),
+                        AnimatedBuilder(
+                          animation: _selection,
+                          builder: (context, _) => SegmentEditMenu(
+                            buttonKey: const ValueKey('segmentEditMenu'),
+                            // 좁은 창에서는 아이콘만 (재생 단추 줄이 넘치지 않게).
+                            label: wideControls,
+                            hasSelection: !_selection.isEmpty,
+                            onEdit: _applyTask == null ? _editSegments : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                IconButton(tooltip: l10n.playerRestart, icon: const AppIcon(AppIcons.skipBack), onPressed: () => _seek(Duration.zero)),
+                const SizedBox(width: AppSpacing.sm),
+                SizedBox.square(
+                  dimension: 56,
+                  child: IconButton.filled(
+                    key: const ValueKey('playPause'),
+                    tooltip: _status.playing ? l10n.playerPause : l10n.playerPlay,
+                    iconSize: 28,
+                    icon: AppIcon(_status.playing ? AppIcons.pause : AppIcons.play),
+                    onPressed: _togglePlay,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                IconButton(tooltip: l10n.playerStop, icon: const AppIcon(AppIcons.stop), onPressed: _stop),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: _VolumeControl(volume: _volume, onChanged: _setVolume),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
         SizedBox(height: expand ? AppSpacing.md : AppSpacing.xl),
         Text(

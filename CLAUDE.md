@@ -85,6 +85,21 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     가변 스트림으로 보고 열지 못한다). `<목적지>.partial`에 쓰고 끝나면 이름을 바꿔 실패·취소해도 반쯤 쓴 파일이나 기존 파일
     손상이 없다. WAV는 4 GiB를 넘으면 오류(RF64 없음). 원본 위에는 덮어쓰지 않는다. MP3·AAC 인코더는 없다(LGPL·특허 — 정적 링크
     규칙상 넣지 않는다).
+  - 구간 편집: 변경본은 **원본 + 구간 목록 + 필터 설정**이다(원본·앞 칸은 그대로, 새 칸이 기록 맨 뒤에 붙는다). 구간 목록은
+    `lib/player/timeline.dart`의 `Timeline`(원본 프레임 `[start, end)` 또는 무음 N프레임의 목록, 끝을 모르는 구간은 맨 뒤에만;
+    `cut`·`keep`·`silence`·`insertSilence`는 **지금 칸의 시간**으로 받아 원본 프레임으로 바꾼다 — 몇 번을 잘라도 엔진은 원본에서
+    한 번에 읽는다; 이어지는 구간·무음은 합친다). 칸에만 두고(`EditEntry.timeline`) 프리셋에는 넣지 않는다(자르기는 그 파일에만
+    맞는다). 보관함 `edits.timeline`(JSON, 스키마 3)·묶음 `manifest.json`의 칸 `timeline`(판 1에 더한 선택 필드).
+    화면: 선택 막대와 조작 줄([내보내기] 옆, 좁으면 아이콘만)의 "구간 편집" 메뉴(`lib/player/segment_edit.dart`) — 잘라내기(Delete)·
+    선택 구간만 남기기·무음으로 바꾸기·무음 넣기…(선택 시작, 없으면 재생 위치; 0.01–600초). 편집하면 **지금 칸의 필터 설정·노이즈
+    억제 그대로** 새 구간 목록으로 원본에서 다시 만들고(`_editSegments` → `_bake`), [지금 반영]·노이즈 다시 만들기는 지금 칸의
+    구간 목록을 지킨다. 길이가 바뀌면 `_switchSession`이 보는 범위(`ViewRange`)와 선택을 버린다. 미리듣기는 원본에 거는 것이라
+    시간 축이 어긋나므로, 구간을 편집한 칸에서 켜면 "원본 + 구간 목록"만 건 사본을 임시 폴더에 한 번 만들어(`_bases`, `_makeBase`)
+    그 위에 독의 설정을 건다. "노이즈로 사용"은 고른 곳을 원본 위치로 바꿔(`longestSourceIn`, 여러 조각이면 가장 긴 것) 원본에서 잰다.
+    엔진 `rust/src/engine/timeline.rs`의 `TimelineReader`가 내보내기 파이프라인 맨 앞(`export.rs`의 `Input`)에서 목록대로 읽는다
+    (API `ExportJob.run(timeline: Vec<EngineSegment>)`, 이때 범위는 늘 전체). 이음매는 5 ms 등전력 크로스페이드(앞 구간을 끝에서 반만큼
+    더, 뒤 구간을 반만큼 앞서 읽어 겹친다 — 길이는 구간 합 그대로, 짧은 구간은 1/4까지), 무음과 맞닿은 쪽은 같은 길이로 줄이고 키운다.
+    파일이 예상보다 짧으면 무음으로 채워 길이를 지킨다.
   - 필터(DSP): `rust/src/engine/filters.rs`. 스테레오 인터리브 f32를 제자리에서 처리하는 `Effect`와 쌓는 `Chain`(`Stage` 목록).
     주파수 제어는 `Biquad`(RBJ cookbook, f64 상태, 채널별 독립): 하이패스·로우패스는 버터워스 2·4·6·8차(12 dB/옥타브×차수/2),
     밴드패스(중심 0 dB)·노치(험 제거)·피킹 EQ(±48 dB). 음량 제어는 `Gain`, `Compressor`(피드포워드, 스테레오 링크, 레벨 검출기

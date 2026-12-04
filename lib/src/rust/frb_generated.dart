@@ -168,6 +168,7 @@ abstract class RustLibApi extends BaseApi {
     required double strength,
     required List<EngineFilterStage> filters,
     required EngineEffects effects,
+    required List<EngineSegment> timeline,
   });
 
   Future<EngineNoiseProfile> crateApiPlayerComputeNoiseProfile({
@@ -991,6 +992,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required double strength,
     required List<EngineFilterStage> filters,
     required EngineEffects effects,
+    required List<EngineSegment> timeline,
   }) {
     final events = RustStreamSink<EngineExportEvent>();
     unawaited(
@@ -1013,6 +1015,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             sse_encode_f_32(strength, serializer);
             sse_encode_list_engine_filter_stage(filters, serializer);
             sse_encode_box_autoadd_engine_effects(effects, serializer);
+            sse_encode_list_engine_segment(timeline, serializer);
             sse_encode_StreamSink_engine_export_event_Sse(events, serializer);
             pdeCallFfi(
               generalizedFrbRustBinding,
@@ -1039,6 +1042,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             strength,
             filters,
             effects,
+            timeline,
             events,
           ],
           apiImpl: this,
@@ -1063,6 +1067,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       "strength",
       "filters",
       "effects",
+      "timeline",
       "events",
     ],
   );
@@ -1560,6 +1565,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BigInt dco_decode_box_autoadd_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_u_64(raw);
+  }
+
+  @protected
   EngineAudioInfo dco_decode_engine_audio_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -1738,6 +1749,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EngineSegment dco_decode_engine_segment(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return EngineSegment(
+      startFrame: dco_decode_u_64(arr[0]),
+      frames: dco_decode_opt_box_autoadd_u_64(arr[1]),
+      silence: dco_decode_bool(arr[2]),
+    );
+  }
+
+  @protected
   EngineSpectrogram dco_decode_engine_spectrogram(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -1837,6 +1861,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<EngineSegment> dco_decode_list_engine_segment(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_engine_segment).toList();
+  }
+
+  @protected
   List<double> dco_decode_list_prim_f_32_loose(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as List<double>;
@@ -1874,6 +1904,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
+  }
+
+  @protected
+  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_64(raw);
   }
 
   @protected
@@ -2067,6 +2103,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_u_32(deserializer));
+  }
+
+  @protected
+  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_64(deserializer));
   }
 
   @protected
@@ -2295,6 +2337,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EngineSegment sse_decode_engine_segment(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_startFrame = sse_decode_u_64(deserializer);
+    var var_frames = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_silence = sse_decode_bool(deserializer);
+    return EngineSegment(
+      startFrame: var_startFrame,
+      frames: var_frames,
+      silence: var_silence,
+    );
+  }
+
+  @protected
   EngineSpectrogram sse_decode_engine_spectrogram(
     SseDeserializer deserializer,
   ) {
@@ -2426,6 +2481,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<EngineSegment> sse_decode_list_engine_segment(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <EngineSegment>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_engine_segment(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<double> sse_decode_list_prim_f_32_loose(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -2476,6 +2545,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_u_32(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_64(deserializer));
     } else {
       return null;
     }
@@ -2696,6 +2776,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self, serializer);
+  }
+
+  @protected
   void sse_encode_engine_audio_info(
     EngineAudioInfo self,
     SseSerializer serializer,
@@ -2865,6 +2951,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_engine_segment(EngineSegment self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.startFrame, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.frames, serializer);
+    sse_encode_bool(self.silence, serializer);
+  }
+
+  @protected
   void sse_encode_engine_spectrogram(
     EngineSpectrogram self,
     SseSerializer serializer,
@@ -2965,6 +3059,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_engine_segment(
+    List<EngineSegment> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_engine_segment(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_prim_f_32_loose(
     List<double> self,
     SseSerializer serializer,
@@ -3026,6 +3132,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_u_32(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_64(self, serializer);
     }
   }
 
@@ -3214,6 +3330,7 @@ class ExportJobImpl extends RustOpaque implements ExportJob {
   /// 파일(또는 [start_sec]부터 [span_sec]초; [span_sec] <= 0이면 끝까지)을 [dest]에 쓴다.
   /// WAV는 [bits] 16·24(정수 PCM)·32(float), FLAC은 16·24. [rate]가 0이면 원본 샘플레이트, 아니면 그 값으로 바꾼다.
   /// [noise_power]가 비어 있지 않으면 재생과 같은 노이즈 감소를 [strength]로 건다. 그 뒤에 [filters]를 차례로 건다.
+  /// [timeline]이 비어 있지 않으면 원본을 그 구간 목록대로 잘라 붙여 읽는다 (이때 범위는 늘 전체다 — [start_sec]·[span_sec]는 0).
   /// 끝나기 전에는 [dest]에 아무것도 쓰지 않는다 (`.partial`에 쓰고 이름을 바꾼다).
   /// 결과는 스트림의 마지막 소식(Done·Cancelled·Failed)으로 온다.
   Stream<EngineExportEvent> run({
@@ -3228,6 +3345,7 @@ class ExportJobImpl extends RustOpaque implements ExportJob {
     required double strength,
     required List<EngineFilterStage> filters,
     required EngineEffects effects,
+    required List<EngineSegment> timeline,
   }) => RustLib.instance.api.crateApiPlayerExportJobRun(
     that: this,
     path: path,
@@ -3241,5 +3359,6 @@ class ExportJobImpl extends RustOpaque implements ExportJob {
     strength: strength,
     filters: filters,
     effects: effects,
+    timeline: timeline,
   );
 }

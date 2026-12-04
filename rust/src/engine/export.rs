@@ -20,6 +20,7 @@ use super::filters::{Chain, Stage};
 use super::loudness::{normalize_gain, Fade, Meter, Normalize, Post};
 use super::resample::Resampler;
 use super::source::Source;
+use super::timeline::{self, Segment, TimelineReader};
 
 /// WAV는 데이터가 4 GiB 미만이어야 한다 (RF64는 쓰지 않는다).
 const MAX_DATA_BYTES: u64 = u32::MAX as u64 - 1024;
@@ -49,6 +50,8 @@ pub struct ExportSpec {
     pub normalize: Option<Normalize>,
     /// 맨 끝의 페이드 인·아웃 (내보내는 범위 기준).
     pub fade: Fade,
+    /// 구간 편집: 원본을 이 목록대로 잘라 붙여 읽는다 (None이면 그대로). 있으면 [start_frame]은 0, [frames]는 None이어야 한다.
+    pub timeline: Option<Vec<Segment>>,
 }
 
 pub struct ExportDone {
@@ -85,6 +88,9 @@ pub fn export(
     match (spec.format, spec.bits) {
         (Format::Wav, 16 | 24 | 32) | (Format::Flac, 16 | 24) => {}
         _ => bail!("unsupported bit depth: {}", spec.bits),
+    }
+    if spec.timeline.is_some() && (spec.start_frame > 0 || spec.frames.is_some()) {
+        bail!("an edited timeline is exported whole");
     }
     if let Some(r) = spec.rate {
         if !(8_000..=384_000).contains(&r) {
@@ -126,18 +132,18 @@ fn run(
     progress: &mut dyn FnMut(f32),
 ) -> Result<ExportDone> {
     let mut source = open_at(src, spec)?;
-    let in_rate = source.info.sample_rate;
+    let info = source.info().clone();
+    let in_rate = info.sample_rate;
     let out_rate = spec.rate.unwrap_or(in_rate);
     // 모노는 모노로, 그 밖은 스테레오로 (디코더가 앞의 두 채널만 준다).
-    let mono = source.info.channels == 1;
+    let mono = info.channels == 1;
     let channels: u16 = if mono { 1 } else { 2 };
-    let total_in = spec
-        .frames
-        .or_else(|| {
-            let all = source.info.duration_ms.map(|ms| ms * in_rate as u64 / 1000)?;
-            Some(all.saturating_sub(spec.start_frame))
-        })
-        .filter(|&t| t > 0);
+    let file_frames = info.duration_ms.map(|ms| ms * in_rate as u64 / 1000);
+    let total_in = match &spec.timeline {
+        Some(t) => timeline::total_frames(t, file_frames),
+        None => spec.frames.or_else(|| Some(file_frames?.saturating_sub(spec.start_frame))),
+    }
+    .filter(|&t| t > 0);
 
     // 정규화(또는 길이를 모르는데 페이드 아웃)면 먼저 한 번 끝까지 처리해 잰다. 진행률은 앞 절반.
     let measure = spec.normalize.is_some() || (spec.fade.out_sec > 0.0 && total_in.is_none());
@@ -200,19 +206,44 @@ fn run(
     Ok(ExportDone { frames, sample_rate: out_rate, channels, bytes, gain_db, gain_limited })
 }
 
-/// 파일을 열어 내보낼 첫 프레임으로 옮긴다.
-fn open_at(src: &Path, spec: &ExportSpec) -> Result<Source> {
+/// 내보낼 소리를 내놓는 쪽: 파일 그대로이거나 구간 목록대로 잘라 붙인 것.
+enum Input {
+    Plain(Source),
+    Edited(TimelineReader),
+}
+
+impl Input {
+    fn info(&self) -> &super::SourceInfo {
+        match self {
+            Input::Plain(s) => &s.info,
+            Input::Edited(t) => t.info(),
+        }
+    }
+
+    fn read_stereo(&mut self, out: &mut Vec<f32>) -> Result<bool> {
+        match self {
+            Input::Plain(s) => s.read_stereo(out),
+            Input::Edited(t) => t.read_stereo(out),
+        }
+    }
+}
+
+/// 파일을 열어 내보낼 첫 프레임으로 옮긴다 (구간 목록이 있으면 그 목록대로 읽는다).
+fn open_at(src: &Path, spec: &ExportSpec) -> Result<Input> {
     let mut source = Source::open(src)?;
+    if let Some(t) = &spec.timeline {
+        return Ok(Input::Edited(TimelineReader::new(source, t.clone())?));
+    }
     if spec.start_frame > 0 {
         source.seek_frame(spec.start_frame)?;
     }
-    Ok(source)
+    Ok(Input::Plain(source))
 }
 
 /// [source]에서 [frames]프레임(None이면 끝까지)을 덩어리로 읽어 [each]에 넘긴다. 읽은 프레임 수를 돌려준다.
 /// [total]을 알면 [progress]에 0..1을 1% 간격으로 알린다. [cancel]이 서면 [Cancelled].
 fn read_range(
-    source: &mut Source,
+    source: &mut Input,
     frames: Option<u64>,
     total: Option<u64>,
     cancel: &AtomicBool,

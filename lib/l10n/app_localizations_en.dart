@@ -466,7 +466,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerShortcutsHint =>
-      'Space play/pause  ·  ←/→ 5 s  ·  Home start  ·  Esc back';
+      'Space play/pause  ·  ←/→ 5 s  ·  Home start  ·  Del cut selection  ·  Esc back';
 
   @override
   String get playerWaveform => 'Waveform — click to jump to that position';
@@ -1190,4 +1190,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tabList => 'Open tabs';
+
+  @override
+  String get editMenu => 'Edit segments';
+
+  @override
+  String get editCut => 'Cut';
+
+  @override
+  String get editKeep => 'Keep only the selection';
+
+  @override
+  String get editSilence => 'Replace with silence';
+
+  @override
+  String get editInsertSilence => 'Insert silence…';
+
+  @override
+  String editCutLabel(String range) {
+    return 'Cut $range';
+  }
+
+  @override
+  String editKeepLabel(String range) {
+    return 'Keep $range';
+  }
+
+  @override
+  String editSilenceLabel(String range) {
+    return 'Silence $range';
+  }
+
+  @override
+  String editInsertLabel(String at, String seconds) {
+    return 'Insert silence at $at ($seconds s)';
+  }
+
+  @override
+  String editTimelineCount(int n) {
+    return '$n segment edits';
+  }
+
+  @override
+  String get editNothingLeft => 'That would leave no sound';
+
+  @override
+  String get editBusy => 'You can\'t edit while a change is being applied';
+
+  @override
+  String get insertSilenceTitle => 'Insert silence';
+
+  @override
+  String insertSilenceBody(String at) {
+    return 'Length of silence to insert at $at';
+  }
+
+  @override
+  String get insertSilenceSeconds => 's';
+
+  @override
+  String get insertSilenceInvalid => 'Enter 0.01–600 seconds';
+
+  @override
+  String get insertSilenceConfirm => 'Insert';
+
+  @override
+  String get previewBaseMaking => 'Preparing the edited timeline for preview…';
 }

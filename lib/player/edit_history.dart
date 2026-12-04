@@ -3,12 +3,13 @@ import 'package:flutter/foundation.dart';
 import 'filter_model.dart';
 
 import 'spectrogram.dart';
+import 'timeline.dart';
 import 'waveform.dart';
 
-/// 변경 기록의 한 칸: 원본이거나, **원본에** 한 벌의 필터 설정(레시피)을 걸어 만든 작업 사본(임시 파일).
-/// 변경본끼리 쌓지 않는다 — 어느 칸이든 원본 + 그 칸의 설정이다 (프리셋으로 다른 파일에 걸어도 같은 결과가 되도록).
+/// 변경 기록의 한 칸: 원본이거나, **원본에** 구간 편집과 한 벌의 필터 설정(레시피)을 걸어 만든 작업 사본(임시 파일).
+/// 변경본끼리 쌓지 않는다 — 어느 칸이든 원본 + 그 칸의 구간 목록 + 설정이다 (프리셋으로 다른 파일에 걸어도 같은 결과가 되도록).
 class EditEntry {
-  EditEntry({required this.path, required this.bytes, this.label, this.settings, this.noiseStrength});
+  EditEntry({required this.path, required this.bytes, this.label, this.settings, this.noiseStrength, this.timeline});
 
   /// 이 칸의 소리 파일. 원본은 사용자의 파일 그대로이고, 변경본은 임시 폴더의 32비트 float WAV다.
   final String path;
@@ -26,6 +27,10 @@ class EditEntry {
 
   /// 노이즈 억제를 함께 구웠다면 그때의 강도.
   final double? noiseStrength;
+
+  /// 이 칸의 구간 편집 (원본의 어느 부분을 어떤 순서로 썼는가). null이면 원본 전체 그대로다.
+  /// 필터 설정과 따로 둔다 — 프리셋은 다른 파일에도 거는 것이고, 자르기는 이 파일에만 맞기 때문이다.
+  final Timeline? timeline;
 
   /// 노이즈 억제가 이 칸의 설정에 들어 있는가.
   bool get noiseBaked => noiseStrength != null;

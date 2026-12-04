@@ -48,5 +48,9 @@
   "effects": "magicWand",
   "record": "record",
   "microphone": "microphone",
-  "home": "house"
+  "home": "house",
+  "editCut": "scissors",
+  "editKeep": "crop",
+  "editSilence": "speakerSimpleSlash",
+  "editInsertSilence": "arrowsOutLineHorizontal"
 }
