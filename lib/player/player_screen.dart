@@ -25,6 +25,7 @@ import 'selection.dart';
 import 'spectrogram.dart';
 import 'spectrogram_options.dart';
 import 'cut_preview.dart';
+import 'loudness_info.dart';
 import 'spectrogram_view.dart';
 import 'timeline.dart';
 import 'user_presets.dart';
@@ -233,6 +234,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.initState();
     _specOptions.addListener(_syncFreqScale);
     _selection.addListener(_syncLoop);
+    _selection.addListener(_measureSelection);
     _filters.addListener(_pushPreview);
     widget.handle?._pause = () {
       _session?.pause();
@@ -708,14 +710,93 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (p == null || i < 0 || i >= p.cuts.length) return;
     setState(() => _cutIndex = i);
     final (a, b) = p.fractions[i];
-    final total = p.totalSec;
-    if (view != null && total > 0) {
-      // 앞뒤 2초씩 함께 보이도록: 자를 곳이 화면의 2%보다 좁으면 그만큼 확대한다.
-      final want = ((b - a) + 4 / total).clamp(0.0, 1.0);
+    _reveal(view, a, b, p.totalSec, around: 2);
+  }
+
+  /// 파일 비율 [a]..[b]가 화면에 보이게 옮기고(화면의 2%보다 좁으면 앞뒤 [around]초가 보이게 확대), 1초 앞부터 듣도록 재생 위치를 옮긴다.
+  void _reveal(ViewRange? view, double a, double b, double totalSec, {required double around}) {
+    if (view != null && totalSec > 0) {
+      final want = ((b - a) + 2 * around / totalSec).clamp(0.0, 1.0);
       if (b - a < view.span * 0.02 && want < view.span) view.zoomTime(view.span / want);
       if (!view.contains(a) || !view.contains(b)) view.centerOn((a + b) / 2);
     }
-    _seekFraction(((a * total - 1) / total).clamp(0.0, 1.0));
+    if (totalSec > 0) _seekFraction(((a * totalSec - 1) / totalSec).clamp(0.0, 1.0));
+  }
+
+  /// 음량 줄을 보인다 (파형 머리줄의 단추).
+  bool _showLoudness = true;
+
+  /// 선택 구간을 잰 음량 정보. [_selTarget]은 재고 있거나 잰 파일·구간 (같으면 다시 재지 않는다).
+  LoudnessStats? _selLoudness;
+  ({String path, double start, double end})? _selTarget;
+  bool _selMeasuring = false;
+  Timer? _selDebounce;
+  int _selSerial = 0;
+
+  /// 음량 줄에서 지금 보고 있는 클립.
+  int? _clipIndex;
+
+  /// 파형 위 클립 표시 (파일 전체 값의 클립을 비율로 바꾼 것; 같은 값이면 다시 만들지 않는다).
+  List<double>? _clipFractions;
+  LoudnessStats? _clipFractionsFor;
+
+  List<double>? _clipMarks(LoudnessStats? s) {
+    if (s == null || s.clips.isEmpty || s.frames <= 0) return null;
+    if (!identical(s, _clipFractionsFor)) {
+      _clipFractionsFor = s;
+      _clipFractions = [for (final (a, _) in s.clips) a / s.frames];
+    }
+    return _clipFractions;
+  }
+
+  /// 음량 줄에 보일 값: 선택이 있으면 그 구간, 없으면 파일 전체 (파형과 함께 잰 값).
+  LoudnessStats? get _shownLoudness => _selection.isEmpty ? _waveform?.loudness : _selLoudness;
+
+  /// 선택(또는 칸)이 바뀌었다: 옛 값을 버리고 손을 뗀 뒤 300 ms에 그 구간을 지금 칸의 파일에서 잰다 (음량 줄이 보일 때만).
+  void _measureSelection() {
+    final d = _duration;
+    final want = _selection.isEmpty || d == null || !_showLoudness
+        ? null
+        : (path: _workPath, start: _selection.start, end: _selection.end);
+    if (want == _selTarget) return; // 반복·0점 맞춤 단추처럼 구간이 그대로인 알림
+    _selTarget = want;
+    _selDebounce?.cancel();
+    final serial = ++_selSerial;
+    setState(() {
+      _selLoudness = null;
+      _clipIndex = null;
+      _selMeasuring = want != null;
+    });
+    if (want == null || d == null) return;
+    _selDebounce = Timer(const Duration(milliseconds: 300), () async {
+      final secs = d.inMicroseconds / 1e6;
+      LoudnessStats? got;
+      try {
+        got = await widget.engine.measureLoudness(want.path, startSec: want.start * secs, spanSec: (want.end - want.start) * secs);
+      } on AudioOpenException {
+        got = null;
+      }
+      if (!mounted || serial != _selSerial) return;
+      setState(() {
+        _selMeasuring = false;
+        _selLoudness = got;
+      });
+    });
+  }
+
+  void _toggleLoudness() {
+    setState(() => _showLoudness = !_showLoudness);
+    _measureSelection();
+  }
+
+  /// [i]번째 클립(음량 줄에 보이는 값의)으로 간다.
+  void _goToClip(int i) {
+    final s = _shownLoudness, d = _duration;
+    if (s == null || d == null || i < 0 || i >= s.clips.length) return;
+    setState(() => _clipIndex = i);
+    final secs = d.inMicroseconds / 1e6;
+    final (a, b) = s.clips[i];
+    _reveal(_view, a / s.sampleRate / secs, b / s.sampleRate / secs, secs, around: 0.5);
   }
 
   void _cancelCuts() => setState(() {
@@ -894,7 +975,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _spectrogramPending = entry.spectrogram == null;
       _noiseFailed = false;
       _noiseRangeFailed = false;
+      _clipIndex = null;
     });
+    // 칸이 바뀌면 선택 구간의 음량도 그 칸의 파일에서 다시 잰다.
+    _measureSelection();
     old?.dispose();
     _previewSent = false;
     _pushPreview(); // 새 세션에는 필터가 없다: 미리듣기가 켜져 있으면 다시 건다.
@@ -1348,6 +1432,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (widget.spectrogramOptions == null) _specOptions.dispose();
     _loopDebounce?.cancel();
     _selection.removeListener(_syncLoop);
+    _selection.removeListener(_measureSelection);
+    _selDebounce?.cancel();
     _selection.dispose();
     _poll?.cancel();
     _exportTask?.cancel(); // 화면을 떠나면 내보내기도 멈춘다 (부분 파일은 엔진이 지운다)
@@ -1779,6 +1865,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         actions: [
                           TimeZoomGroup(view: view),
                           AmpZoomGroup(view: view),
+                          IconButton(
+                            key: const ValueKey('loudnessToggle'),
+                            tooltip: l10n.loudnessToggle,
+                            isSelected: _showLoudness,
+                            visualDensity: VisualDensity.compact,
+                            icon: const AppIcon(AppIcons.loudness),
+                            selectedIcon: AppIcon(AppIcons.loudness, color: theme.colorScheme.primary),
+                            onPressed: _toggleLoudness,
+                          ),
                           FollowToggle(follow: _follow, onChanged: (v) => setState(() => _follow = v)),
                         ],
                       ),
@@ -1793,6 +1888,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 child: WaveformView(
                                   key: const ValueKey('waveform'),
                                   cutMarks: _cutsShown?.fractions,
+                                  clipMarks: _showLoudness ? _clipMarks(_waveform!.loudness) : null,
                                   waveform: _waveform!,
                                   view: view,
                                   fraction: (positionMs / maxMs).clamp(0.0, 1.0),
@@ -1867,6 +1963,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     ] else if (_spectrogramPending)
                       fill(SpectrogramPlaceholder(key: const ValueKey('spectrogramPending'), height: expand ? null : 150), 3),
                     inset(TimeScrollbar(view: view)),
+                    if (_showLoudness && hasWave)
+                      AnimatedBuilder(
+                        animation: _selection,
+                        builder: (context, _) => LoudnessBar(
+                          stats: _shownLoudness,
+                          selection: !_selection.isEmpty,
+                          measuring: _selection.isEmpty ? _waveformPending : _selMeasuring,
+                          clipIndex: _clipIndex,
+                          onGoToClip: _goToClip,
+                        ),
+                      ),
                     const SizedBox(height: AppSpacing.sm),
                     if (_cutsShown case final cuts?)
                       CutPreviewBar(

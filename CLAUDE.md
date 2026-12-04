@@ -117,6 +117,17 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     엔진에는 늘 짧은 무음까지(0.01초) 찾게 하고 Dart가 고른다. 자를 것이 없으면 이유를 기능별로 알린다 — 앞뒤 자르기는 "맨 앞·뒤에
     문턱보다 조용한 곳이 없다(중간은 긴 무음 줄이기로)", 줄이기는 "기준 길이 넘게 이어지는 곳이 없다(가장 긴 곳 N초)". 바닥 잡음은
     가장 조용한 10%라 문턱이 그보다 높아도 무음이 맨 앞·뒤에 없거나 말 사이에 짧게 흩어져 있으면 자를 것이 없다.
+  - 음량 정보: `rust/src/engine/stats.rs`의 `Analyzer`(= `loudness.rs`의 `Meter` + 트루 피크 + 클립). **파일 전체 값은 파형을 재는 같은
+    읽기에서 잰다**(`waveform.rs` → `EnginePeaks.loudness` → `Waveform.loudness`, 칸마다 파형과 함께 캐시). 값: 통합 LUFS,
+    순간(0.4 s)·단기(3 s) 최대, LRA(EBU Tech 3342: 100 ms마다 단기 음량, 절대 −70·상대 −20 LU 게이트, 95% − 10%), 샘플 피크,
+    트루 피크(48 kHz 이하 4배·96 kHz 이하 2배 오버샘플링, 위상당 16탭 Blackman sinc; 덩어리의 최댓값 × 필터 |계수| 합이 지금
+    최댓값을 못 넘으면 건너뛴다), 클립(한 채널 |값| ≥ 0.999가 3샘플 넘게, 10 ms 안은 합침; 위치는 파일 프레임, 최대 5000개).
+    선택 구간은 API `measure_loudness(path, start_sec, span_sec)`가 그 구간만 읽는다.
+    화면 `lib/player/loudness_info.dart`의 `LoudnessBar`: 분석 카드의 스크롤 막대 아래 한 줄(좁으면 가로 스크롤, 값마다 툴팁),
+    트루 피크 > −1 dBTP는 주황, 클립이 있으면 붉게 + [◀ n/N ▶](`_goToClip` → `_reveal`: 화면에 보이게 옮기고 1초 앞에서 듣기 —
+    무음 정리 미리보기와 같은 함수). 클립 위치는 파형 위에 붉은 세모·세로선(`ZoomSurface.clipMarks`, 파일 전체 값).
+    선택이 있으면 선택 구간 값을 보인다(`_measureSelection`: 손을 떼고 300 ms 뒤, 지금 칸의 파일 `_workPath`에서; 반복·0점 맞춤처럼
+    구간이 그대로인 알림은 다시 재지 않는다). 파형 머리줄의 계기 단추(`loudnessToggle`)로 줄과 클립 표시를 숨긴다(저장하지 않는다).
   - 필터(DSP): `rust/src/engine/filters.rs`. 스테레오 인터리브 f32를 제자리에서 처리하는 `Effect`와 쌓는 `Chain`(`Stage` 목록).
     주파수 제어는 `Biquad`(RBJ cookbook, f64 상태, 채널별 독립): 하이패스·로우패스는 버터워스 2·4·6·8차(12 dB/옥타브×차수/2),
     밴드패스(중심 0 dB)·노치(험 제거)·피킹 EQ(±48 dB). 음량 제어는 `Gain`, `Compressor`(피드포워드, 스테레오 링크, 레벨 검출기

@@ -6,6 +6,7 @@ import '../src/rust/api/player.dart' as rust;
 import '../src/rust/frb_generated.dart';
 import 'audio_engine.dart';
 import 'filter_model.dart';
+import 'loudness_info.dart';
 import 'spectrogram.dart';
 import 'timeline.dart';
 import 'waveform.dart';
@@ -51,6 +52,7 @@ class RustAudioEngine implements AudioEngine {
         maxs: p.maxs,
         floorDb: p.floorDb,
         medianDb: p.medianDb,
+        loudness: _loudness(p.loudness),
       );
     } on AnyhowException catch (e) {
       throw AudioOpenException(e.message);
@@ -161,6 +163,28 @@ class RustAudioEngine implements AudioEngine {
       throw AudioOpenException(e.message);
     }
   }
+
+  @override
+  Future<LoudnessStats> measureLoudness(String path, {required double startSec, required double spanSec}) async {
+    try {
+      return _loudness(await rust.measureLoudness(path: path, startSec: startSec, spanSec: spanSec));
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
+
+  static LoudnessStats _loudness(rust.EngineLoudness l) => LoudnessStats(
+        sampleRate: l.sampleRate,
+        frames: l.frames.toInt(),
+        integratedLufs: l.integratedLufs,
+        momentaryMaxLufs: l.momentaryMaxLufs,
+        shortTermMaxLufs: l.shortTermMaxLufs,
+        rangeLu: l.loudnessRangeLu,
+        samplePeakDb: l.samplePeakDb,
+        truePeakDb: l.truePeakDb,
+        clips: [for (final c in l.clips) (c.startFrame.toInt(), c.endFrame.toInt())],
+        clipCount: l.clipCount.toInt(),
+      );
 
   @override
   int freeDiskBytes(String path) => rust.freeDiskBytes(path: path).toInt();

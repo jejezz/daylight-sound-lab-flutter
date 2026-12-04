@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 709830794;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 778179126;
 
 // Section: executor
 
@@ -1649,6 +1649,47 @@ fn wire__crate__api__player__list_input_devices_impl(
         },
     )
 }
+fn wire__crate__api__player__measure_loudness_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "measure_loudness",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            let api_start_sec = <f64>::sse_decode(&mut deserializer);
+            let api_span_sec = <f64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::player::measure_loudness(
+                            api_path,
+                            api_start_sec,
+                            api_span_sec,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__player__nearest_zero_crossing_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1815,6 +1856,18 @@ impl SseDecode for crate::api::player::EngineAudioInfo {
     }
 }
 
+impl SseDecode for crate::api::player::EngineClip {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_startFrame = <u64>::sse_decode(deserializer);
+        let mut var_endFrame = <u64>::sse_decode(deserializer);
+        return crate::api::player::EngineClip {
+            start_frame: var_startFrame,
+            end_frame: var_endFrame,
+        };
+    }
+}
+
 impl SseDecode for crate::api::player::EngineEffects {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1962,6 +2015,34 @@ impl SseDecode for crate::api::player::EngineInputDevice {
     }
 }
 
+impl SseDecode for crate::api::player::EngineLoudness {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_sampleRate = <u32>::sse_decode(deserializer);
+        let mut var_frames = <u64>::sse_decode(deserializer);
+        let mut var_integratedLufs = <Option<f64>>::sse_decode(deserializer);
+        let mut var_momentaryMaxLufs = <Option<f64>>::sse_decode(deserializer);
+        let mut var_shortTermMaxLufs = <Option<f64>>::sse_decode(deserializer);
+        let mut var_loudnessRangeLu = <Option<f64>>::sse_decode(deserializer);
+        let mut var_samplePeakDb = <Option<f32>>::sse_decode(deserializer);
+        let mut var_truePeakDb = <Option<f32>>::sse_decode(deserializer);
+        let mut var_clips = <Vec<crate::api::player::EngineClip>>::sse_decode(deserializer);
+        let mut var_clipCount = <u64>::sse_decode(deserializer);
+        return crate::api::player::EngineLoudness {
+            sample_rate: var_sampleRate,
+            frames: var_frames,
+            integrated_lufs: var_integratedLufs,
+            momentary_max_lufs: var_momentaryMaxLufs,
+            short_term_max_lufs: var_shortTermMaxLufs,
+            loudness_range_lu: var_loudnessRangeLu,
+            sample_peak_db: var_samplePeakDb,
+            true_peak_db: var_truePeakDb,
+            clips: var_clips,
+            clip_count: var_clipCount,
+        };
+    }
+}
+
 impl SseDecode for crate::api::player::EngineNoiseProfile {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1992,6 +2073,7 @@ impl SseDecode for crate::api::player::EnginePeaks {
         let mut var_maxs = <Vec<f32>>::sse_decode(deserializer);
         let mut var_floorDb = <Option<f32>>::sse_decode(deserializer);
         let mut var_medianDb = <Option<f32>>::sse_decode(deserializer);
+        let mut var_loudness = <crate::api::player::EngineLoudness>::sse_decode(deserializer);
         return crate::api::player::EnginePeaks {
             sample_rate: var_sampleRate,
             frames_per_peak: var_framesPerPeak,
@@ -1999,6 +2081,7 @@ impl SseDecode for crate::api::player::EnginePeaks {
             maxs: var_maxs,
             floor_db: var_floorDb,
             median_db: var_medianDb,
+            loudness: var_loudness,
         };
     }
 }
@@ -2203,6 +2286,18 @@ impl SseDecode for i32 {
     }
 }
 
+impl SseDecode for Vec<crate::api::player::EngineClip> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::player::EngineClip>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::player::EngineFilterStage> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2318,6 +2413,17 @@ impl SseDecode for Option<f32> {
     }
 }
 
+impl SseDecode for Option<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<f64>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2423,7 +2529,8 @@ fn pde_ffi_dispatcher_primary_impl(
         32 => wire__crate__api__player__find_silences_impl(port, ptr, rust_vec_len, data_len),
         34 => wire__crate__api__player__init_app_impl(port, ptr, rust_vec_len, data_len),
         35 => wire__crate__api__player__list_input_devices_impl(port, ptr, rust_vec_len, data_len),
-        36 => {
+        36 => wire__crate__api__player__measure_loudness_impl(port, ptr, rust_vec_len, data_len),
+        37 => {
             wire__crate__api__player__nearest_zero_crossing_impl(port, ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
@@ -2533,6 +2640,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineAudioInfo>
     for crate::api::player::EngineAudioInfo
 {
     fn into_into_dart(self) -> crate::api::player::EngineAudioInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::EngineClip {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.start_frame.into_into_dart().into_dart(),
+            self.end_frame.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::player::EngineClip
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineClip>
+    for crate::api::player::EngineClip
+{
+    fn into_into_dart(self) -> crate::api::player::EngineClip {
         self
     }
 }
@@ -2734,6 +2862,35 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineInputDevice>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::EngineLoudness {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.sample_rate.into_into_dart().into_dart(),
+            self.frames.into_into_dart().into_dart(),
+            self.integrated_lufs.into_into_dart().into_dart(),
+            self.momentary_max_lufs.into_into_dart().into_dart(),
+            self.short_term_max_lufs.into_into_dart().into_dart(),
+            self.loudness_range_lu.into_into_dart().into_dart(),
+            self.sample_peak_db.into_into_dart().into_dart(),
+            self.true_peak_db.into_into_dart().into_dart(),
+            self.clips.into_into_dart().into_dart(),
+            self.clip_count.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::player::EngineLoudness
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineLoudness>
+    for crate::api::player::EngineLoudness
+{
+    fn into_into_dart(self) -> crate::api::player::EngineLoudness {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::player::EngineNoiseProfile {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [self.power.into_into_dart().into_dart()].into_dart()
@@ -2782,6 +2939,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::player::EnginePeaks {
             self.maxs.into_into_dart().into_dart(),
             self.floor_db.into_into_dart().into_dart(),
             self.median_db.into_into_dart().into_dart(),
+            self.loudness.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3152,6 +3310,14 @@ impl SseEncode for crate::api::player::EngineAudioInfo {
     }
 }
 
+impl SseEncode for crate::api::player::EngineClip {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.start_frame, serializer);
+        <u64>::sse_encode(self.end_frame, serializer);
+    }
+}
+
 impl SseEncode for crate::api::player::EngineEffects {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3269,6 +3435,22 @@ impl SseEncode for crate::api::player::EngineInputDevice {
     }
 }
 
+impl SseEncode for crate::api::player::EngineLoudness {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.sample_rate, serializer);
+        <u64>::sse_encode(self.frames, serializer);
+        <Option<f64>>::sse_encode(self.integrated_lufs, serializer);
+        <Option<f64>>::sse_encode(self.momentary_max_lufs, serializer);
+        <Option<f64>>::sse_encode(self.short_term_max_lufs, serializer);
+        <Option<f64>>::sse_encode(self.loudness_range_lu, serializer);
+        <Option<f32>>::sse_encode(self.sample_peak_db, serializer);
+        <Option<f32>>::sse_encode(self.true_peak_db, serializer);
+        <Vec<crate::api::player::EngineClip>>::sse_encode(self.clips, serializer);
+        <u64>::sse_encode(self.clip_count, serializer);
+    }
+}
+
 impl SseEncode for crate::api::player::EngineNoiseProfile {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3302,6 +3484,7 @@ impl SseEncode for crate::api::player::EnginePeaks {
         <Vec<f32>>::sse_encode(self.maxs, serializer);
         <Option<f32>>::sse_encode(self.floor_db, serializer);
         <Option<f32>>::sse_encode(self.median_db, serializer);
+        <crate::api::player::EngineLoudness>::sse_encode(self.loudness, serializer);
     }
 }
 
@@ -3455,6 +3638,16 @@ impl SseEncode for i32 {
     }
 }
 
+impl SseEncode for Vec<crate::api::player::EngineClip> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::player::EngineClip>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::player::EngineFilterStage> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3541,6 +3734,16 @@ impl SseEncode for Option<f32> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <f32>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <f64>::sse_encode(value, serializer);
         }
     }
 }

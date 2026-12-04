@@ -1346,4 +1346,82 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cutPreviewConfirm => 'Cut';
+
+  @override
+  String get loudnessToggle => 'Show or hide loudness';
+
+  @override
+  String get loudnessScopeFile => 'Whole file';
+
+  @override
+  String get loudnessScopeSelection => 'Selection';
+
+  @override
+  String get loudnessMeasuring => 'Measuring…';
+
+  @override
+  String get loudnessUnknown => 'Could not measure';
+
+  @override
+  String get loudnessIntegrated => 'Integrated';
+
+  @override
+  String get loudnessIntegratedTip =>
+      'Integrated loudness (ITU-R BS.1770): the level of the whole, weighted like the ear hears it. Podcasts often aim for −16, broadcast for −23 LUFS.';
+
+  @override
+  String get loudnessShortTerm => 'Short-term max';
+
+  @override
+  String get loudnessShortTermTip =>
+      'Highest loudness over a 3 s window (LUFS)';
+
+  @override
+  String get loudnessMomentary => 'Momentary max';
+
+  @override
+  String get loudnessMomentaryTip =>
+      'Highest loudness over a 0.4 s window (LUFS)';
+
+  @override
+  String get loudnessRange => 'LRA';
+
+  @override
+  String get loudnessRangeTip =>
+      'Loudness range (EBU Tech 3342): how far apart the loud and quiet parts are (LU). Speech is usually 3–8 LU; a compressor narrows it.';
+
+  @override
+  String get loudnessSamplePeak => 'Sample peak';
+
+  @override
+  String get loudnessSamplePeakTip => 'The largest sample value (dBFS)';
+
+  @override
+  String get loudnessTruePeak => 'True peak';
+
+  @override
+  String get loudnessClips => 'Clipping';
+
+  @override
+  String get loudnessNoClips => 'none';
+
+  @override
+  String get loudnessClipsTip =>
+      'Places where more than 3 samples in a row hit full scale (0 dBFS) — the sound may be cut off and distorted. Click a red mark on the waveform to go there.';
+
+  @override
+  String get loudnessClipPrev => 'Previous clip (listen from 1 s before)';
+
+  @override
+  String get loudnessClipNext => 'Next clip (listen from 1 s before)';
+
+  @override
+  String loudnessTruePeakTip(String ceiling) {
+    return 'The real peak including between samples (dBTP, 4× oversampled). Above $ceiling dBTP the sound may distort after conversion or compression.';
+  }
+
+  @override
+  String loudnessClipCount(String count) {
+    return '$count';
+  }
 }

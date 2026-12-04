@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:daylight_sound_lab/player/audio_engine.dart';
 import 'package:daylight_sound_lab/player/filter_model.dart';
+import 'package:daylight_sound_lab/player/loudness_info.dart';
 import 'package:daylight_sound_lab/player/spectrogram.dart';
 import 'package:daylight_sound_lab/player/timeline.dart';
 import 'package:daylight_sound_lab/player/waveform.dart';
@@ -283,11 +284,25 @@ class FakeAudioEngine implements AudioEngine {
   /// 파형과 함께 돌려줄 음량 분포 (null이면 모른다).
   double? waveFloorDb, waveMedianDb;
 
+  /// 파형과 함께 돌려줄 음량 정보 (null이면 모른다).
+  LoudnessStats? waveLoudness;
+
+  /// 선택 구간 음량 요청 (경로, 시작 초, 길이 초)과 돌려줄 값.
+  final loudnessRequests = <(String, double, double)>[];
+  LoudnessStats rangeLoudness = const LoudnessStats(sampleRate: 44100, frames: 44100, integratedLufs: -30, samplePeakDb: -12, truePeakDb: -11.5);
+
+  @override
+  Future<LoudnessStats> measureLoudness(String path, {required double startSec, required double spanSec}) async {
+    loudnessRequests.add((path, startSec, spanSec));
+    return rangeLoudness;
+  }
+
   Waveform _ramp() {
     const n = 400;
     return Waveform(
       floorDb: waveFloorDb,
       medianDb: waveMedianDb,
+      loudness: waveLoudness,
       sampleRate: 44100,
       framesPerPeak: 44100 * 185 ~/ n, // 3:05를 n개로
       mins: Float32List.fromList([for (var i = 0; i < n; i++) -(i + 1) / n]),

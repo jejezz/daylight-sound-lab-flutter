@@ -1306,4 +1306,80 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get cutPreviewConfirm => '자르기';
+
+  @override
+  String get loudnessToggle => '음량 정보 보이기·숨기기';
+
+  @override
+  String get loudnessScopeFile => '파일 전체';
+
+  @override
+  String get loudnessScopeSelection => '선택 구간';
+
+  @override
+  String get loudnessMeasuring => '재는 중…';
+
+  @override
+  String get loudnessUnknown => '잴 수 없어요';
+
+  @override
+  String get loudnessIntegrated => '통합';
+
+  @override
+  String get loudnessIntegratedTip =>
+      '통합 음량 (ITU-R BS.1770): 전체를 사람 귀에 맞춰 평균한 크기. 팟캐스트 −16, 방송 −23 LUFS가 흔한 목표예요.';
+
+  @override
+  String get loudnessShortTerm => '단기 최대';
+
+  @override
+  String get loudnessShortTermTip => '3초 창으로 잰 음량 가운데 가장 큰 값 (LUFS)';
+
+  @override
+  String get loudnessMomentary => '순간 최대';
+
+  @override
+  String get loudnessMomentaryTip => '0.4초 창으로 잰 음량 가운데 가장 큰 값 (LUFS)';
+
+  @override
+  String get loudnessRange => '음량 범위';
+
+  @override
+  String get loudnessRangeTip =>
+      'LRA (EBU Tech 3342): 큰 소리와 작은 소리의 차이 (LU). 말소리는 보통 3–8 LU, 크면 컴프레서로 줄여요.';
+
+  @override
+  String get loudnessSamplePeak => '샘플 피크';
+
+  @override
+  String get loudnessSamplePeakTip => '가장 큰 샘플 값 (dBFS)';
+
+  @override
+  String get loudnessTruePeak => '트루 피크';
+
+  @override
+  String get loudnessClips => '클립';
+
+  @override
+  String get loudnessNoClips => '없음';
+
+  @override
+  String get loudnessClipsTip =>
+      '끝까지 찬(0 dBFS) 샘플이 3개 넘게 이어지는 곳 — 소리가 잘려 찌그러졌을 수 있어요. 파형 위 붉은 표시를 누르면 그리로 가요.';
+
+  @override
+  String get loudnessClipPrev => '앞 클립 (1초 앞부터 듣기)';
+
+  @override
+  String get loudnessClipNext => '다음 클립 (1초 앞부터 듣기)';
+
+  @override
+  String loudnessTruePeakTip(String ceiling) {
+    return '샘플 사이까지 본 실제 봉우리 (dBTP, 4배 오버샘플링). $ceiling dBTP를 넘으면 변환·압축 뒤 찌그러질 수 있어요.';
+  }
+
+  @override
+  String loudnessClipCount(String count) {
+    return '$count곳';
+  }
 }

@@ -25,6 +25,7 @@ class ZoomSurface extends StatefulWidget {
     this.selection,
     this.onSelectionDone,
     this.cutMarks,
+    this.clipMarks,
     this.frequency = false,
     this.amplitude = false,
     this.readout,
@@ -50,6 +51,9 @@ class ZoomSurface extends StatefulWidget {
 
   /// 아직 자르지 않은 자를 곳들 (파일 전체 기준 비율). 붉게 칠해 보인다.
   final List<(double, double)>? cutMarks;
+
+  /// 클립 위치들 (파일 전체 기준 비율). 위쪽에 붉은 세모와 옅은 세로선으로 보인다.
+  final List<double>? clipMarks;
 
   /// 주파수 축 확대를 받는다 (스펙트로그램).
   final bool frequency;
@@ -209,6 +213,20 @@ class _ZoomSurfaceState extends State<ZoomSurface> {
                     fit: StackFit.passthrough,
                     children: [
                       widget.builder(context, _size, _drag ?? widget.fraction),
+                      if (widget.clipMarks != null && widget.clipMarks!.isNotEmpty)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              key: const ValueKey('clipMarks'),
+                              painter: _ClipsPainter(
+                                clips: widget.clipMarks!,
+                                start: _view.start,
+                                span: _view.span,
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ),
+                        ),
                       if (widget.cutMarks != null && widget.cutMarks!.isNotEmpty)
                         Positioned.fill(
                           child: IgnorePointer(
@@ -362,4 +380,41 @@ class _CutsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CutsPainter old) => old.cuts != cuts || old.start != start || old.span != span || old.color != color;
+}
+
+/// 클립 위치: 옅은 세로선과 위쪽의 아래로 향한 세모. 같은 화소에 여러 개면 한 번만 그린다.
+class _ClipsPainter extends CustomPainter {
+  _ClipsPainter({required this.clips, required this.start, required this.span, required this.color});
+
+  final List<double> clips;
+  final double start, span;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..color = color.withValues(alpha: 0.45)
+      ..strokeWidth = 1;
+    final mark = Paint()..color = color;
+    var last = -1;
+    for (final c in clips) {
+      final f = (c - start) / span;
+      if (f < 0 || f > 1) continue;
+      final x = f * size.width;
+      if (x.round() == last) continue;
+      last = x.round();
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), line);
+      canvas.drawPath(
+        Path()
+          ..moveTo(x - 5, 0)
+          ..lineTo(x + 5, 0)
+          ..lineTo(x, 8)
+          ..close(),
+        mark,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ClipsPainter old) => old.clips != clips || old.start != start || old.span != span || old.color != color;
 }

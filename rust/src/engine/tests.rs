@@ -1073,3 +1073,63 @@ fn waveform_measures_the_noise_floor_and_typical_level() {
     let silent = write_wav_with("levels_silent.wav", 8000, 1, 8000, |_| 0);
     assert!(super::waveform::compute(&silent, 256).unwrap().levels.is_none());
 }
+
+/// 트루 피크는 샘플 사이의 봉우리를 잡는다: fs/4 사인을 45° 어긋나게 찍으면 샘플은 진폭의 0.707배뿐이다 (−3 dB).
+#[test]
+fn true_peak_finds_the_peak_between_samples() {
+    let amp = 0.9 * 32767.0;
+    let src = write_wav_with("true_peak.wav", 48_000, 1, 48_000, |n| {
+        (amp * (std::f64::consts::FRAC_PI_2 * n as f64 + std::f64::consts::FRAC_PI_4).sin()).round() as i16
+    });
+    let s = super::stats::measure(&src, 0, None).unwrap();
+    let db = |v: f32| 20.0 * v.log10();
+    assert!((db(s.sample_peak) - -3.93).abs() < 0.05, "sample {}", db(s.sample_peak));
+    assert!((db(s.true_peak) - -0.92).abs() < 0.2, "true {}", db(s.true_peak));
+    assert_eq!(s.clip_count, 0);
+}
+
+/// EBU Tech 3342 시험과 같은 꼴: 1 kHz를 −20 LUFS로 20초, −30 LUFS로 20초 → LRA 10 LU, 단기·순간 최대는 큰 쪽.
+#[test]
+fn loudness_range_and_maxima() {
+    let rate = 16_000u32;
+    // 모노 1 kHz 사인의 음량 = 20·log10(A) − 3.01 (1 kHz에서 K 가중 +0.69 dB를 −0.691이 지운다).
+    let amp = |lufs: f64| 32768.0 * 10f64.powf((lufs + 3.01) / 20.0);
+    let (loud, quiet) = (amp(-20.0), amp(-30.0));
+    let src = write_wav_with("lra.wav", rate, 1, rate * 40, |n| {
+        let a = if n < rate * 20 { loud } else { quiet };
+        (a * (2.0 * std::f64::consts::PI * 1000.0 * n as f64 / rate as f64).sin()).round() as i16
+    });
+    let s = super::waveform::compute(&src, 256).unwrap().stats;
+    let lra = s.loudness_range.unwrap();
+    assert!((lra - 10.0).abs() < 1.0, "lra {lra}");
+    assert!((s.short_term_max.unwrap() - -20.0).abs() < 0.3, "{:?}", s.short_term_max);
+    assert!((s.momentary_max.unwrap() - -20.0).abs() < 0.3, "{:?}", s.momentary_max);
+    assert_eq!(s.frames, rate as u64 * 40);
+
+    // 구간만 재면 그 구간의 값이다 (조용한 쪽 10초).
+    let q = super::stats::measure(&src, rate as u64 * 25, Some(rate as u64 * 10)).unwrap();
+    assert!((q.integrated.unwrap() - -30.0).abs() < 0.3, "{:?}", q.integrated);
+    assert!(q.loudness_range.unwrap() < 0.5);
+    // 3초보다 짧으면 단기·LRA는 없다.
+    let short = super::stats::measure(&src, 0, Some(rate as u64)).unwrap();
+    assert!(short.short_term_max.is_none() && short.loudness_range.is_none());
+    assert!(short.momentary_max.is_some());
+}
+
+/// 클립: 끝까지 찬 샘플이 3개 넘게 이어지는 곳만, 10 ms 안의 것은 한 곳으로 센다. 위치는 파일 안 프레임이다.
+#[test]
+fn clips_are_runs_of_full_scale_samples() {
+    let rate = 8000u32;
+    let src = write_wav_with("clips.wav", rate, 1, rate * 2, |n| match n {
+        1000..=1009 => 32767,            // 10샘플 → 클립
+        1020..=1025 => -32768,           // 10 ms 안 → 위와 한 곳
+        4000..=4001 => 32767,            // 2샘플 → 클립 아님
+        12_000..=12_004 => -32768,       // 클립
+        _ => ((n % 50) as i16 - 25) * 100, // 조용한 톱니
+    });
+    let s = super::stats::measure(&src, 0, None).unwrap();
+    assert_eq!(s.clip_count, 2);
+    assert_eq!(s.clips, vec![(1000, 1026), (12_000, 12_005)]);
+    let part = super::stats::measure(&src, 10_000, None).unwrap();
+    assert_eq!(part.clips, vec![(12_000, 12_005)], "positions stay in file frames");
+}
