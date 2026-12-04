@@ -18,8 +18,10 @@ enum FilterKind {
   tilt,
   bandPass,
   notch,
+  humRemove,
   peak,
   deEsser,
+  gate,
   compressor,
   limiter,
   normalizePeak,
@@ -33,7 +35,7 @@ enum FilterKind {
 }
 
 /// 값의 단위. 화면 표기와 슬라이더 모양을 정한다.
-enum ParamUnit { hz, db, ms, ratio, q, order, sec, lufs, percent }
+enum ParamUnit { hz, db, ms, ratio, q, order, sec, lufs, percent, count, expandRatio }
 
 /// 필터 값 하나의 범위와 기본값.
 @immutable
@@ -68,13 +70,17 @@ class ParamSpec {
       case ParamUnit.order:
         return (v / 2).round() * 2.0;
       case ParamUnit.hz:
-        return v >= 1000 ? (v / 10).round() * 10.0 : v.roundToDouble();
+        // 100 Hz 아래는 0.1 Hz까지 (험 기본 주파수는 50/60에서 조금 어긋나 있다).
+        return v >= 1000 ? (v / 10).round() * 10.0 : (v < 100 ? (v * 10).round() / 10 : v.roundToDouble());
       case ParamUnit.ms:
         return v >= 100 ? v.roundToDouble() : (v * 10).round() / 10;
       case ParamUnit.q:
       case ParamUnit.ratio:
+      case ParamUnit.expandRatio:
       case ParamUnit.sec:
         return (v * 10).round() / 10;
+      case ParamUnit.count:
+        return v.roundToDouble();
       case ParamUnit.db:
         return (v * 10).round() / 10;
       case ParamUnit.lufs:
@@ -88,7 +94,7 @@ class ParamSpec {
   String format(double v) {
     switch (unit) {
       case ParamUnit.hz:
-        return v >= 1000 ? '${_trim(v / 1000)} kHz' : '${v.round()} Hz';
+        return v >= 1000 ? '${_trim(v / 1000)} kHz' : (v < 100 ? '${_trim(v)} Hz' : '${v.round()} Hz');
       case ParamUnit.db:
         return '${_trim(v).replaceFirst('-', '−')} dB';
       case ParamUnit.ms:
@@ -105,6 +111,11 @@ class ParamSpec {
         return '${_trim(v).replaceFirst('-', '−')} LUFS';
       case ParamUnit.percent:
         return '${v.round()}%';
+      case ParamUnit.count:
+        return '${v.round()}';
+      // 익스팬더는 문턱 아래 1 dB를 ratio dB로 넓힌다: "1:4".
+      case ParamUnit.expandRatio:
+        return '1:${_trim(v)}';
     }
   }
 
@@ -130,6 +141,12 @@ const Map<FilterKind, List<ParamSpec>> filterParams = {
   FilterKind.tilt: [ParamSpec('freq', ParamUnit.hz, 200, 5000, 1000, log: true), ParamSpec('gain', ParamUnit.db, -12, 12, 3)],
   FilterKind.bandPass: [ParamSpec('freq', ParamUnit.hz, 100, 8000, 1000, log: true), ParamSpec('q', ParamUnit.q, 0.3, 20, 1, log: true)],
   FilterKind.notch: [ParamSpec('freq', ParamUnit.hz, 20, 2000, 50, log: true), ParamSpec('q', ParamUnit.q, 2, 60, 20, log: true)],
+  // 기본 주파수와 그 배음마다 같은 Q의 노치. 기본 주파수는 [자동으로 찾기]가 파일에서 잰다.
+  FilterKind.humRemove: [
+    ParamSpec('freq', ParamUnit.hz, 40, 70, 50),
+    ParamSpec('harmonics', ParamUnit.count, 1, 12, 8),
+    ParamSpec('q', ParamUnit.q, 5, 100, 30, log: true),
+  ],
   FilterKind.peak: [
     ParamSpec('freq', ParamUnit.hz, 50, 12000, 1000, log: true),
     ParamSpec('q', ParamUnit.q, 0.3, 10, 1, log: true),
@@ -140,6 +157,15 @@ const Map<FilterKind, List<ParamSpec>> filterParams = {
     ParamSpec('freq', ParamUnit.hz, 3000, 12000, 6000, log: true),
     ParamSpec('threshold', ParamUnit.db, -60, 0, -30),
     ParamSpec('reduction', ParamUnit.db, 0, 18, 6),
+  ],
+  // 문턱 아래(말 사이)를 비율만큼 넓혀 더 조용하게, 최대 reduction까지. 비율이 크면 게이트.
+  FilterKind.gate: [
+    ParamSpec('threshold', ParamUnit.db, -80, -10, -50),
+    ParamSpec('ratio', ParamUnit.expandRatio, 1, 20, 4, log: true),
+    ParamSpec('reduction', ParamUnit.db, 0, 60, 20),
+    ParamSpec('attack', ParamUnit.ms, 0.5, 50, 1, log: true),
+    ParamSpec('hold', ParamUnit.ms, 0, 500, 50),
+    ParamSpec('release', ParamUnit.ms, 10, 2000, 150, log: true),
   ],
   FilterKind.compressor: [
     ParamSpec('threshold', ParamUnit.db, -60, 0, -18),
@@ -186,6 +212,10 @@ class FilterStage {
         return '${f('freq')} · ${f('gain')}';
       case FilterKind.deEsser:
         return '${f('freq')} · ${f('threshold')}';
+      case FilterKind.humRemove:
+        return '${f('freq')} ×${f('harmonics')}';
+      case FilterKind.gate:
+        return '${f('threshold')} · ${f('ratio')}';
       case FilterKind.highPass:
       case FilterKind.lowPass:
         return '${f('freq')} · ${f('order')}';
@@ -237,14 +267,14 @@ const filterPresets = <FilterPreset>[
   FilterPreset(
     'hum50',
     stages: {
-      FilterKind.notch: {'freq': 50, 'q': 20},
+      FilterKind.humRemove: {'freq': 50, 'harmonics': 8, 'q': 30},
       FilterKind.highPass: {'freq': 50, 'order': 2},
     },
   ),
   FilterPreset(
     'hum60',
     stages: {
-      FilterKind.notch: {'freq': 60, 'q': 20},
+      FilterKind.humRemove: {'freq': 60, 'harmonics': 8, 'q': 30},
       FilterKind.highPass: {'freq': 50, 'order': 2},
     },
   ),

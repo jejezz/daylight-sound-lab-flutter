@@ -678,5 +678,17 @@
   "filterAiDenoise": "AI voice denoise",
   "filterAiDenoiseHint": "A small speech model (RNNoise) keeps the voice and removes fans, keyboards and street noise. No noise-only section is needed. Don't use it on music — it treats instruments as noise.",
   "paramAmount": "Amount",
-  "presetVoiceAi": "AI voice cleanup"
+  "presetVoiceAi": "AI voice cleanup",
+  "filterHumRemove": "Hum removal (with harmonics)",
+  "filterGate": "Noise gate (quieter pauses)",
+  "filterGateHint": "Makes parts quieter than the threshold, like pauses between words, even quieter. A high ratio nearly shuts them off like a gate; a low one eases them down. If word endings get cut, lower the threshold or raise the hold.",
+  "paramHarmonics": "Harmonics",
+  "paramHold": "Hold",
+  "humDetect": "Find automatically",
+  "humDetectHint": "Finds the exact mains hum frequency in the file.",
+  "humDetecting": "Searching…",
+  "humFound": "Found at {freq}",
+  "@humFound": {"placeholders": {"freq": {"type": "String"}}},
+  "humNotFound": "No clear hum.",
+  "humDetectFailed": "Could not read the file."
 }

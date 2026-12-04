@@ -2712,6 +2712,72 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'AI 음성 정리'**
   String get presetVoiceAi;
+
+  /// No description provided for @filterHumRemove.
+  ///
+  /// In ko, this message translates to:
+  /// **'험 제거 (배음까지)'**
+  String get filterHumRemove;
+
+  /// No description provided for @filterGate.
+  ///
+  /// In ko, this message translates to:
+  /// **'노이즈 게이트 (말 사이 낮추기)'**
+  String get filterGate;
+
+  /// No description provided for @filterGateHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'말 사이처럼 문턱보다 조용한 곳을 더 조용하게 해요. 비율이 크면 게이트처럼 거의 끊고, 작으면 부드럽게 줄여요. 말끝이 잘리면 문턱을 낮추거나 유지를 늘리세요.'**
+  String get filterGateHint;
+
+  /// No description provided for @paramHarmonics.
+  ///
+  /// In ko, this message translates to:
+  /// **'배음 수'**
+  String get paramHarmonics;
+
+  /// No description provided for @paramHold.
+  ///
+  /// In ko, this message translates to:
+  /// **'유지'**
+  String get paramHold;
+
+  /// No description provided for @humDetect.
+  ///
+  /// In ko, this message translates to:
+  /// **'자동으로 찾기'**
+  String get humDetect;
+
+  /// No description provided for @humDetectHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일에서 전원 험의 정확한 주파수를 찾아 넣어요.'**
+  String get humDetectHint;
+
+  /// No description provided for @humDetecting.
+  ///
+  /// In ko, this message translates to:
+  /// **'찾는 중…'**
+  String get humDetecting;
+
+  /// No description provided for @humFound.
+  ///
+  /// In ko, this message translates to:
+  /// **'{freq}에서 찾았어요'**
+  String humFound(String freq);
+
+  /// No description provided for @humNotFound.
+  ///
+  /// In ko, this message translates to:
+  /// **'뚜렷한 험이 없어요.'**
+  String get humNotFound;
+
+  /// No description provided for @humDetectFailed.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일을 읽지 못했어요.'**
+  String get humDetectFailed;
 }
 
 class _AppLocalizationsDelegate

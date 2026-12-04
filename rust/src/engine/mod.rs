@@ -7,6 +7,7 @@ pub mod ai_denoise;
 pub mod denoise;
 pub mod export;
 pub mod filters;
+pub mod hum;
 mod live;
 pub mod loudness;
 mod output;

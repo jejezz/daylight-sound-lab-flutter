@@ -1584,4 +1584,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get presetVoiceAi => 'AI voice cleanup';
+
+  @override
+  String get filterHumRemove => 'Hum removal (with harmonics)';
+
+  @override
+  String get filterGate => 'Noise gate (quieter pauses)';
+
+  @override
+  String get filterGateHint =>
+      'Makes parts quieter than the threshold, like pauses between words, even quieter. A high ratio nearly shuts them off like a gate; a low one eases them down. If word endings get cut, lower the threshold or raise the hold.';
+
+  @override
+  String get paramHarmonics => 'Harmonics';
+
+  @override
+  String get paramHold => 'Hold';
+
+  @override
+  String get humDetect => 'Find automatically';
+
+  @override
+  String get humDetectHint =>
+      'Finds the exact mains hum frequency in the file.';
+
+  @override
+  String get humDetecting => 'Searching…';
+
+  @override
+  String humFound(String freq) {
+    return 'Found at $freq';
+  }
+
+  @override
+  String get humNotFound => 'No clear hum.';
+
+  @override
+  String get humDetectFailed => 'Could not read the file.';
 }

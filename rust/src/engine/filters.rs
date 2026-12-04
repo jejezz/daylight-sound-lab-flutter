@@ -1,8 +1,9 @@
-//! 소리 필터(DSP): 주파수 제어(하이패스·로우패스·밴드패스·노치·피킹 EQ·셸빙·틸트), DC 제거, 디에서,
-//! 음량 제어(게인·컴프레서·리미터).
+//! 소리 필터(DSP): 주파수 제어(하이패스·로우패스·밴드패스·노치·배음 험 제거·피킹 EQ·셸빙·틸트), DC 제거, 디에서,
+//! 음량 제어(게인·노이즈 게이트/익스팬더·컴프레서·리미터).
 //!
 //! 모두 스테레오 인터리브 f32를 제자리에서 처리하는 [`Effect`]이고 [`Chain`]으로 쌓는다. 권장 순서는
-//! 노이즈 억제(`denoise`) → DC 제거 → AI 노이즈 제거(`ai_denoise`) → 게인 → EQ(하이패스·셸빙 등) → 디에서 → 컴프레서 → 리미터다.
+//! 노이즈 억제(`denoise`) → DC 제거 → AI 노이즈 제거(`ai_denoise`) → 게인 → EQ(하이패스·셸빙·험 제거 등) → 디에서 →
+//! 게이트/익스팬더 → 컴프레서 → 리미터다.
 //!
 //! 필터는 지연이 없고, 리미터만 미리 보기(lookahead) 때문에 [`Effect::latency`]만큼 소리가 늦게 나온다 — 앞의 그만큼을
 //! 버리고 끝에 그만큼의 무음을 더 먹이면 길이가 맞는다 (`Chain::process_offline`이 그렇게 한다).
@@ -202,6 +203,25 @@ impl Biquad {
         })
     }
 
+    /// 배음 험 제거: [base] Hz와 그 배음(2·3…[harmonics]배)마다 같은 Q의 노치를 잇는다 (나이퀴스트 가까이는 건너뛴다).
+    /// Q가 같으니 높은 배음일수록 폭(Hz)이 넓다 — 전원 주파수가 조금 흔들려도 높은 배음까지 따라 깎는다.
+    pub fn hum(rate: u32, base: f32, harmonics: u32, q: f32) -> Result<Self> {
+        if !(base.is_finite() && (30.0..=80.0).contains(&base)) {
+            bail!("hum base {base} Hz is out of range (30 .. 80)");
+        }
+        if !(1..=20).contains(&harmonics) {
+            bail!("harmonics {harmonics} is out of range (1 .. 20)");
+        }
+        let q = check_q(q)?;
+        let nyq = rate as f64 / 2.0;
+        let sections: Vec<Section> = (1..=harmonics)
+            .map(|k| k as f64 * base as f64)
+            .take_while(|&f| f < nyq * 0.95)
+            .map(|f| Section::new(coeffs(BiquadKind::Notch, rate as f64, f, q)))
+            .collect();
+        Ok(Self { sections })
+    }
+
     fn single(kind: BiquadKind, rate: u32, freq: f32, q: f32) -> Result<Self> {
         let c = coeffs(kind, rate as f64, check_freq(rate, freq)?, check_q(q)?);
         Ok(Self { sections: vec![Section::new(c)] })
@@ -398,6 +418,125 @@ impl Effect for DeEsser {
         self.shelf.z = [[0.0; 2]; CHANNELS];
         self.env = 0.0;
         self.countdown = 0;
+    }
+}
+
+// ─────────────────────── 노이즈 게이트 / 익스팬더 ───────────────────────
+
+/// 게이트/익스팬더 설정.
+#[derive(Clone, Copy, Debug)]
+pub struct GateSpec {
+    /// 이 레벨(dBFS) 아래를 줄인다.
+    pub threshold_db: f32,
+    /// 문턱 아래 1 dB마다 (ratio − 1) dB 더 줄인다 (2 = 부드러운 익스팬더, 10 넘으면 사실상 게이트).
+    pub ratio: f32,
+    /// 가장 많이 줄이는 양 (dB). 완전히 끊지 않고 바닥을 남긴다.
+    pub range_db: f32,
+    /// 열리는(소리가 돌아오는) 시간.
+    pub attack_ms: f32,
+    /// 문턱 아래로 내려간 뒤 닫기 시작할 때까지 기다리는 시간 (말끝이 잘리지 않게).
+    pub hold_ms: f32,
+    /// 닫히는(줄어드는) 시간.
+    pub release_ms: f32,
+}
+
+impl Default for GateSpec {
+    fn default() -> Self {
+        Self { threshold_db: -50.0, ratio: 4.0, range_db: 20.0, attack_ms: 1.0, hold_ms: 50.0, release_ms: 150.0 }
+    }
+}
+
+/// 다운워드 익스팬더(비율이 크면 게이트): 말 사이처럼 문턱 아래로 조용한 곳을 더 조용하게 해 남은 잡음을 낮춘다.
+///
+/// 레벨은 두 채널의 큰 값을 즉시 올라가고 [GATE_DETECT_MS]로 내려오는 피크 추종기로 잰다(스테레오 링크). 문턱 위거나
+/// 문턱 아래로 내려간 지 [hold_ms]가 안 됐으면 이득 1, 아니면 `min(range, (문턱 − 레벨)·(ratio − 1))` dB만큼 줄인다.
+/// 이득은 dB에서 올라갈 때 [attack_ms], 내려갈 때 [release_ms]로 움직인다. 미리 보기가 없어 지연은 없다(어택이 짧으면 첫소리가
+/// 아주 조금 눌린다).
+pub struct Gate {
+    spec: GateSpec,
+    detect_release: f64,
+    attack: f64,
+    release: f64,
+    hold: u64,
+    env: f64,
+    /// 지금 이득 (dB). dB에서 움직여야 닫히는 소리가 귀에 고르게 줄어든다.
+    gain_db: f64,
+    /// 문턱 아래로 내려간 뒤 지난 프레임.
+    below_for: u64,
+}
+
+const GATE_DETECT_MS: f32 = 20.0;
+
+impl Gate {
+    pub fn new(rate: u32, spec: GateSpec) -> Result<Self> {
+        if !(spec.threshold_db.is_finite() && (-100.0..=0.0).contains(&spec.threshold_db)) {
+            bail!("threshold {} dB is out of range (-100 .. 0)", spec.threshold_db);
+        }
+        if !(spec.ratio.is_finite() && (1.0..=100.0).contains(&spec.ratio)) {
+            bail!("ratio {} is out of range (1 .. 100)", spec.ratio);
+        }
+        if !(spec.range_db.is_finite() && (0.0..=100.0).contains(&spec.range_db)) {
+            bail!("range {} dB is out of range (0 .. 100)", spec.range_db);
+        }
+        let times_ok = [spec.attack_ms, spec.release_ms].iter().all(|t| t.is_finite() && *t > 0.0)
+            && spec.hold_ms.is_finite()
+            && (0.0..=5000.0).contains(&spec.hold_ms);
+        if !times_ok {
+            bail!("attack and release must be positive and hold 0 .. 5000 ms");
+        }
+        Ok(Self {
+            spec,
+            detect_release: time_coeff(GATE_DETECT_MS, rate),
+            attack: time_coeff(spec.attack_ms, rate),
+            release: time_coeff(spec.release_ms, rate),
+            hold: (spec.hold_ms as f64 / 1000.0 * rate as f64).round() as u64,
+            env: 0.0,
+            gain_db: 0.0,
+            below_for: 0,
+        })
+    }
+
+    /// 레벨(dBFS)이 hold를 다 지났을 때의 목표 이득 (dB, 0 이하).
+    fn reduction_db(&self, level_db: f64) -> f64 {
+        let below = self.spec.threshold_db as f64 - level_db;
+        if below <= 0.0 {
+            0.0
+        } else {
+            -(below * (self.spec.ratio as f64 - 1.0)).min(self.spec.range_db as f64)
+        }
+    }
+}
+
+impl Effect for Gate {
+    fn process(&mut self, buf: &mut [f32]) {
+        let threshold = db_to_lin(self.spec.threshold_db as f64);
+        for frame in buf.as_chunks_mut::<CHANNELS>().0 {
+            let peak = frame[0].abs().max(frame[1].abs()) as f64;
+            self.env = if peak > self.env { peak } else { self.detect_release * self.env + (1.0 - self.detect_release) * peak };
+            let target = if self.env >= threshold {
+                self.below_for = 0;
+                0.0
+            } else {
+                self.below_for += 1;
+                if self.below_for <= self.hold {
+                    0.0
+                } else {
+                    self.reduction_db(lin_to_db(self.env))
+                }
+            };
+            let coef = if target > self.gain_db { self.attack } else { self.release };
+            self.gain_db = coef * self.gain_db + (1.0 - coef) * target;
+            let g = db_to_lin(self.gain_db) as f32;
+            for s in frame {
+                *s *= g;
+            }
+        }
+    }
+
+    fn reset(&mut self) {
+        self.env = 0.0;
+        self.gain_db = 0.0;
+        self.below_for = 0;
     }
 }
 
@@ -606,6 +745,8 @@ pub enum Stage {
     HighShelf { freq: f32, gain_db: f32 },
     Tilt { freq: f32, gain_db: f32 },
     DeEsser { freq: f32, threshold_db: f32, reduction_db: f32 },
+    HumRemove { base: f32, harmonics: u32, q: f32 },
+    Gate(GateSpec),
     Gain { db: f32 },
     Compressor(CompressorSpec),
     Limiter { ceiling_db: f32, release_ms: f32 },
@@ -634,6 +775,8 @@ impl Chain {
                 Stage::DeEsser { freq, threshold_db, reduction_db } => {
                     Box::new(DeEsser::new(rate, *freq, *threshold_db, *reduction_db)?)
                 }
+                Stage::HumRemove { base, harmonics, q } => Box::new(Biquad::hum(rate, *base, *harmonics, *q)?),
+                Stage::Gate(spec) => Box::new(Gate::new(rate, *spec)?),
                 Stage::Gain { db } => Box::new(Gain::new(*db)?),
                 Stage::Compressor(spec) => Box::new(Compressor::new(rate, *spec)?),
                 Stage::Limiter { ceiling_db, release_ms } => Box::new(Limiter::new(rate, *ceiling_db, *release_ms, 5.0)?),
@@ -806,6 +949,63 @@ mod tests {
         let quiet = gain_at(&mut DeEsser::new(RATE, 6000.0, 0.0, 6.0).unwrap(), 7000.0);
         assert!(quiet.abs() < 0.05, "quiet: {quiet}");
         assert!(DeEsser::new(RATE, 6000.0, -30.0, 40.0).is_err());
+    }
+
+    #[test]
+    fn hum_notches_the_base_and_its_harmonics_and_leaves_the_rest() {
+        let make = || Biquad::hum(RATE, 50.0, 8, 30.0).unwrap();
+        for k in 1..=8 {
+            let g = gain_at(&mut make(), 50.0 * k as f64);
+            // 좁은 노치는 자리 잡는 데 시간이 걸려 앞 절반을 버려도 −30 dB 근처다.
+            assert!(g < -25.0, "harmonic {k}: {g}");
+        }
+        assert!(gain_at(&mut make(), 450.0).abs() < 0.5, "the 9th is left alone");
+        assert!(gain_at(&mut make(), 175.0).abs() < 0.3, "between harmonics: {}", gain_at(&mut make(), 175.0));
+        assert!(gain_at(&mut make(), 1000.0).abs() < 0.05);
+        // 나이퀴스트 가까이의 배음은 건너뛴다 (8 kHz에서 60 Hz × 20배 = 1200 Hz는 되고, 그 위는 없다).
+        assert_eq!(Biquad::hum(8000, 60.0, 20, 30.0).unwrap().sections.len(), 20);
+        assert_eq!(Biquad::hum(2000, 60.0, 20, 30.0).unwrap().sections.len(), 15);
+        assert!(Biquad::hum(RATE, 100.0, 8, 30.0).is_err());
+        assert!(Biquad::hum(RATE, 50.0, 0, 30.0).is_err());
+    }
+
+    /// 0.5초 말소리(−12 dBFS 사인) 뒤 2초 잡음(−60 dBFS)을 게이트에 넣고 각 부분의 dB 변화를 잰다.
+    fn gate_run(spec: GateSpec) -> (f64, f64, Vec<f32>) {
+        let talk = sine(300.0, 0.25, 0.5);
+        let hiss = sine(3000.0, 0.001, 2.0);
+        let mut buf = [talk.clone(), hiss.clone()].concat();
+        Gate::new(RATE, spec).unwrap().process(&mut buf);
+        let (t, h) = buf.split_at(talk.len());
+        (steady_db(t) - steady_db(&talk), steady_db(h) - steady_db(&hiss), buf)
+    }
+
+    #[test]
+    fn gate_lowers_quiet_parts_by_up_to_the_range_and_keeps_the_voice() {
+        let spec = GateSpec { threshold_db: -40.0, ratio: 4.0, range_db: 20.0, ..Default::default() };
+        let (talk, hiss) = { let (a, b, _) = gate_run(spec); (a, b) };
+        assert!(talk.abs() < 0.05, "voice untouched: {talk}");
+        // 잡음은 문턱 아래 20 dB × 3 = 60 dB를 줄여야 하지만 최대 감소에 막힌다.
+        assert!((hiss + 20.0).abs() < 0.5, "noise: {hiss}");
+        // 부드러운 익스팬더: 문턱 −56 dB면 잡음은 4 dB 아래 → 1.5배로 2 dB 줄인다.
+        let soft = GateSpec { threshold_db: -56.0, ratio: 1.5, range_db: 40.0, ..Default::default() };
+        let (_, h, _) = gate_run(soft);
+        assert!((h + 2.0).abs() < 0.6, "expander: {h}");
+    }
+
+    #[test]
+    fn gate_holds_before_closing_and_releases_smoothly() {
+        let spec = GateSpec { threshold_db: -40.0, ratio: 10.0, range_db: 40.0, hold_ms: 100.0, release_ms: 50.0, ..Default::default() };
+        let (_, _, out) = gate_run(spec);
+        let at = |sec: f64| {
+            let i = (sec * RATE as f64) as usize * 2;
+            out[i..i + 960].iter().fold(0.0f32, |m, x| m.max(x.abs()))
+        };
+        // 말이 끝나고(0.5 s) 검출기가 내려오는 20 ms + hold 100 ms 동안은 그대로 (잡음 피크 0.001).
+        assert!((at(0.6) - 0.001).abs() < 1e-4, "held open: {}", at(0.6));
+        // 그 뒤로 줄어든다.
+        assert!(at(1.5) < 0.001 * 0.02, "closed: {}", at(1.5));
+        assert!(Gate::new(RATE, GateSpec { ratio: 0.5, ..Default::default() }).is_err());
+        assert!(Gate::new(RATE, GateSpec { hold_ms: -1.0, ..Default::default() }).is_err());
     }
 
     #[test]

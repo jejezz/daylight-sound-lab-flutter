@@ -90,6 +90,10 @@ Future<double> nearestZeroCrossing({
   sec: sec,
 );
 
+/// [path]의 험(전원 웅웅거림) 기본 주파수(Hz)를 찾는다 (앞쪽 최대 60초를 읽는다). 뚜렷하지 않으면 None.
+Future<double?> detectHum({required String path}) =>
+    RustLib.instance.api.crateApiPlayerDetectHum(path: path);
+
 /// [path]에서 레벨(10 ms 블록 RMS, 큰 채널)이 [threshold_db] dBFS 아래인 곳이 [min_sec]초 이상 이어지는 구간을 찾는다
 /// (재생과 따로 파일을 끝까지 읽는다). 구간 경계는 10 ms 단위다.
 Future<EngineSilences> findSilences({
@@ -387,6 +391,8 @@ enum EngineFilterKind {
   highShelf,
   tilt,
   deEsser,
+  humRemove,
+  gate,
   gain,
   compressor,
   limiter,
@@ -399,6 +405,8 @@ enum EngineFilterKind {
 /// - Peak: [freq], [q], [gain_db]
 /// - LowShelf·HighShelf·Tilt: [freq], [gain_db]
 /// - DeEsser: [freq], [threshold_db], [reduction_db]
+/// - HumRemove: [freq](기본 주파수), [order](배음 수), [q]
+/// - Gate: [threshold_db], [ratio], [reduction_db](최대 감소), [attack_ms], [hold_ms], [release_ms]
 /// - DcRemove: 값 없음
 /// - AiDenoise: [amount] (0..1)
 /// - Gain: [gain_db]
@@ -419,6 +427,7 @@ class EngineFilterStage {
   final double ceilingDb;
   final double reductionDb;
   final double amount;
+  final double holdMs;
 
   const EngineFilterStage({
     required this.kind,
@@ -435,6 +444,7 @@ class EngineFilterStage {
     required this.ceilingDb,
     required this.reductionDb,
     required this.amount,
+    required this.holdMs,
   });
 
   @override
@@ -452,7 +462,8 @@ class EngineFilterStage {
       makeupDb.hashCode ^
       ceilingDb.hashCode ^
       reductionDb.hashCode ^
-      amount.hashCode;
+      amount.hashCode ^
+      holdMs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -472,7 +483,8 @@ class EngineFilterStage {
           makeupDb == other.makeupDb &&
           ceilingDb == other.ceilingDb &&
           reductionDb == other.reductionDb &&
-          amount == other.amount;
+          amount == other.amount &&
+          holdMs == other.holdMs;
 }
 
 /// 입력 장치 하나. [id]를 저장해 두었다가 `AudioRecorder.open`에 넘긴다.

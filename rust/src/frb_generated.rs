@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 778179126;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1932334797;
 
 // Section: executor
 
@@ -1510,6 +1510,41 @@ fn wire__crate__api__player__compute_waveform_range_impl(
         },
     )
 }
+fn wire__crate__api__player__detect_hum_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "detect_hum",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::player::detect_hum(api_path)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__player__find_silences_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1963,9 +1998,11 @@ impl SseDecode for crate::api::player::EngineFilterKind {
             8 => crate::api::player::EngineFilterKind::HighShelf,
             9 => crate::api::player::EngineFilterKind::Tilt,
             10 => crate::api::player::EngineFilterKind::DeEsser,
-            11 => crate::api::player::EngineFilterKind::Gain,
-            12 => crate::api::player::EngineFilterKind::Compressor,
-            13 => crate::api::player::EngineFilterKind::Limiter,
+            11 => crate::api::player::EngineFilterKind::HumRemove,
+            12 => crate::api::player::EngineFilterKind::Gate,
+            13 => crate::api::player::EngineFilterKind::Gain,
+            14 => crate::api::player::EngineFilterKind::Compressor,
+            15 => crate::api::player::EngineFilterKind::Limiter,
             _ => unreachable!("Invalid variant for EngineFilterKind: {}", inner),
         };
     }
@@ -1988,6 +2025,7 @@ impl SseDecode for crate::api::player::EngineFilterStage {
         let mut var_ceilingDb = <f32>::sse_decode(deserializer);
         let mut var_reductionDb = <f32>::sse_decode(deserializer);
         let mut var_amount = <f32>::sse_decode(deserializer);
+        let mut var_holdMs = <f32>::sse_decode(deserializer);
         return crate::api::player::EngineFilterStage {
             kind: var_kind,
             freq: var_freq,
@@ -2003,6 +2041,7 @@ impl SseDecode for crate::api::player::EngineFilterStage {
             ceiling_db: var_ceilingDb,
             reduction_db: var_reductionDb,
             amount: var_amount,
+            hold_ms: var_holdMs,
         };
     }
 }
@@ -2536,11 +2575,12 @@ fn pde_ffi_dispatcher_primary_impl(
         31 => {
             wire__crate__api__player__compute_waveform_range_impl(port, ptr, rust_vec_len, data_len)
         }
-        32 => wire__crate__api__player__find_silences_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__player__init_app_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__player__list_input_devices_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__player__measure_loudness_impl(port, ptr, rust_vec_len, data_len),
-        37 => {
+        32 => wire__crate__api__player__detect_hum_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__player__find_silences_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__player__init_app_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__player__list_input_devices_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__player__measure_loudness_impl(port, ptr, rust_vec_len, data_len),
+        38 => {
             wire__crate__api__player__nearest_zero_crossing_impl(port, ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
@@ -2577,7 +2617,7 @@ fn pde_ffi_dispatcher_sync_impl(
         21 => wire__crate__api__player__AudioRecorder_status_impl(ptr, rust_vec_len, data_len),
         23 => wire__crate__api__player__ExportJob_cancel_impl(ptr, rust_vec_len, data_len),
         24 => wire__crate__api__player__ExportJob_new_impl(ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__player__free_disk_bytes_impl(ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__player__free_disk_bytes_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2804,9 +2844,11 @@ impl flutter_rust_bridge::IntoDart for crate::api::player::EngineFilterKind {
             Self::HighShelf => 8.into_dart(),
             Self::Tilt => 9.into_dart(),
             Self::DeEsser => 10.into_dart(),
-            Self::Gain => 11.into_dart(),
-            Self::Compressor => 12.into_dart(),
-            Self::Limiter => 13.into_dart(),
+            Self::HumRemove => 11.into_dart(),
+            Self::Gate => 12.into_dart(),
+            Self::Gain => 13.into_dart(),
+            Self::Compressor => 14.into_dart(),
+            Self::Limiter => 15.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -2840,6 +2882,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::player::EngineFilterStage {
             self.ceiling_db.into_into_dart().into_dart(),
             self.reduction_db.into_into_dart().into_dart(),
             self.amount.into_into_dart().into_dart(),
+            self.hold_ms.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3418,9 +3461,11 @@ impl SseEncode for crate::api::player::EngineFilterKind {
                 crate::api::player::EngineFilterKind::HighShelf => 8,
                 crate::api::player::EngineFilterKind::Tilt => 9,
                 crate::api::player::EngineFilterKind::DeEsser => 10,
-                crate::api::player::EngineFilterKind::Gain => 11,
-                crate::api::player::EngineFilterKind::Compressor => 12,
-                crate::api::player::EngineFilterKind::Limiter => 13,
+                crate::api::player::EngineFilterKind::HumRemove => 11,
+                crate::api::player::EngineFilterKind::Gate => 12,
+                crate::api::player::EngineFilterKind::Gain => 13,
+                crate::api::player::EngineFilterKind::Compressor => 14,
+                crate::api::player::EngineFilterKind::Limiter => 15,
                 _ => {
                     unimplemented!("");
                 }
@@ -3447,6 +3492,7 @@ impl SseEncode for crate::api::player::EngineFilterStage {
         <f32>::sse_encode(self.ceiling_db, serializer);
         <f32>::sse_encode(self.reduction_db, serializer);
         <f32>::sse_encode(self.amount, serializer);
+        <f32>::sse_encode(self.hold_ms, serializer);
     }
 }
 

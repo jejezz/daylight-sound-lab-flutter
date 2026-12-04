@@ -1539,4 +1539,40 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get presetVoiceAi => 'AI 음성 정리';
+
+  @override
+  String get filterHumRemove => '험 제거 (배음까지)';
+
+  @override
+  String get filterGate => '노이즈 게이트 (말 사이 낮추기)';
+
+  @override
+  String get filterGateHint =>
+      '말 사이처럼 문턱보다 조용한 곳을 더 조용하게 해요. 비율이 크면 게이트처럼 거의 끊고, 작으면 부드럽게 줄여요. 말끝이 잘리면 문턱을 낮추거나 유지를 늘리세요.';
+
+  @override
+  String get paramHarmonics => '배음 수';
+
+  @override
+  String get paramHold => '유지';
+
+  @override
+  String get humDetect => '자동으로 찾기';
+
+  @override
+  String get humDetectHint => '파일에서 전원 험의 정확한 주파수를 찾아 넣어요.';
+
+  @override
+  String get humDetecting => '찾는 중…';
+
+  @override
+  String humFound(String freq) {
+    return '$freq에서 찾았어요';
+  }
+
+  @override
+  String get humNotFound => '뚜렷한 험이 없어요.';
+
+  @override
+  String get humDetectFailed => '파일을 읽지 못했어요.';
 }
