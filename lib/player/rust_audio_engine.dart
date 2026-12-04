@@ -8,6 +8,7 @@ import 'audio_engine.dart';
 import 'filter_model.dart';
 import 'loudness_info.dart';
 import 'spectrogram.dart';
+import 'spectrum.dart';
 import 'timeline.dart';
 import 'waveform.dart';
 
@@ -145,6 +146,22 @@ class RustAudioEngine implements AudioEngine {
   Future<double> nearestZeroCrossing(String path, double sec) async {
     try {
       return await rust.nearestZeroCrossing(path: path, sec: sec);
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
+
+  @override
+  Future<AverageSpectrum> measureSpectrum(String path, {required double startSec, required double spanSec}) async {
+    try {
+      final s = await rust.measureSpectrum(path: path, startSec: startSec, spanSec: spanSec);
+      return AverageSpectrum(
+        sampleRate: s.sampleRate,
+        fftSize: s.fftSize,
+        hzPerBin: s.hzPerBin,
+        db: s.db,
+        peaks: [for (final p in s.peaks) SpectrumPeak(hz: p.hz, db: p.db, prominence: p.prominence)],
+      );
     } on AnyhowException catch (e) {
       throw AudioOpenException(e.message);
     }

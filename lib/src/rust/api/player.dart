@@ -21,6 +21,17 @@ Future<EngineLoudness> measureLoudness({
   spanSec: spanSec,
 );
 
+/// [start_sec]부터 [span_sec]초의 평균 스펙트럼과 두드러진 봉우리 (선택 구간 스펙트럼 창).
+Future<EngineSpectrum> measureSpectrum({
+  required String path,
+  required double startSec,
+  required double spanSec,
+}) => RustLib.instance.api.crateApiPlayerMeasureSpectrum(
+  path: path,
+  startSec: startSec,
+  spanSec: spanSec,
+);
+
 /// 파일을 끝까지 디코딩해 파형 피크를 만든다 (재생과 따로 돈다; 긴 파일은 수 초 걸린다).
 Future<EnginePeaks> computeWaveform({required String path}) =>
     RustLib.instance.api.crateApiPlayerComputeWaveform(path: path);
@@ -900,6 +911,71 @@ class EngineSpectrogramRange {
           startSec == other.startSec &&
           spanSec == other.spanSec &&
           data == other.data;
+}
+
+/// 구간 평균 스펙트럼. 칸 b의 주파수는 b × `hz_per_bin`, 크기는 dB(진폭 1인 사인 = 0 dB).
+class EngineSpectrum {
+  final int sampleRate;
+  final int fftSize;
+  final double hzPerBin;
+  final Float32List db;
+
+  /// 솟은 정도가 큰 것부터 (최대 8개).
+  final List<EngineSpectrumPeak> peaks;
+
+  const EngineSpectrum({
+    required this.sampleRate,
+    required this.fftSize,
+    required this.hzPerBin,
+    required this.db,
+    required this.peaks,
+  });
+
+  @override
+  int get hashCode =>
+      sampleRate.hashCode ^
+      fftSize.hashCode ^
+      hzPerBin.hashCode ^
+      db.hashCode ^
+      peaks.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineSpectrum &&
+          runtimeType == other.runtimeType &&
+          sampleRate == other.sampleRate &&
+          fftSize == other.fftSize &&
+          hzPerBin == other.hzPerBin &&
+          db == other.db &&
+          peaks == other.peaks;
+}
+
+/// 구간 평균 스펙트럼의 봉우리.
+class EngineSpectrumPeak {
+  final double hz;
+  final double db;
+
+  /// 주변보다 솟은 정도 (dB).
+  final double prominence;
+
+  const EngineSpectrumPeak({
+    required this.hz,
+    required this.db,
+    required this.prominence,
+  });
+
+  @override
+  int get hashCode => hz.hashCode ^ db.hashCode ^ prominence.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineSpectrumPeak &&
+          runtimeType == other.runtimeType &&
+          hz == other.hz &&
+          db == other.db &&
+          prominence == other.prominence;
 }
 
 /// 재생 상태 한 장면.

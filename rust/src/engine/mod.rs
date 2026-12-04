@@ -17,6 +17,7 @@ mod source;
 pub mod silence;
 pub mod stats;
 pub mod spectrogram;
+pub mod spectrum;
 pub mod timeline;
 pub mod waveform;
 pub mod zero_cross;

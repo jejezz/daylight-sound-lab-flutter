@@ -575,6 +575,7 @@ class SelectionBar extends StatelessWidget {
     required this.noiseBusy,
     this.onToggleSnap,
     this.onEdit,
+    this.onSpectrum,
   });
 
   final SelectionRange selection;
@@ -590,6 +591,9 @@ class SelectionBar extends StatelessWidget {
 
   /// 구간 편집 (잘라내기 등). null이면 메뉴가 막힌다 (반영 중).
   final ValueChanged<SegmentEdit>? onEdit;
+
+  /// 구간 평균 스펙트럼 창을 연다. null이면 단추가 없다.
+  final VoidCallback? onSpectrum;
 
   @override
   Widget build(BuildContext context) {
@@ -663,6 +667,14 @@ class SelectionBar extends StatelessWidget {
                 selectedIcon: AppIcon(AppIcons.loop, color: scheme.primary),
                 onPressed: () => selection.loop = !selection.loop,
               ),
+              if (onSpectrum != null)
+                IconButton(
+                  key: const ValueKey('selectionSpectrum'),
+                  tooltip: l10n.playerSelectionSpectrum,
+                  visualDensity: VisualDensity.compact,
+                  icon: const AppIcon(AppIcons.spectrum),
+                  onPressed: onSpectrum,
+                ),
               SegmentEditMenu(hasSelection: true, onEdit: onEdit),
               TextButton.icon(
                 key: const ValueKey('selectionAsNoise'),

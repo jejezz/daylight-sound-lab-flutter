@@ -21,6 +21,8 @@ import 'filter_model.dart';
 import 'filter_panel.dart';
 import 'history_panel.dart';
 import 'segment_edit.dart';
+import 'spectrum.dart';
+import 'spectrum_dialog.dart';
 import 'selection.dart';
 import 'spectrogram.dart';
 import 'spectrogram_options.dart';
@@ -1337,6 +1339,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _refresh();
   }
 
+  /// 고른 구간의 평균 스펙트럼을 보이고, 고른 주파수를 노치·피킹 EQ·험 제거에 넣는다 (지금 칸의 파일에서 잰다).
+  Future<void> _openSpectrum() async {
+    final d = _duration;
+    if (_selection.isEmpty || d == null) return;
+    final secs = d.inMicroseconds / 1e6;
+    final from = _selection.start * secs, to = _selection.end * secs;
+    final choice = await showSpectrumDialog(
+      context,
+      spectrum: widget.engine.measureSpectrum(_workPath, startSec: from, spanSec: to - from),
+      range: '${formatTick(from, 0.001)} – ${formatTick(to, 0.001)}',
+    );
+    if (choice == null || !mounted) return;
+    final hz = applySpectrumTarget(_filters, choice.target, choice.hz);
+    _accordion.open('filters');
+    setState(() => _setDock(left: false, open: true));
+    final l10n = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.spectrumApplied(filterShortName(l10n, spectrumTargetKind(choice.target)), formatSpectrumHz(hz)))),
+    );
+  }
+
   /// 고른 구간을 노이즈로 쓴다: 그 구간에서 프로파일을 새로 재서 켜고 건다.
   Future<void> _useSelectionAsNoise() async {
     final d = _duration;
@@ -1993,6 +2016,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       onUseAsNoise: _useSelectionAsNoise,
                       onToggleSnap: _toggleSnap,
                       onEdit: _applyTask == null && !_silenceScanning ? _editSegments : null,
+                      onSpectrum: _openSpectrum,
                     ),
                   ],
                 ),

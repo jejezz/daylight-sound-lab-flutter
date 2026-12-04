@@ -1165,3 +1165,19 @@ fn clips_are_runs_of_full_scale_samples() {
     let part = super::stats::measure(&src, 10_000, None).unwrap();
     assert_eq!(part.clips, vec![(12_000, 12_005)], "positions stay in file frames");
 }
+
+#[test]
+fn spectrum_of_a_range_reads_only_that_range() {
+    // 앞 1초 300 Hz, 뒤 1초 3 kHz (0.5). 뒤쪽만 재면 3 kHz만 보인다.
+    let rate = 22_050u32;
+    let path = write_wav_with("spectrum_two_tones.wav", rate, 2, rate * 2, |n| {
+        let hz = if n < rate { 300.0 } else { 3000.0 };
+        ((2.0 * std::f64::consts::PI * hz * n as f64 / rate as f64).sin() * 0.5 * 32767.0) as i16
+    });
+    let s = super::spectrum::measure(&path, rate as u64 + 100, rate as u64 - 200).unwrap();
+    assert_eq!(s.fft_size, 4096, "about a second: at least 8 windows");
+    assert!((s.peaks[0].hz - 3000.0).abs() < 2.0, "{}", s.peaks[0].hz);
+    assert!((s.peaks[0].db + 6.0).abs() < 0.5, "{}", s.peaks[0].db);
+    assert!(s.peaks.iter().all(|p| (p.hz - 300.0).abs() > 30.0));
+    assert!(super::spectrum::measure(&path, 0, 500).is_err(), "shorter than one window");
+}

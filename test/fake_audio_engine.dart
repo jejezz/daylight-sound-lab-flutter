@@ -6,6 +6,7 @@ import 'package:daylight_sound_lab/player/audio_engine.dart';
 import 'package:daylight_sound_lab/player/filter_model.dart';
 import 'package:daylight_sound_lab/player/loudness_info.dart';
 import 'package:daylight_sound_lab/player/spectrogram.dart';
+import 'package:daylight_sound_lab/player/spectrum.dart';
 import 'package:daylight_sound_lab/player/timeline.dart';
 import 'package:daylight_sound_lab/player/waveform.dart';
 
@@ -307,6 +308,22 @@ class FakeAudioEngine implements AudioEngine {
   final loudnessRequests = <(String, double, double)>[];
   LoudnessStats rangeLoudness = const LoudnessStats(sampleRate: 44100, frames: 44100, integratedLufs: -30, samplePeakDb: -12, truePeakDb: -11.5);
 
+  /// [measureSpectrum] 요청 (경로, 시작 초, 길이 초).
+  final spectrumRequests = <(String, double, double)>[];
+
+  /// [measureSpectrum]이 돌려줄 값. 기본은 44.1 kHz, 120 Hz·2.5 kHz에 봉우리가 있는 평평한 −60 dB.
+  AverageSpectrum spectrum = fakeSpectrum();
+
+  /// 이것이 있으면 [measureSpectrum]이 기다린다.
+  Completer<void>? spectrumGate;
+
+  @override
+  Future<AverageSpectrum> measureSpectrum(String path, {required double startSec, required double spanSec}) async {
+    spectrumRequests.add((path, startSec, spanSec));
+    await spectrumGate?.future;
+    return spectrum;
+  }
+
   @override
   Future<LoudnessStats> measureLoudness(String path, {required double startSec, required double spanSec}) async {
     loudnessRequests.add((path, startSec, spanSec));
@@ -481,4 +498,21 @@ class FakeRecording implements RecordingSession {
 
   @override
   void cancel() => calls.add('cancel');
+}
+
+/// 테스트용 평균 스펙트럼: −60 dB 바닥에 [peaks] (Hz, dB) 자리만 솟는다.
+AverageSpectrum fakeSpectrum({int sampleRate = 44100, List<(double, double)> peaks = const [(2500, -20), (120, -30)]}) {
+  const fft = 16384;
+  final hzPerBin = sampleRate / fft;
+  final db = Float32List(fft ~/ 2 + 1)..fillRange(0, fft ~/ 2 + 1, -60);
+  for (final (hz, v) in peaks) {
+    db[(hz / hzPerBin).round()] = v;
+  }
+  return AverageSpectrum(
+    sampleRate: sampleRate,
+    fftSize: fft,
+    hzPerBin: hzPerBin,
+    db: db,
+    peaks: [for (final (hz, v) in peaks) SpectrumPeak(hz: hz, db: v, prominence: v + 60)],
+  );
 }
