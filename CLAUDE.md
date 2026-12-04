@@ -164,6 +164,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     순간의 바닥 — 긴 평균은 말소리 번짐에 묻힌다). 47–53·57–63 Hz를 0.05 Hz씩 훑어 8배음 자리(±1칸 최댓값)가 주변(±12 Hz, 가운데 ±4 Hz 뺌)
     가운데 값보다 솟은 dB 합이 가장 큰 곳을 고른다 — 배음 둘이 6 dB 넘게(또는 하나가 15 dB 넘게) 솟고 1·2배음 중 하나가 6 dB 넘어야 답.
     ② 약 0.1 Hz 분해능의 긴 평균 스펙트럼에서 솟은 배음마다 ±(0.5 + 1.2k) Hz 안의 봉우리를 찾아(주변 ±3 Hz보다 6 dB 넘게) 포물선 보간하고
+    봉우리 Hz ÷ k가 가장 많은 다른 배음과 0.1 Hz 안에서 맞는 배음을 기준으로 그와 맞는 배음만 남겨(넓게 찾다 말소리 봉우리를 잡은 배음은 빠진다)
     f0 = Σ봉우리 Hz ÷ Σk, 0.01 Hz로 반올림한다. 아니면 None. Hz 표기는 100 Hz 아래에서 소수 한 자리.
     노이즈 게이트/익스팬더(`Gate`·`GateSpec`, `Stage::Gate`, Dart `FilterKind.gate`): 두 채널 큰 값의 피크 추종기(즉시 올라가고 20 ms로
     내려옴)가 문턱 아래이고 hold가 지나면 `min(reduction, (문턱 − 레벨)·(ratio − 1))` dB를 줄인다. 이득은 dB에서 attack(열림)·release(닫힘)로

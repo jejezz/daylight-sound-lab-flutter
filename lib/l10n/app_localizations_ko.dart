@@ -714,11 +714,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get historyHint => '고르면 그 상태의 소리로 돌아가요. 돌아간 뒤 새로 반영하면 뒤의 기록은 사라져요.';
+  String get historyHint =>
+      '고르면 그 칸의 소리와 설정으로 돌아가요. [변경 저장]은 늘 원본에서 새 칸을 맨 뒤에 만들고, 다른 칸은 그대로 남아요.';
 
   @override
   String historyBlockedCount(int max) {
-    return '변경 기록은 최대 $max개까지예요. 앞의 기록으로 돌아가 새로 반영하면 뒤가 지워져요.';
+    return '변경 기록은 최대 $max개까지예요. 쓰지 않는 칸을 삭제하면 다시 만들 수 있어요.';
   }
 
   @override

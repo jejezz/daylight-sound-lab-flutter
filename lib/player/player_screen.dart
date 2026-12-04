@@ -1829,13 +1829,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final duration = _duration;
     final positionMs = _dragMs ?? _status.position.inMilliseconds.toDouble();
     final maxMs = (duration?.inMilliseconds ?? 0).toDouble();
-    // 창이 낮아 내용이 넘치면 고정 높이로 그리고 스크롤한다. 넉넉하면 파형·스펙트로그램이 남는 높이를 나눠 쓴다.
+    // 창이 낮으면 분석 카드를 고정 높이로 그리고 그 칸만 스크롤한다(재생 단추 줄은 늘 보인다). 넉넉하면 파형·스펙트로그램이 남는 높이를 나눠 쓴다.
     return LayoutBuilder(
       builder: (context, box) {
         final expand = box.maxHeight >= _expandMinHeight;
         final column = _column(context, l10n, session, theme, scheme, info, duration, positionMs, maxMs, expand);
-        if (expand) return SizedBox(height: box.maxHeight, child: column);
-        return SingleChildScrollView(child: column);
+        return SizedBox(height: box.maxHeight, child: column);
       },
     );
   }
@@ -1882,269 +1881,284 @@ class _PlayerScreenState extends State<PlayerScreen> {
       child: w,
     );
     Widget pane(Widget row, double height, int flex) => expand ? Expanded(flex: flex, child: row) : SizedBox(height: height, child: row);
+    // 위: 파일 정보와 분석 카드. 아래: 위치·재생 단추 줄 (낮은 창에서도 늘 보이게 스크롤 밖에 둔다).
+    final top = <Widget>[
+      _FileHeader(path: widget.path, info: info),
+      SizedBox(height: expand ? AppSpacing.lg : AppSpacing.xxl),
+      if (_status.error != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+          child: Text(l10n.playerError(_status.error!), style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error)),
+        ),
+      // 파형을 못 만들었어도 탐색은 막대로 할 수 있어야 한다.
+      if (!hasWave && !_waveformPending && hasSpec) seekSlider,
+      if (hasWave || hasSpec)
+        fill(
+          KeyedSubtree(
+            key: ValueKey('analysis_$_workPath'),
+            child: AnalysisCard(
+              child: Column(
+                mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (hasWave) ...[
+                    PaneHeader(
+                      icon: AppIcons.waveform,
+                      title: l10n.playerWaveformTitle,
+                      actions: [
+                        TimeZoomGroup(view: view),
+                        AmpZoomGroup(view: view),
+                        IconButton(
+                          key: const ValueKey('loudnessToggle'),
+                          tooltip: l10n.loudnessToggle,
+                          isSelected: _showLoudness,
+                          visualDensity: VisualDensity.compact,
+                          icon: const AppIcon(AppIcons.loudness),
+                          selectedIcon: AppIcon(AppIcons.loudness, color: theme.colorScheme.primary),
+                          onPressed: _toggleLoudness,
+                        ),
+                        FollowToggle(follow: _follow, onChanged: (v) => setState(() => _follow = v)),
+                      ],
+                    ),
+                    inset(TimeRuler(view: view)),
+                    pane(
+                      inset(
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AmplitudeGutter(view: view),
+                            Expanded(
+                              child: WaveformView(
+                                key: const ValueKey('waveform'),
+                                cutMarks: _cutsShown?.fractions,
+                                clipMarks: _showLoudness ? _clipMarks(_waveform!.loudness) : null,
+                                waveform: _waveform!,
+                                view: view,
+                                fraction: (positionMs / maxMs).clamp(0.0, 1.0),
+                                semanticLabel: l10n.playerWaveform,
+                                hint: l10n.playerHintTime,
+                                selection: _selection,
+                                onSelectionDone: _snapSelection,
+                                onScrub: (f) => setState(() => _dragMs = f * maxMs),
+                                onSeek: seekFraction,
+                                loadDetail: (start, span, cols) =>
+                                    widget.engine.waveformRange(_workPath, startSec: start, spanSec: span, columns: cols),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      110,
+                      2,
+                    ),
+                  ] else if (_waveformPending)
+                    fill(WaveformPlaceholder(height: expand ? null : 110), 2),
+                  if (hasSpec) ...[
+                    PaneHeader(
+                      icon: AppIcons.spectrogram,
+                      title: l10n.playerSpectrogramTitle,
+                      actions: [
+                        if (!hasWave) TimeZoomGroup(view: view),
+                        SpectrogramSettingsButtons(options: _specOptions),
+                        FreqZoomGroup(view: view),
+                        if (!hasWave) FollowToggle(follow: _follow, onChanged: (v) => setState(() => _follow = v)),
+                      ],
+                    ),
+                    if (!hasWave) inset(TimeRuler(view: view)),
+                    pane(
+                      inset(
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            FreqGutter(view: view),
+                            Expanded(
+                              child: SpectrogramView(
+                                key: const ValueKey('spectrogram'),
+                                cutMarks: _cutsShown?.fractions,
+                                spectrogram: _spectrogram!,
+                                view: view,
+                                fraction: (positionMs / maxMs).clamp(0.0, 1.0),
+                                semanticLabel: l10n.playerSpectrogram,
+                                hint: l10n.playerHintFreq,
+                                selection: _selection,
+                                onSelectionDone: _snapSelection,
+                                onScrub: (f) => setState(() => _dragMs = f * maxMs),
+                                onSeek: seekFraction,
+                                options: _specOptions,
+                                loadDetail: (start, span, cols, fft, lo, hi, window) => widget.engine.spectrogramRange(
+                                  _workPath,
+                                  startSec: start,
+                                  spanSec: span,
+                                  columns: cols,
+                                  fftSize: fft,
+                                  loHz: lo,
+                                  hiHz: hi,
+                                  window: window,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      150,
+                      3,
+                    ),
+                  ] else if (_spectrogramPending)
+                    fill(SpectrogramPlaceholder(key: const ValueKey('spectrogramPending'), height: expand ? null : 150), 3),
+                  inset(TimeScrollbar(view: view)),
+                  if (_showLoudness && hasWave)
+                    AnimatedBuilder(
+                      animation: _selection,
+                      builder: (context, _) => LoudnessBar(
+                        stats: _shownLoudness,
+                        selection: !_selection.isEmpty,
+                        measuring: _selection.isEmpty ? _waveformPending : _selMeasuring,
+                        clipIndex: _clipIndex,
+                        onGoToClip: _goToClip,
+                      ),
+                    ),
+                  const SizedBox(height: AppSpacing.sm),
+                  if (_cutsShown case final cuts?)
+                    CutPreviewBar(
+                      pending: cuts,
+                      index: _cutIndex,
+                      onGo: _goToCut,
+                      onCancel: _cancelCuts,
+                      onConfirm: _applyTask == null ? _confirmCuts : null,
+                    ),
+                  SelectionBar(
+                    selection: _selection,
+                    durationSec: maxMs / 1000,
+                    noiseBusy: _noiseMeasuring || _applyTask != null,
+                    onPlay: _playSelection,
+                    onUseAsNoise: _useSelectionAsNoise,
+                    onToggleSnap: _toggleSnap,
+                    onEdit: _applyTask == null && !_silenceScanning ? _editSegments : null,
+                    onSpectrum: _openSpectrum,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          5,
+        )
+      else ...[
+        if (_waveformPending) fill(WaveformPlaceholder(height: expand ? null : 110), 2) else seekSlider,
+        if (_spectrogramPending) ...[
+          const SizedBox(height: AppSpacing.sm),
+          fill(SpectrogramPlaceholder(key: const ValueKey('spectrogramPending'), height: expand ? null : 150), 3),
+        ],
+      ],
+    ];
+    final bottom = <Widget>[
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+        child: Row(
+          children: [
+            Text(
+              formatPosition(Duration(milliseconds: positionMs.round())),
+              key: const ValueKey('position'),
+              style: _tabular.merge(theme.textTheme.titleMedium),
+            ),
+            const Spacer(),
+            Text(
+              duration == null ? '--:--' : formatPosition(duration),
+              key: const ValueKey('duration'),
+              style: _tabular.merge(theme.textTheme.titleMedium),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: AppSpacing.lg),
+      LayoutBuilder(
+        builder: (context, controls) {
+          // 양옆 칸이 넉넉해야 [내보내기] 옆에 "구간 편집" 글자까지 들어간다.
+          final wideControls = controls.maxWidth >= 760;
+          return Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: _exportTask == null
+                            ? TextButton.icon(
+                                key: const ValueKey('exportButton'),
+                                icon: const AppIcon(AppIcons.export, size: 18),
+                                label: Text(l10n.playerExport),
+                                onPressed: _export,
+                              )
+                            : _exportProgress(l10n, _exportTask!),
+                      ),
+                      AnimatedBuilder(
+                        animation: _selection,
+                        builder: (context, _) => SegmentEditMenu(
+                          buttonKey: const ValueKey('segmentEditMenu'),
+                          // 좁은 창에서는 아이콘만 (재생 단추 줄이 넘치지 않게).
+                          label: wideControls,
+                          hasSelection: !_selection.isEmpty,
+                          onEdit: _applyTask == null && !_silenceScanning ? _editSegments : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              IconButton(tooltip: l10n.playerRestart, icon: const AppIcon(AppIcons.skipBack), onPressed: () => _seek(Duration.zero)),
+              const SizedBox(width: AppSpacing.sm),
+              SizedBox.square(
+                dimension: 56,
+                child: IconButton.filled(
+                  key: const ValueKey('playPause'),
+                  tooltip: _status.playing ? l10n.playerPause : l10n.playerPlay,
+                  iconSize: 28,
+                  icon: AppIcon(_status.playing ? AppIcons.pause : AppIcons.play),
+                  onPressed: _togglePlay,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              IconButton(tooltip: l10n.playerStop, icon: const AppIcon(AppIcons.stop), onPressed: _stop),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SpeedMenu(speed: _speed, onChanged: _setSpeed),
+                      const SizedBox(width: AppSpacing.xs),
+                      Flexible(child: _VolumeControl(volume: _volume, onChanged: _setVolume)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      SizedBox(height: expand ? AppSpacing.md : AppSpacing.xl),
+      Text(
+        l10n.playerShortcutsHint,
+        style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        textAlign: TextAlign.center,
+      ),
+    ];
+    if (expand) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...top, ...bottom]);
+    }
+    // 낮은 창: 파형·스펙트로그램은 고정 높이로 그리고 그 칸만 스크롤한다 — 재생 단추가 창 밖으로 밀려나지 않게.
     return Column(
-      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _FileHeader(path: widget.path, info: info),
-        SizedBox(height: expand ? AppSpacing.lg : AppSpacing.xxl),
-        if (_status.error != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-            child: Text(l10n.playerError(_status.error!), style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error)),
-          ),
-        // 파형을 못 만들었어도 탐색은 막대로 할 수 있어야 한다.
-        if (!hasWave && !_waveformPending && hasSpec) seekSlider,
-        if (hasWave || hasSpec)
-          fill(
-            KeyedSubtree(
-              key: ValueKey('analysis_$_workPath'),
-              child: AnalysisCard(
-                child: Column(
-                  mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (hasWave) ...[
-                      PaneHeader(
-                        icon: AppIcons.waveform,
-                        title: l10n.playerWaveformTitle,
-                        actions: [
-                          TimeZoomGroup(view: view),
-                          AmpZoomGroup(view: view),
-                          IconButton(
-                            key: const ValueKey('loudnessToggle'),
-                            tooltip: l10n.loudnessToggle,
-                            isSelected: _showLoudness,
-                            visualDensity: VisualDensity.compact,
-                            icon: const AppIcon(AppIcons.loudness),
-                            selectedIcon: AppIcon(AppIcons.loudness, color: theme.colorScheme.primary),
-                            onPressed: _toggleLoudness,
-                          ),
-                          FollowToggle(follow: _follow, onChanged: (v) => setState(() => _follow = v)),
-                        ],
-                      ),
-                      inset(TimeRuler(view: view)),
-                      pane(
-                        inset(
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              AmplitudeGutter(view: view),
-                              Expanded(
-                                child: WaveformView(
-                                  key: const ValueKey('waveform'),
-                                  cutMarks: _cutsShown?.fractions,
-                                  clipMarks: _showLoudness ? _clipMarks(_waveform!.loudness) : null,
-                                  waveform: _waveform!,
-                                  view: view,
-                                  fraction: (positionMs / maxMs).clamp(0.0, 1.0),
-                                  semanticLabel: l10n.playerWaveform,
-                                  hint: l10n.playerHintTime,
-                                  selection: _selection,
-                                  onSelectionDone: _snapSelection,
-                                  onScrub: (f) => setState(() => _dragMs = f * maxMs),
-                                  onSeek: seekFraction,
-                                  loadDetail: (start, span, cols) =>
-                                      widget.engine.waveformRange(_workPath, startSec: start, spanSec: span, columns: cols),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        110,
-                        2,
-                      ),
-                    ] else if (_waveformPending)
-                      fill(WaveformPlaceholder(height: expand ? null : 110), 2),
-                    if (hasSpec) ...[
-                      PaneHeader(
-                        icon: AppIcons.spectrogram,
-                        title: l10n.playerSpectrogramTitle,
-                        actions: [
-                          if (!hasWave) TimeZoomGroup(view: view),
-                          SpectrogramSettingsButtons(options: _specOptions),
-                          FreqZoomGroup(view: view),
-                          if (!hasWave) FollowToggle(follow: _follow, onChanged: (v) => setState(() => _follow = v)),
-                        ],
-                      ),
-                      if (!hasWave) inset(TimeRuler(view: view)),
-                      pane(
-                        inset(
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              FreqGutter(view: view),
-                              Expanded(
-                                child: SpectrogramView(
-                                  key: const ValueKey('spectrogram'),
-                                  cutMarks: _cutsShown?.fractions,
-                                  spectrogram: _spectrogram!,
-                                  view: view,
-                                  fraction: (positionMs / maxMs).clamp(0.0, 1.0),
-                                  semanticLabel: l10n.playerSpectrogram,
-                                  hint: l10n.playerHintFreq,
-                                  selection: _selection,
-                                  onSelectionDone: _snapSelection,
-                                  onScrub: (f) => setState(() => _dragMs = f * maxMs),
-                                  onSeek: seekFraction,
-                                  options: _specOptions,
-                                  loadDetail: (start, span, cols, fft, lo, hi, window) => widget.engine.spectrogramRange(
-                                    _workPath,
-                                    startSec: start,
-                                    spanSec: span,
-                                    columns: cols,
-                                    fftSize: fft,
-                                    loHz: lo,
-                                    hiHz: hi,
-                                    window: window,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        150,
-                        3,
-                      ),
-                    ] else if (_spectrogramPending)
-                      fill(SpectrogramPlaceholder(key: const ValueKey('spectrogramPending'), height: expand ? null : 150), 3),
-                    inset(TimeScrollbar(view: view)),
-                    if (_showLoudness && hasWave)
-                      AnimatedBuilder(
-                        animation: _selection,
-                        builder: (context, _) => LoudnessBar(
-                          stats: _shownLoudness,
-                          selection: !_selection.isEmpty,
-                          measuring: _selection.isEmpty ? _waveformPending : _selMeasuring,
-                          clipIndex: _clipIndex,
-                          onGoToClip: _goToClip,
-                        ),
-                      ),
-                    const SizedBox(height: AppSpacing.sm),
-                    if (_cutsShown case final cuts?)
-                      CutPreviewBar(
-                        pending: cuts,
-                        index: _cutIndex,
-                        onGo: _goToCut,
-                        onCancel: _cancelCuts,
-                        onConfirm: _applyTask == null ? _confirmCuts : null,
-                      ),
-                    SelectionBar(
-                      selection: _selection,
-                      durationSec: maxMs / 1000,
-                      noiseBusy: _noiseMeasuring || _applyTask != null,
-                      onPlay: _playSelection,
-                      onUseAsNoise: _useSelectionAsNoise,
-                      onToggleSnap: _toggleSnap,
-                      onEdit: _applyTask == null && !_silenceScanning ? _editSegments : null,
-                      onSpectrum: _openSpectrum,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            5,
-          )
-        else ...[
-          if (_waveformPending) fill(WaveformPlaceholder(height: expand ? null : 110), 2) else seekSlider,
-          if (_spectrogramPending) ...[
-            const SizedBox(height: AppSpacing.sm),
-            fill(SpectrogramPlaceholder(key: const ValueKey('spectrogramPending'), height: expand ? null : 150), 3),
-          ],
-        ],
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-          child: Row(
-            children: [
-              Text(
-                formatPosition(Duration(milliseconds: positionMs.round())),
-                key: const ValueKey('position'),
-                style: _tabular.merge(theme.textTheme.titleMedium),
-              ),
-              const Spacer(),
-              Text(
-                duration == null ? '--:--' : formatPosition(duration),
-                key: const ValueKey('duration'),
-                style: _tabular.merge(theme.textTheme.titleMedium),
-              ),
-            ],
+        Flexible(
+          child: SingleChildScrollView(
+            key: const ValueKey('playerScroll'),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: top),
           ),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        LayoutBuilder(
-          builder: (context, controls) {
-            // 양옆 칸이 넉넉해야 [내보내기] 옆에 "구간 편집" 글자까지 들어간다.
-            final wideControls = controls.maxWidth >= 760;
-            return Row(
-              children: [
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: _exportTask == null
-                              ? TextButton.icon(
-                                  key: const ValueKey('exportButton'),
-                                  icon: const AppIcon(AppIcons.export, size: 18),
-                                  label: Text(l10n.playerExport),
-                                  onPressed: _export,
-                                )
-                              : _exportProgress(l10n, _exportTask!),
-                        ),
-                        AnimatedBuilder(
-                          animation: _selection,
-                          builder: (context, _) => SegmentEditMenu(
-                            buttonKey: const ValueKey('segmentEditMenu'),
-                            // 좁은 창에서는 아이콘만 (재생 단추 줄이 넘치지 않게).
-                            label: wideControls,
-                            hasSelection: !_selection.isEmpty,
-                            onEdit: _applyTask == null && !_silenceScanning ? _editSegments : null,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                IconButton(tooltip: l10n.playerRestart, icon: const AppIcon(AppIcons.skipBack), onPressed: () => _seek(Duration.zero)),
-                const SizedBox(width: AppSpacing.sm),
-                SizedBox.square(
-                  dimension: 56,
-                  child: IconButton.filled(
-                    key: const ValueKey('playPause'),
-                    tooltip: _status.playing ? l10n.playerPause : l10n.playerPlay,
-                    iconSize: 28,
-                    icon: AppIcon(_status.playing ? AppIcons.pause : AppIcons.play),
-                    onPressed: _togglePlay,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                IconButton(tooltip: l10n.playerStop, icon: const AppIcon(AppIcons.stop), onPressed: _stop),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SpeedMenu(speed: _speed, onChanged: _setSpeed),
-                        const SizedBox(width: AppSpacing.xs),
-                        Flexible(child: _VolumeControl(volume: _volume, onChanged: _setVolume)),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-        SizedBox(height: expand ? AppSpacing.md : AppSpacing.xl),
-        Text(
-          l10n.playerShortcutsHint,
-          style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-          textAlign: TextAlign.center,
-        ),
+        ...bottom,
       ],
     );
   }

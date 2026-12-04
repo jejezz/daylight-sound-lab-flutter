@@ -734,11 +734,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyHint =>
-      'Pick one to go back to that sound. If you apply something new after going back, the later edits are dropped.';
+      'Pick one to go back to that sound and its settings. [Save change] always builds a new edit from the original at the end; the other edits stay.';
 
   @override
   String historyBlockedCount(int max) {
-    return 'The history holds up to $max edits. Go back to an earlier one and apply again to drop the later ones.';
+    return 'The history holds up to $max edits. Delete one you no longer need to make room.';
   }
 
   @override

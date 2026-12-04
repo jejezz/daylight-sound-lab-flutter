@@ -56,6 +56,25 @@ void main() {
     expect(find.byTooltip('Pause'), findsOneWidget);
   });
 
+  // 기본 창(1200×720)에서 제목줄·탭 줄·여백을 빼면 재생 화면은 600 px보다 낮다: 분석 카드만 스크롤하고 재생 단추는 늘 보인다.
+  testWidgets('keeps the transport controls on screen in a low window', (tester) async {
+    tester.view.physicalSize = const Size(1200, 560);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final engine = FakeAudioEngine();
+    await tester.pumpWidget(_host(engine));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.byKey(const ValueKey('playerScroll')), findsOneWidget);
+    final play = tester.getRect(find.byKey(const ValueKey('playPause')));
+    expect(play.bottom, lessThanOrEqualTo(560));
+    expect(tester.getSize(find.byKey(const ValueKey('waveform'))).height, 110);
+    await tester.tap(find.byKey(const ValueKey('playPause')));
+    await tester.pump();
+    expect(engine.last!.calls.last, 'pause');
+  });
+
   testWidgets('play/pause button, Space, arrows and stop', (tester) async {
     final engine = FakeAudioEngine();
     _tallWindow(tester);
@@ -196,6 +215,9 @@ void main() {
       final engine = FakeAudioEngine();
       await tester.pumpWidget(_host(engine));
       await tester.pump();
+      await tester.pump();
+      // 낮은 창에서는 분석 카드가 스크롤된다: 사용자처럼 보이게 굴린 뒤 누른다.
+      await tester.ensureVisible(find.byKey(const ValueKey('spectrogram')));
       await tester.pump();
       final rect = tester.getRect(find.byKey(const ValueKey('spectrogram')));
 
