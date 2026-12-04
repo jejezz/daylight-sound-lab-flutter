@@ -97,7 +97,7 @@ class PlayerScreen extends StatefulWidget {
   /// 탭 줄이 재생 중 표시·멈춤에 쓴다 (없으면 알리지 않는다).
   final PlayerHandle? handle;
 
-  /// 열자마자 재생한다. 여러 파일을 한꺼번에 탭으로 열 때 앞의 하나만 켠다.
+  /// 열자마자 재생한다. 작업 탭(`Workspace`)은 끄고 연다 — 새 탭은 멈춘 채로 열린다.
   final bool autoPlay;
 
   /// [돌아가기]·Esc. 없으면 이 화면의 경로(route)를 닫는다. 작업 탭에서는 홈 탭으로 간다 (탭은 그대로 둔다).

@@ -226,7 +226,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   진행 막대를 깐다. 다른 줄을 누르거나 파일을 열거나 녹음하러 가면 멈춘다. 줄이 좁으면 연 날짜를 뺀다.
 - **작업 탭**(`lib/home/workspace.dart`의 `Workspace`, MaterialApp의 home): 홈 탭 + 연 파일마다 재생 탭(`PlayerScreen`).
   파일을 놓거나 열면 재생 화면을 경로(route)로 덮지 않고 탭을 더한다(이미 열린 파일이면 그 탭으로 간다; 여러 개면 모두 탭이 되고
-  첫 파일만 재생 — `PlayerScreen.autoPlay`). 탭은 `IndexedStack`이라 안 보이는 탭도 살아서 재생이 이어진다. 재생 중인 탭은 주색
+  첫 탭을 보인다). 새 탭은 **재생하지 않고 멈춘 채로** 연다(`PlayerScreen.autoPlay: false`; 재생은 사용자가 시작한다). 탭은 `IndexedStack`이라 안 보이는 탭도 살아서 재생이 이어진다. 재생 중인 탭은 주색
   바탕·스피커 표시(`PlayerHandle.playing`, 화면이 상태를 읽을 때마다 고친다)이고 표시를 누르면 그 탭만 일시정지(`PlayerHandle.pause`).
   **탭 줄이 앱의 제목줄이다**: 홈·재생 화면은 작업 탭 안에서 제목줄을 그리지 않고(`showAppBar: false`), 탭 줄(`_TabBar`, 40 px,
   늘 보인다)이 왼쪽에 고정된 [홈](스크롤 밖) + 파일 탭들, 오른쪽 끝에 앱 메모리(`memoryInfo`, RSS 2초마다; 툴팁에 최고치와

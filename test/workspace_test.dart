@@ -61,6 +61,13 @@ Future<void> _openFromHome(WidgetTester tester, String path) async {
   await tester.pump(const Duration(milliseconds: 50));
 }
 
+/// 보고 있는 탭의 재생 단추를 누른다 (새 탭은 멈춘 채 열린다).
+Future<void> _play(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('playPause')));
+  await tester.pump(const Duration(milliseconds: 30));
+  await tester.pump();
+}
+
 Finder _key(String prefix, String path) => find.byKey(ValueKey('${prefix}_$path'));
 
 Future<void> _closeAll(WidgetTester tester) async {
@@ -88,7 +95,7 @@ void main() {
     expect(find.byKey(const ValueKey('dropZone')), findsOneWidget);
   });
 
-  testWidgets('opening another file adds a tab and keeps the first one playing', (tester) async {
+  testWidgets('a new tab opens paused; opening another file keeps the first one playing', (tester) async {
     final engine = FakeAudioEngine();
     final [b, a] = await _openWorkspace(tester, engine);
 
@@ -96,6 +103,9 @@ void main() {
     expect(find.byKey(const ValueKey('workspaceTabs')), findsOneWidget);
     expect(find.byType(PlayerScreen), findsOneWidget);
     final first = engine.sessions.single;
+    expect(first.playing, isFalse, reason: 'opening a file does not start playback');
+    expect(_key('tabPlaying', a), findsNothing);
+    await _play(tester);
     expect(first.playing, isTrue);
     expect(_key('tabPlaying', a), findsOneWidget);
 
@@ -112,6 +122,8 @@ void main() {
     expect(engine.sessions, hasLength(2));
     expect(first.disposed, isFalse, reason: 'the first tab stays alive in the background');
     expect(_key('tabPlaying', a), findsOneWidget);
+    expect(_key('tabPlaying', b), findsNothing, reason: 'the new tab is paused');
+    await _play(tester);
     expect(_key('tabPlaying', b), findsOneWidget);
 
     // 재생 중 표시를 누르면 그 탭만 멈춘다.
@@ -170,6 +182,7 @@ void main() {
     final paths = (await _openWorkspace(tester, engine, names: names, size: const Size(1400, 2200))).reversed.toList();
     for (final path in paths.take(3)) {
       await _openFromHome(tester, path);
+      await _play(tester);
     }
     // 셋이면 넉넉하다: 넘치지 않아 목록 단추가 없고, 탭은 최대 폭이다.
     expect(find.byKey(const ValueKey('tabOverflow')), findsNothing);
@@ -177,6 +190,7 @@ void main() {
 
     for (final path in paths.skip(3)) {
       await _openFromHome(tester, path);
+      await _play(tester);
     }
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('tabOverflow')), findsOneWidget);
