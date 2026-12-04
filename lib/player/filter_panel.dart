@@ -235,6 +235,7 @@ class FiltersSection extends StatelessWidget {
             onEnabled: noiseBusy ? null : onNoise,
             extra: noiseStatus,
             body: [
+              _StageHint(key: const ValueKey('noiseHint'), text: l10n.filterNoiseHint),
               _SliderRow(
                 key: const ValueKey('noiseStrength'),
                 label: l10n.paramStrength,

@@ -270,10 +270,17 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   - 제목줄에 이 프로세스의 메모리(`ProcessInfo.currentRss`, 2초마다)를 보이고, 올리면 최고치(`maxRss`)와 작업 사본 크기가 뜬다.
   - 노이즈 감소: `rust/src/engine/denoise.rs`. `estimate`(`compute_noise_profile`, 재생과 따로 `Future`)가 에너지 하위 10%의 가장
     조용한 창(1024, 디지털 무음 제외)을 노이즈로 보고 칸별 평균 전력(513개)을 구한다. `Denoiser`는 디코더 스레드에서 리샘플 앞에
-    스트리밍 STFT(제곱근 Hann, 50% 겹침)로 스펙트럼 감산을 건다(과감산 α=1+2s, 바닥 -(6+24s) dB, 이득은 주파수·시간으로 평활).
+    스트리밍 STFT(제곱근 Hann, 50% 겹침)로 **위너 이득 ξ/(1+ξ)** 를 건다 — 사전 SNR ξ는 결정 지향 추정(Ephraim–Malah: 앞 창의
+    G²|Y|²와 지금 창의 γ−1을 0.98:0.02, ξ 바닥 −25 dB), 노이즈는 강도만큼 크게 본다(1+2s), 이득 바닥 −(6+24s) dB. 예전 스펙트럼
+    감산보다 남은 잡음이 고르다(흰 잡음 테스트: 감산 13.5 dB·거칠기 6.8 dB → 위너 18 dB·입력 그대로 5.6 dB).
+    **노이즈 추적**(늘 켜짐, 채널마다 `Tracker`): 칸별 전력을 70 ms 시간 상수로 매끄럽게 해 약 1.5초(작은 창 8개) 최솟값을 따라가고
+    치우침 보정 `bias_for(rate)`(= 1 + 1.966·(16000/rate)^0.6, 흰 잡음으로 16–96 kHz에서 맞춤)을 곱한다. 프로파일에서 ±12 dB 밖으로는
+    가지 않고, 시작·탐색 뒤 1.5초는 프로파일을 쓴다. 그래서 `Denoiser::new(전력, 강도, 샘플레이트)`다(재생은 `info.sample_rate`, 내보내기는 입력 레이트).
+    계속 이어지는 소리(1.5초 넘게 쉬지 않는 같은 높이의 음)는 노이즈로 보일 수 있다 — 말소리용이다.
     `AudioPlayer.set_noise_reduction(전력, 강도)`(빈 배열이면 끔)는 `Command::Denoise`를 보내고 디코더가 지금 위치로 다시 탐색해
     버퍼를 새로 채운다(잠깐 끊긴다). 프로파일은 Dart가 들고 있다가 켤 때마다 넘긴다. 스펙트로그램·파형은 원본 그대로다.
     프로파일을 잘 뽑으려면 파일에 노이즈만 있는 구간이 있어야 하며, 없으면 덜 줄인다(구간을 직접 고르려면 Shift+끌기로 선택 → "노이즈로 사용").
+    필터 독의 노이즈 억제 칸에 이 동작을 적은 안내(`filterNoiseHint`)가 있다.
   - 시간은 API에서 ms 단위 u32다(Dart `int`). 프레임 정밀도가 필요한 곳(구간·반복·0점 교차)은 초 f64다. 화면은 `lib/player/audio_engine.dart` 인터페이스만 보고,
     위젯 테스트는 `test/fake_audio_engine.dart`를 쓴다.
   - 테스트: `cd rust && cargo test`(장치 불필요), 실제 장치 재생은 `cargo test -- --ignored`.

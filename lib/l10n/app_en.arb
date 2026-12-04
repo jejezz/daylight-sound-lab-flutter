@@ -642,7 +642,7 @@
   "batchConvertOnly": "Convert only (no filters)",
   "batchPresetNone": "No filters or effects",
   "batchNoise": "Noise reduction",
-  "batchNoiseHint": "Measures the quietest part of each file as its noise",
+  "batchNoiseHint": "Measures the quietest part of each file as its noise and follows the background as it changes",
   "batchStrength": "Strength",
   "batchSaveTo": "Save to",
   "batchBesideOriginal": "Next to each original",
@@ -692,5 +692,6 @@
   "humNotFound": "No clear hum.",
   "humDetectFailed": "Could not read the file.",
   "filterLimiterHint": "Keeps even the peaks between samples (true peak) under the ceiling. −1 dBTP is the usual choice so lossy encoding and playback devices don't distort.",
-  "normalizeLoudnessHint": "Stops raising the level once the true peak reaches −1 dBTP. To get louder, tame the peaks first with the compressor or limiter in Filters."
+  "normalizeLoudnessHint": "Stops raising the level once the true peak reaches −1 dBTP. To get louder, tame the peaks first with the compressor or limiter in Filters.",
+  "filterNoiseHint": "Starts from the noise measured in the quietest part (or the chosen range) and follows the background as it gets louder or quieter. It follows best when there are occasional moments of noise alone, a second or two long."
 }
