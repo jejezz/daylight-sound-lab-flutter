@@ -299,7 +299,7 @@ impl Pre {
     fn new(spec: &ExportSpec, rate: u32, post: Option<Post>) -> Result<Self> {
         let denoiser = match &spec.noise {
             Some((power, strength)) => Some(
-                Denoiser::new(power.clone(), *strength).context("the noise profile does not fit the denoiser")?,
+                Denoiser::new(power.clone(), *strength, rate).context("the noise profile does not fit the denoiser")?,
             ),
             None => None,
         };

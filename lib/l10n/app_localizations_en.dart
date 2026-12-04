@@ -1481,7 +1481,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get batchNoiseHint =>
-      'Measures the quietest part of each file as its noise';
+      'Measures the quietest part of each file as its noise and follows the background as it changes';
 
   @override
   String get batchStrength => 'Strength';
@@ -1629,4 +1629,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get normalizeLoudnessHint =>
       'Stops raising the level once the true peak reaches −1 dBTP. To get louder, tame the peaks first with the compressor or limiter in Filters.';
+
+  @override
+  String get filterNoiseHint =>
+      'Starts from the noise measured in the quietest part (or the chosen range) and follows the background as it gets louder or quieter. It follows best when there are occasional moments of noise alone, a second or two long.';
 }

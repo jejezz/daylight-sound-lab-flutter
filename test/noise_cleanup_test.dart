@@ -155,4 +155,34 @@ void main() {
       expect(status(tester), 'Could not read the file.');
     });
   });
+
+  testWidgets('noise suppression says it follows the background', (tester) async {
+    tester.view.physicalSize = const Size(600, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: FiltersSection(
+              settings: FilterSettings(),
+              noiseOn: true,
+              noiseStrength: 0.5,
+              noiseBusy: false,
+              onNoise: (_) {},
+              onNoiseStrength: (_) {},
+              onNoiseStrengthEnd: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('stage_noise_open')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('noiseHint')), findsOneWidget);
+    expect(find.textContaining('follows the background'), findsOneWidget);
+  });
 }

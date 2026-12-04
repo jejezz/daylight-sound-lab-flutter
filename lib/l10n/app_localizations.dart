@@ -2542,7 +2542,7 @@ abstract class AppLocalizations {
   /// No description provided for @batchNoiseHint.
   ///
   /// In ko, this message translates to:
-  /// **'파일마다 가장 조용한 곳을 노이즈로 재서 걸어요'**
+  /// **'파일마다 가장 조용한 곳을 노이즈로 재서 걸고, 배경 소리가 바뀌면 따라가요'**
   String get batchNoiseHint;
 
   /// No description provided for @batchStrength.
@@ -2790,6 +2790,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'목표까지 올리다 트루 피크가 −1 dBTP에 닿으면 거기서 멈춰요. 더 크게 하려면 필터의 컴프레서·리미터로 봉우리를 먼저 눌러 두세요.'**
   String get normalizeLoudnessHint;
+
+  /// No description provided for @filterNoiseHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'가장 조용한 곳(또는 고른 구간)에서 잰 노이즈로 시작해, 배경 소리가 커지거나 작아지면 따라가요. 노이즈만 1–2초 이어지는 곳이 가끔 있어야 잘 따라가요.'**
+  String get filterNoiseHint;
 }
 
 class _AppLocalizationsDelegate

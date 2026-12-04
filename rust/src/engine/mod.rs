@@ -219,7 +219,7 @@ impl Player {
     /// 노이즈 감소를 건다. [noise_power]는 `denoise::estimate`가 준 프로파일이고, 비었거나 길이가 맞지 않으면 끈다.
     /// 이미 버퍼에 들어간 소리는 버리고 지금 위치부터 다시 채운다.
     pub fn set_noise_reduction(&self, noise_power: Vec<f32>, strength: f32) {
-        let denoiser = Denoiser::new(noise_power, strength).map(Box::new);
+        let denoiser = Denoiser::new(noise_power, strength, self.info.sample_rate).map(Box::new);
         if let Some(tx) = &self.commands {
             let _ = tx.send(Command::Denoise(denoiser));
         }

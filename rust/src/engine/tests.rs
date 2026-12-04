@@ -376,7 +376,7 @@ fn denoise_cuts_steady_noise_and_keeps_the_tone_and_the_length() {
 
     let mut source = Source::open(&path).unwrap();
     let input = decode_all(&mut source);
-    let mut denoiser = Denoiser::new(profile, 0.5).unwrap();
+    let mut denoiser = Denoiser::new(profile, 0.5, rate).unwrap();
     let mut output = Vec::new();
     // 여러 덩어리로 나눠 넣어도 같아야 한다.
     for chunk in input.chunks(2 * 1500) {
@@ -402,7 +402,7 @@ fn denoise_cuts_steady_noise_and_keeps_the_tone_and_the_length() {
 #[test]
 fn denoise_rejects_a_profile_of_the_wrong_size_and_digital_silence() {
     use super::denoise::{self, Denoiser};
-    assert!(Denoiser::new(vec![0.0; 10], 0.5).is_none());
+    assert!(Denoiser::new(vec![0.0; 10], 0.5, 8000).is_none());
     let path = write_wav_with("digital_silence.wav", 8000, 1, 8000, |_| 0);
     assert!(denoise::estimate(&path).is_err());
 }
