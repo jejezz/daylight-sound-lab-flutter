@@ -205,7 +205,7 @@
   "playerError": "Playback error: {message}",
   "playerOpenFailed": "Can't open {name}",
   "playerBack": "Back",
-  "playerShortcutsHint": "Space play/pause  ·  ←/→ 5 s  ·  Home start  ·  Del cut selection  ·  Esc back",
+  "playerShortcutsHint": "Space play/pause  ·  ←/→ 5 s  ·  [ / ] speed  ·  Home start  ·  Del cut selection  ·  Esc back",
   "playerWaveform": "Waveform — click to jump to that position",
   "playerSpectrogram": "Spectrogram — time across, frequency (Hz) up. Click to jump to that position",
   "playerNoiseReduction": "Noise reduction",
@@ -715,5 +715,8 @@
   "@spectrumToPeak": {"placeholders": {"db": {"type": "String"}}},
   "spectrumToHum": "Use as hum base",
   "spectrumApplied": "{filter} set to {hz} and turned on. Listen with Preview, then Save changes to put it in the file.",
-  "@spectrumApplied": {"placeholders": {"filter": {"type": "String"}, "hz": {"type": "String"}}}
+  "@spectrumApplied": {"placeholders": {"filter": {"type": "String"}, "hz": {"type": "String"}}},
+  "playerSpeedTip": "Playback speed — pitch stays the same ([ / ] keys)",
+  "playerSpeedNormal": "{speed} (normal)",
+  "@playerSpeedNormal": {"placeholders": {"speed": {"type": "String"}}}
 }

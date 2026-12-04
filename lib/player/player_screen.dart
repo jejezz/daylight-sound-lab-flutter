@@ -23,6 +23,7 @@ import 'history_panel.dart';
 import 'segment_edit.dart';
 import 'spectrum.dart';
 import 'spectrum_dialog.dart';
+import 'speed_menu.dart';
 import 'selection.dart';
 import 'spectrogram.dart';
 import 'spectrogram_options.dart';
@@ -144,6 +145,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   PlaybackStatus _status = const PlaybackStatus(position: Duration.zero, playing: false, finished: false);
   Timer? _poll;
   double _volume = 1.0;
+
+  /// 재생 속도 (화면에 있는 동안만 기억한다 — 칸을 바꿔도 이어 간다).
+  double _speed = 1.0;
 
   /// 탐색 막대·파형을 끄는 동안의 값(밀리초). 놓을 때 한 번만 seek한다.
   double? _dragMs;
@@ -985,6 +989,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _previewSent = false;
     _pushPreview(); // 새 세션에는 필터가 없다: 미리듣기가 켜져 있으면 다시 건다.
     next.setVolume(_volume);
+    if (_speed != 1) next.setSpeed(_speed);
     final at = seekTo ?? pos;
     if (at > Duration.zero) next.seek(at);
     _loopApplied = null;
@@ -1084,6 +1089,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).historyRestored(restored))));
       }
       session.setVolume(_volume);
+      if (_speed != 1) session.setSpeed(_speed);
       if (widget.autoPlay) session.play();
       _poll = Timer.periodic(widget.pollInterval, (_) => _refresh());
       _refresh();
@@ -1511,6 +1517,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _session?.setVolume(v);
   }
 
+  void _setSpeed(double v) {
+    final speed = v.clamp(kMinSpeed, kMaxSpeed).toDouble();
+    if (speed == _speed) return;
+    setState(() => _speed = speed);
+    _session?.setSpeed(speed);
+  }
+
+  /// [ / ] 키: 빠르기 단계를 하나씩 옮긴다.
+  void _stepSpeed(int by) {
+    final i = kSpeedSteps.indexWhere((s) => s >= _speed - 1e-9);
+    final at = (i < 0 ? kSpeedSteps.length - 1 : i) + by;
+    _setSpeed(kSpeedSteps[at.clamp(0, kSpeedSteps.length - 1)]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -1521,6 +1541,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _seek(_status.position - _step),
         const SingleActivator(LogicalKeyboardKey.arrowRight): () => _seek(_status.position + _step),
         const SingleActivator(LogicalKeyboardKey.home): () => _seek(Duration.zero),
+        const SingleActivator(LogicalKeyboardKey.bracketLeft): () => _stepSpeed(-1),
+        const SingleActivator(LogicalKeyboardKey.bracketRight): () => _stepSpeed(1),
         const SingleActivator(LogicalKeyboardKey.escape): _back,
         const SingleActivator(LogicalKeyboardKey.delete): () {
           if (!_selection.isEmpty) _editSegments(SegmentEdit.cut);
@@ -2103,7 +2125,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerRight,
-                    child: _VolumeControl(volume: _volume, onChanged: _setVolume),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SpeedMenu(speed: _speed, onChanged: _setSpeed),
+                        const SizedBox(width: AppSpacing.xs),
+                        Flexible(child: _VolumeControl(volume: _volume, onChanged: _setVolume)),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -2190,14 +2219,17 @@ class _VolumeControl extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         AppIcon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
-        SizedBox(
-          width: 140,
-          child: Slider(
-            key: const ValueKey('volume'),
-            value: volume,
-            label: l10n.playerVolume,
-            semanticFormatterCallback: (v) => '${l10n.playerVolume} ${(v * 100).round()}%',
-            onChanged: onChanged,
+        // 좁은 창에서는 속도 단추에 자리를 내주고 줄어든다.
+        Flexible(
+          child: SizedBox(
+            width: 140,
+            child: Slider(
+              key: const ValueKey('volume'),
+              value: volume,
+              label: l10n.playerVolume,
+              semanticFormatterCallback: (v) => '${l10n.playerVolume} ${(v * 100).round()}%',
+              onChanged: onChanged,
+            ),
           ),
         ),
       ],

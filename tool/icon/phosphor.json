@@ -59,5 +59,6 @@
   "clip": "warningOctagon",
   "batch": "stack",
   "waiting": "circleDashed",
-  "spectrum": "chartLine"
+  "spectrum": "chartLine",
+  "speed": "gauge"
 }

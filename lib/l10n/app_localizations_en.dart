@@ -466,7 +466,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerShortcutsHint =>
-      'Space play/pause  ·  ←/→ 5 s  ·  Home start  ·  Del cut selection  ·  Esc back';
+      'Space play/pause  ·  ←/→ 5 s  ·  [ / ] speed  ·  Home start  ·  Del cut selection  ·  Esc back';
 
   @override
   String get playerWaveform => 'Waveform — click to jump to that position';
@@ -1696,5 +1696,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String spectrumApplied(String filter, String hz) {
     return '$filter set to $hz and turned on. Listen with Preview, then Save changes to put it in the file.';
+  }
+
+  @override
+  String get playerSpeedTip =>
+      'Playback speed — pitch stays the same ([ / ] keys)';
+
+  @override
+  String playerSpeedNormal(String speed) {
+    return '$speed (normal)';
   }
 }

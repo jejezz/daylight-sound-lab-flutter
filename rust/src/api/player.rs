@@ -100,6 +100,12 @@ impl AudioPlayer {
         self.inner.set_loop(start_sec, end_sec);
     }
 
+    /// 재생 속도 (0.5..=2, 음높이는 그대로). 버퍼를 지금 위치부터 다시 채우므로 바꿀 때 잠깐 끊긴다.
+    #[frb(sync)]
+    pub fn set_speed(&self, speed: f64) {
+        self.inner.set_speed(speed);
+    }
+
     #[frb(sync)]
     pub fn clear_loop(&self) {
         self.inner.clear_loop();
