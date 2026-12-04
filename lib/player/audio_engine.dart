@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'filter_model.dart';
 import 'spectrogram.dart';
+import 'timeline.dart';
 import 'waveform.dart';
 
 /// 열린 파일의 형식 정보. 엔진이 컨테이너·코덱 머리말에서 읽는다.
@@ -69,7 +70,7 @@ abstract interface class PlaybackSession {
   /// 이미 버퍼에 들어간 소리는 버리고 지금 위치부터 다시 채우므로 잠깐 끊길 수 있다.
   void setNoiseReduction(NoiseProfile? profile, double strength);
 
-  /// 필터 미리듣기: [filters]를 재생 출력 직전에 건다 ([지금 반영]과 같은 체인). 바꾼 값은 끊기지 않고 곧바로 들린다.
+  /// 필터 미리듣기: [filters]를 재생 출력 직전에 건다 ([변경 저장]과 같은 체인). 바꾼 값은 끊기지 않고 곧바로 들린다.
   /// 비어 있으면 끈다. 값이 범위를 벗어나면 [AudioOpenException]을 던지고 지금 필터는 그대로다.
   void setFilters(List<FilterStage> filters);
 
@@ -206,6 +207,8 @@ abstract interface class AudioEngine {
   /// [noise]가 있으면 재생과 같은 노이즈 감소를 [strength]로 건다. 그 뒤에 [filters]를 차례로 건다.
   /// 마지막으로 [effects](정규화·페이드, [FilterKind.isEffect])를 건다. 정규화가 있으면 엔진이 먼저 한 번 끝까지 재므로
   /// 두 배 가까이 걸리고, 건 이득은 [ExportResult.gainDb]로 돌아온다.
+  /// [timeline]이 있으면(편집하지 않은 [Timeline.whole]이 아니면) 원본을 그 구간 목록대로 잘라 붙여 읽는다 — 이때 범위는
+  /// 늘 전체다 ([startSec]·[spanSec]는 0).
   /// 끝나기 전에는 [dest]에 아무것도 쓰지 않는다 (취소·실패해도 반쯤 쓴 파일이 남지 않는다).
   /// 곧바로 [ExportTask]를 돌려주고 일은 따로 돈다. 쓸 수 없으면 `result`가 [AudioOpenException]으로 실패한다.
   ExportTask exportAudio(
@@ -220,6 +223,7 @@ abstract interface class AudioEngine {
     double strength = 0.5,
     List<FilterStage> filters = const [],
     List<FilterStage> effects = const [],
+    Timeline? timeline,
   });
 
   /// [path]가 있는 디스크의 남은 공간(바이트). 알 수 없으면 0.

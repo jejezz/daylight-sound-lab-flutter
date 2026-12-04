@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../player/filter_model.dart';
+import '../player/timeline.dart';
 import 'edit_bundle.dart';
 
 export 'edit_bundle.dart' show BundleCancel, BundleCancelled, BundleException;
@@ -21,10 +22,14 @@ class ArchivedEdit {
     required this.bytes,
     this.settings,
     this.noiseStrength,
+    this.timeline,
   });
 
   final int number;
   final String label;
+
+  /// 구간 편집 (null이면 원본 전체).
+  final Timeline? timeline;
 
   /// 보관함 안의 소리 파일 (32비트 float WAV).
   final String path;
@@ -64,7 +69,7 @@ class ArchivedSource {
   final bool exists;
 }
 
-/// 변경본 보관함: 원본과 [지금 반영]으로 만든 변경본들을 묶어 둔다.
+/// 변경본 보관함: 원본과 [변경 저장]으로 만든 변경본들을 묶어 둔다.
 ///
 /// 앱 데이터 폴더에 `edits.db`(SQLite: 원본 경로·크기·수정 시각·지문, 변경본 번호·설명·필터 설정·파일)와
 /// `files/<원본 id>/` 아래 변경본 WAV를 둔다. 원본을 다시 열면 [lookup]으로 기록을 되살린다.
@@ -83,8 +88,8 @@ class EditArchive extends ChangeNotifier {
     return EditArchive._(db, root);
   }
 
-  /// 2: 설정을 두는 `meta` 표 (용량 상한).
-  static const _schemaVersion = 2;
+  /// 2: 설정을 두는 `meta` 표 (용량 상한). 3: 변경본의 구간 편집 `edits.timeline` (JSON).
+  static const _schemaVersion = 3;
 
   /// 지문을 만들 때 읽는 앞뒤 길이.
   static const _fingerprintChunk = 1 << 20;
@@ -111,6 +116,7 @@ class EditArchive extends ChangeNotifier {
         label TEXT NOT NULL,
         settings TEXT,
         noise_strength REAL,
+        timeline TEXT,
         file TEXT NOT NULL,
         bytes INTEGER NOT NULL,
         created INTEGER NOT NULL,
@@ -121,6 +127,9 @@ class EditArchive extends ChangeNotifier {
         value TEXT NOT NULL
       );
     ''');
+    // 판 2 이하에서 만든 표에는 timeline 열이 없다.
+    final columns = {for (final r in db.select('PRAGMA table_info(edits)')) r['name'] as String};
+    if (!columns.contains('timeline')) db.execute('ALTER TABLE edits ADD COLUMN timeline TEXT');
     db.userVersion = _schemaVersion;
   }
 
@@ -217,6 +226,7 @@ class EditArchive extends ChangeNotifier {
           bytes: row['bytes'] as int,
           settings: _decodeSettings(row['settings'] as String?),
           noiseStrength: (row['noise_strength'] as num?)?.toDouble(),
+          timeline: Timeline.fromJson(row['timeline'] as String?),
         ),
       );
     }
@@ -242,12 +252,23 @@ class EditArchive extends ChangeNotifier {
     required int bytes,
     FilterPreset? settings,
     double? noiseStrength,
+    Timeline? timeline,
   }) {
     final id = sourceId(path, create: true);
     if (id == null) return;
     _db.execute(
-      'INSERT OR REPLACE INTO edits (source_id, number, label, settings, noise_strength, file, bytes, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, number, label, _encodeSettings(settings), noiseStrength, p.basename(file), bytes, DateTime.now().millisecondsSinceEpoch],
+      'INSERT OR REPLACE INTO edits (source_id, number, label, settings, noise_strength, timeline, file, bytes, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        id,
+        number,
+        label,
+        _encodeSettings(settings),
+        noiseStrength,
+        timeline == null || timeline.isWhole ? null : timeline.toJson(),
+        p.basename(file),
+        bytes,
+        DateTime.now().millisecondsSinceEpoch,
+      ],
     );
     notifyListeners();
   }
@@ -378,6 +399,7 @@ class EditArchive extends ChangeNotifier {
           label: r['label'] as String,
           settings: r['settings'] as String?,
           noiseStrength: (r['noise_strength'] as num?)?.toDouble(),
+          timeline: r['timeline'] as String?,
           created: r['created'] as int,
           bytes: r['bytes'] as int,
           entry: entry,
@@ -474,8 +496,8 @@ class EditArchive extends ChangeNotifier {
     }
     for (final e in fresh) {
       _db.execute(
-        'INSERT INTO edits (source_id, number, label, settings, noise_strength, file, bytes, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [id, next++, e.label, e.settings, e.noiseStrength, p.basename(targets[e.entry]!), e.bytes, e.created],
+        'INSERT INTO edits (source_id, number, label, settings, noise_strength, timeline, file, bytes, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [id, next++, e.label, e.settings, e.noiseStrength, e.timeline, p.basename(targets[e.entry]!), e.bytes, e.created],
       );
     }
     _dropIfEmpty(id);

@@ -441,6 +441,7 @@ fn spec(start: u64, frames: Option<u64>, bits: u16) -> super::export::ExportSpec
         filters: Vec::new(),
         normalize: None,
         fade: Default::default(),
+        timeline: None,
     }
 }
 
@@ -957,4 +958,82 @@ fn recording_listens_first_and_pausing_leaves_a_seamless_file() {
     let out = decode_all(&mut Source::open(&dest).unwrap());
     assert!(out.iter().all(|x| x.abs() < 0.2), "nothing from the pause got in");
     assert!((out[2 * 999] - 0.1).abs() < 1e-4 && (out[2 * 1000] + 0.1).abs() < 1e-4, "joined right after the pause");
+}
+fn read_timeline(path: &Path, segments: Vec<super::timeline::Segment>) -> Vec<f32> {
+    let mut reader = super::timeline::TimelineReader::new(Source::open(path).unwrap(), segments).unwrap();
+    let mut out = Vec::new();
+    while reader.read_stereo(&mut out).unwrap() {}
+    out
+}
+
+/// 가운데를 잘라 내면 길이는 남긴 구간의 합이고, 이음매(크로스페이드) 밖의 샘플은 원본 그 자리의 값 그대로다.
+#[test]
+fn timeline_cut_joins_the_rest_and_keeps_samples_away_from_the_seam() {
+    use super::timeline::Segment;
+    let src = write_wav("timeline_cut.wav", 8000, 2, 8000);
+    let out = read_timeline(&src, vec![Segment::Source { start: 0, end: Some(1000) }, Segment::Source { start: 3000, end: None }]);
+    assert_eq!(out.len() / 2, 6000);
+    // 8 kHz에서 크로스페이드는 40프레임: 이음매 앞뒤 20프레임만 섞인다.
+    for n in (0..975).chain(1025..6000) {
+        let at = if n < 1000 { n } else { n + 2000 };
+        assert_eq!(as_i16(out[n as usize * 2]), left_value(at), "frame {n}");
+        assert_eq!(as_i16(out[n as usize * 2 + 1]), -left_value(at), "frame {n}");
+    }
+}
+
+/// 이어지는 구간은 하나로 합쳐 섞지 않고, 무음은 0이며 그 앞뒤만 짧게 줄이고 키운다.
+#[test]
+fn timeline_silence_and_contiguous_segments() {
+    use super::timeline::Segment;
+    let src = write_wav("timeline_silence.wav", 8000, 1, 8000);
+    let out = read_timeline(
+        &src,
+        vec![
+            Segment::Source { start: 0, end: Some(500) },
+            Segment::Source { start: 500, end: Some(1000) },
+            Segment::Silence { frames: 400 },
+            Segment::Source { start: 1000, end: Some(2000) },
+        ],
+    );
+    assert_eq!(out.len() / 2, 2400);
+    for n in 0..980u32 {
+        assert_eq!(as_i16(out[n as usize * 2]), left_value(n), "frame {n}");
+    }
+    assert!(out[1000 * 2..1400 * 2].iter().all(|&x| x == 0.0));
+    // 무음 바로 앞뒤는 0 쪽으로 줄어 있다.
+    assert!(as_i16(out[999 * 2]).abs() < left_value(999).abs() / 4);
+    for n in 1420..2400u32 {
+        assert_eq!(as_i16(out[n as usize * 2]), left_value(n - 400), "frame {n}");
+    }
+}
+
+#[test]
+fn timeline_rejects_empty_and_misplaced_open_segments() {
+    use super::timeline::{validate, Segment};
+    assert!(validate(&[], 8000).is_err());
+    assert!(validate(&[Segment::Source { start: 10, end: Some(10) }], 8000).is_err());
+    assert!(validate(&[Segment::Source { start: 0, end: None }, Segment::Silence { frames: 10 }], 8000).is_err());
+    assert!(validate(&[Segment::Silence { frames: 0 }], 8000).is_err());
+    assert!(validate(&[Segment::Silence { frames: 10 }, Segment::Source { start: 0, end: None }], 8000).is_ok());
+}
+
+/// 내보내기는 구간 목록대로 잘라 붙인 소리를 쓴다 (float라 샘플 그대로).
+#[test]
+fn export_follows_the_timeline() {
+    use super::timeline::Segment;
+    let src = write_wav("timeline_export.wav", 8000, 2, 8000);
+    let dest = exported("timeline_export_out.wav");
+    let mut s = spec(0, None, 32);
+    s.timeline = Some(vec![Segment::Source { start: 4000, end: Some(6000) }, Segment::Silence { frames: 800 }]);
+    let done = export_wav(&src, &dest, s).unwrap();
+    assert_eq!(done.frames, 2800);
+    let out = decode_all(&mut Source::open(&dest).unwrap());
+    assert_eq!(out.len() / 2, 2800);
+    for n in 0..1900u32 {
+        assert_eq!(as_i16(out[n as usize * 2]), left_value(n + 4000), "frame {n}");
+    }
+    assert!(out[2000 * 2..].iter().all(|&x| x == 0.0));
+    let mut bad = spec(100, None, 32);
+    bad.timeline = Some(vec![Segment::Source { start: 0, end: None }]);
+    assert!(export_wav(&src, &exported("timeline_bad.wav"), bad).is_err());
 }

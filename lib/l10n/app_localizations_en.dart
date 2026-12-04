@@ -466,7 +466,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerShortcutsHint =>
-      'Space play/pause  ·  ←/→ 5 s  ·  Home start  ·  Esc back';
+      'Space play/pause  ·  ←/→ 5 s  ·  Home start  ·  Del cut selection  ·  Esc back';
 
   @override
   String get playerWaveform => 'Waveform — click to jump to that position';
@@ -780,7 +780,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get presetHint =>
-      'Picking one only fills in the filter values. Press Apply now to change the sound.';
+      'Picking one only fills in the filter values. Press Save change to change the sound.';
 
   @override
   String get presetSave => 'Save current settings as a preset';
@@ -871,7 +871,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paramStrength => 'Strength';
 
   @override
-  String get filterApply => 'Apply now';
+  String get filterApply => 'Save change';
 
   @override
   String get filterApplyHint =>
@@ -886,7 +886,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get filterPreviewOn =>
-      'Playing through the filters. The file changes only with Apply now.';
+      'Playing through the filters. The file changes only with Save change.';
 
   @override
   String filterPreviewFailed(String message) {
@@ -901,11 +901,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get effectsHint =>
-      'These measure the whole file first, so they\'re applied with Apply now or when exporting.';
+      'These measure the whole file first, so they\'re applied with Save change or when exporting.';
 
   @override
   String get effectsPreviewHint =>
-      'Not heard in the preview. Press Apply now to apply them.';
+      'Not heard in the preview. Press Save change to apply them.';
 
   @override
   String get filterNormalizePeak => 'Peak normalize';
@@ -1006,7 +1006,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get archiveHint =>
-      'Edits made with Apply now are kept here. Opening the original again brings its edit history back.';
+      'Edits made with Save change are kept here. Opening the original again brings its edit history back.';
 
   @override
   String archiveUsage(String size, int n) {
@@ -1190,4 +1190,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tabList => 'Open tabs';
+
+  @override
+  String get editMenu => 'Edit segments';
+
+  @override
+  String get editCut => 'Cut';
+
+  @override
+  String get editKeep => 'Keep only the selection';
+
+  @override
+  String get editSilence => 'Replace with silence';
+
+  @override
+  String get editInsertSilence => 'Insert silence…';
+
+  @override
+  String editCutLabel(String range) {
+    return 'Cut $range';
+  }
+
+  @override
+  String editKeepLabel(String range) {
+    return 'Keep $range';
+  }
+
+  @override
+  String editSilenceLabel(String range) {
+    return 'Silence $range';
+  }
+
+  @override
+  String editInsertLabel(String at, String seconds) {
+    return 'Insert silence at $at ($seconds s)';
+  }
+
+  @override
+  String editTimelineCount(int n) {
+    return '$n segment edits';
+  }
+
+  @override
+  String get editNothingLeft => 'That would leave no sound';
+
+  @override
+  String get editBusy => 'You can\'t edit while a change is being applied';
+
+  @override
+  String get insertSilenceTitle => 'Insert silence';
+
+  @override
+  String insertSilenceBody(String at) {
+    return 'Length of silence to insert at $at';
+  }
+
+  @override
+  String get insertSilenceSeconds => 's';
+
+  @override
+  String get insertSilenceInvalid => 'Enter 0.01–600 seconds';
+
+  @override
+  String get insertSilenceConfirm => 'Insert';
+
+  @override
+  String get previewBaseMaking => 'Preparing the edited timeline for preview…';
 }

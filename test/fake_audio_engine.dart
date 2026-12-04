@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:daylight_sound_lab/player/audio_engine.dart';
 import 'package:daylight_sound_lab/player/filter_model.dart';
 import 'package:daylight_sound_lab/player/spectrogram.dart';
+import 'package:daylight_sound_lab/player/timeline.dart';
 import 'package:daylight_sound_lab/player/waveform.dart';
 
 /// 네이티브 라이브러리 없이 화면을 시험하는 가짜 엔진. 호출을 기록하고 상태는 테스트가 정한다.
@@ -147,6 +148,7 @@ class FakeAudioEngine implements AudioEngine {
           double strength,
           List<FilterStage> filters,
           List<FilterStage> effects,
+          Timeline? timeline,
         })
       >[];
   String? exportError;
@@ -219,6 +221,7 @@ class FakeAudioEngine implements AudioEngine {
     double strength = 0.5,
     List<FilterStage> filters = const [],
     List<FilterStage> effects = const [],
+    Timeline? timeline,
   }) {
     exportRequests.add((
       path: path,
@@ -232,6 +235,7 @@ class FakeAudioEngine implements AudioEngine {
       strength: strength,
       filters: filters,
       effects: effects,
+      timeline: timeline,
     ));
     exportCancelRequested = false;
     _lastDest = dest;

@@ -76,11 +76,10 @@ class Workspace extends StatefulWidget {
 
 /// 열린 파일 탭 하나.
 class _FileTab {
-  _FileTab(this.id, this.path, {required this.autoPlay});
+  _FileTab(this.id, this.path);
 
   final int id;
   final String path;
-  final bool autoPlay;
   final handle = PlayerHandle();
   final focus = FocusScopeNode();
 
@@ -132,7 +131,8 @@ class _WorkspaceState extends State<Workspace> {
     super.dispose();
   }
 
-  /// 놓거나 고른 경로를 연다: 오디오만 기록에 넣고 탭으로 연다. 여러 개면 모두 탭이 되고 첫 파일만 재생한다.
+  /// 놓거나 고른 경로를 연다: 오디오만 기록에 넣고 탭으로 연다. 여러 개면 모두 탭이 되고 첫 탭을 보인다.
+  /// 새 탭은 재생하지 않고 멈춘 채로 연다 (재생은 사용자가 시작한다).
   Future<void> _openFiles(List<String> paths) async {
     final audio = openableAudio(paths);
     final skipped = paths.length - audio.length;
@@ -149,7 +149,7 @@ class _WorkspaceState extends State<Workspace> {
       for (final path in audio) {
         var i = _tabs.indexWhere((t) => p.equals(t.path, path));
         if (i < 0) {
-          _tabs.add(_FileTab(_nextId++, p.normalize(path), autoPlay: show == null));
+          _tabs.add(_FileTab(_nextId++, p.normalize(path)));
           i = _tabs.length - 1;
         }
         show ??= i + 1;
@@ -235,7 +235,7 @@ class _WorkspaceState extends State<Workspace> {
               spectrogramOptions: widget.spectrogramOptions,
               pollInterval: widget.pollInterval,
               handle: t.handle,
-              autoPlay: t.autoPlay,
+              autoPlay: false,
               onBack: () => _activate(0),
               showAppBar: false,
             ),

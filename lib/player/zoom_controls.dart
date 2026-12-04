@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 import 'axis_ticks.dart';
+import 'segment_edit.dart';
 import 'selection.dart';
 import 'spectrogram.dart';
 import 'spectrogram_options.dart';
@@ -573,6 +574,7 @@ class SelectionBar extends StatelessWidget {
     required this.onUseAsNoise,
     required this.noiseBusy,
     this.onToggleSnap,
+    this.onEdit,
   });
 
   final SelectionRange selection;
@@ -585,6 +587,9 @@ class SelectionBar extends StatelessWidget {
 
   /// 노이즈를 재는 중이면 [onUseAsNoise]를 막는다.
   final bool noiseBusy;
+
+  /// 구간 편집 (잘라내기 등). null이면 메뉴가 막힌다 (반영 중).
+  final ValueChanged<SegmentEdit>? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -606,14 +611,32 @@ class SelectionBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           child: Row(
             children: [
-              Text('${formatTick(from, 0.001)} – ${formatTick(to, 0.001)}', key: const ValueKey('selectionRange'), style: tabular),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                l10n.playerSelectionLength((to - from).toStringAsFixed(2)),
-                key: const ValueKey('selectionLength'),
-                style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              // 독을 펼쳐 좁아지면 시간 글자가 먼저 줄어든다 (단추들은 늘 보인다).
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '${formatTick(from, 0.001)} – ${formatTick(to, 0.001)}',
+                        key: const ValueKey('selectionRange'),
+                        style: tabular,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Flexible(
+                      child: Text(
+                        l10n.playerSelectionLength((to - from).toStringAsFixed(2)),
+                        key: const ValueKey('selectionLength'),
+                        style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const Spacer(),
               if (onToggleSnap != null)
                 IconButton(
                   key: const ValueKey('selectionSnap'),
@@ -640,6 +663,7 @@ class SelectionBar extends StatelessWidget {
                 selectedIcon: AppIcon(AppIcons.loop, color: scheme.primary),
                 onPressed: () => selection.loop = !selection.loop,
               ),
+              SegmentEditMenu(hasSelection: true, onEdit: onEdit),
               TextButton.icon(
                 key: const ValueKey('selectionAsNoise'),
                 icon: const AppIcon(AppIcons.selectNoise, size: 18),

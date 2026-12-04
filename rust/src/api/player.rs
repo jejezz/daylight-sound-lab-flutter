@@ -379,6 +379,25 @@ pub fn free_disk_bytes(path: String) -> u64 {
     fs4::available_space(std::path::Path::new(&path)).unwrap_or(0)
 }
 
+/// 구간 편집의 한 구간: 원본의 [start_frame]부터 [frames]프레임 (None이면 파일 끝까지 — 맨 뒤 구간만),
+/// 또는 [silence]면 무음 [frames]프레임. 프레임은 원본 샘플레이트 기준이다.
+pub struct EngineSegment {
+    pub start_frame: u64,
+    pub frames: Option<u64>,
+    pub silence: bool,
+}
+
+impl EngineSegment {
+    fn to_segment(&self) -> anyhow::Result<crate::engine::timeline::Segment> {
+        use crate::engine::timeline::Segment;
+        Ok(if self.silence {
+            Segment::Silence { frames: self.frames.ok_or_else(|| anyhow::anyhow!("silence without a length"))? }
+        } else {
+            Segment::Source { start: self.start_frame, end: self.frames.map(|f| self.start_frame + f) }
+        })
+    }
+}
+
 /// 내보내기 소식의 종류. [Progress] 뒤에 Done·Cancelled·Failed 중 하나가 마지막으로 온다.
 pub enum EngineExportState {
     Progress,
@@ -422,6 +441,7 @@ impl ExportJob {
     /// 파일(또는 [start_sec]부터 [span_sec]초; [span_sec] <= 0이면 끝까지)을 [dest]에 쓴다.
     /// WAV는 [bits] 16·24(정수 PCM)·32(float), FLAC은 16·24. [rate]가 0이면 원본 샘플레이트, 아니면 그 값으로 바꾼다.
     /// [noise_power]가 비어 있지 않으면 재생과 같은 노이즈 감소를 [strength]로 건다. 그 뒤에 [filters]를 차례로 건다.
+    /// [timeline]이 비어 있지 않으면 원본을 그 구간 목록대로 잘라 붙여 읽는다 (이때 범위는 늘 전체다 — [start_sec]·[span_sec]는 0).
     /// 끝나기 전에는 [dest]에 아무것도 쓰지 않는다 (`.partial`에 쓰고 이름을 바꾼다).
     /// 결과는 스트림의 마지막 소식(Done·Cancelled·Failed)으로 온다.
     #[allow(clippy::too_many_arguments)]
@@ -438,6 +458,7 @@ impl ExportJob {
         strength: f32,
         filters: Vec<EngineFilterStage>,
         effects: EngineEffects,
+        timeline: Vec<EngineSegment>,
         events: crate::frb_generated::StreamSink<EngineExportEvent>,
     ) {
         let outcome = (|| -> anyhow::Result<EngineExportResult> {
@@ -462,6 +483,11 @@ impl ExportJob {
                     EngineNormalize::Loudness => Some(Normalize::Loudness { target_lufs: effects.target_db }),
                 },
                 fade: Fade { in_sec: effects.fade_in_sec.max(0.0), out_sec: effects.fade_out_sec.max(0.0) },
+                timeline: if timeline.is_empty() {
+                    None
+                } else {
+                    Some(timeline.iter().map(EngineSegment::to_segment).collect::<anyhow::Result<_>>()?)
+                },
             };
             let mut progress = |p: f32| {
                 let _ = events.add(EngineExportEvent { progress: p, ..EngineExportEvent::new(EngineExportState::Progress) });

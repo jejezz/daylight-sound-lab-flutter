@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `frame_range`, `new`, `to_u32`, `waveform_rate`
+// These functions are ignored because they are not marked as `pub`: `frame_range`, `new`, `to_segment`, `to_u32`, `waveform_rate`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
 
 /// 파일을 끝까지 디코딩해 파형 피크를 만든다 (재생과 따로 돈다; 긴 파일은 수 초 걸린다).
@@ -167,6 +167,7 @@ abstract class ExportJob implements RustOpaqueInterface {
   /// 파일(또는 [start_sec]부터 [span_sec]초; [span_sec] <= 0이면 끝까지)을 [dest]에 쓴다.
   /// WAV는 [bits] 16·24(정수 PCM)·32(float), FLAC은 16·24. [rate]가 0이면 원본 샘플레이트, 아니면 그 값으로 바꾼다.
   /// [noise_power]가 비어 있지 않으면 재생과 같은 노이즈 감소를 [strength]로 건다. 그 뒤에 [filters]를 차례로 건다.
+  /// [timeline]이 비어 있지 않으면 원본을 그 구간 목록대로 잘라 붙여 읽는다 (이때 범위는 늘 전체다 — [start_sec]·[span_sec]는 0).
   /// 끝나기 전에는 [dest]에 아무것도 쓰지 않는다 (`.partial`에 쓰고 이름을 바꾼다).
   /// 결과는 스트림의 마지막 소식(Done·Cancelled·Failed)으로 온다.
   Stream<EngineExportEvent> run({
@@ -181,6 +182,7 @@ abstract class ExportJob implements RustOpaqueInterface {
     required double strength,
     required List<EngineFilterStage> filters,
     required EngineEffects effects,
+    required List<EngineSegment> timeline,
   });
 }
 
@@ -590,6 +592,32 @@ class EngineRecordStatus {
           droppedMs == other.droppedMs &&
           peak == other.peak &&
           error == other.error;
+}
+
+/// 구간 편집의 한 구간: 원본의 [start_frame]부터 [frames]프레임 (None이면 파일 끝까지 — 맨 뒤 구간만),
+/// 또는 [silence]면 무음 [frames]프레임. 프레임은 원본 샘플레이트 기준이다.
+class EngineSegment {
+  final BigInt startFrame;
+  final BigInt? frames;
+  final bool silence;
+
+  const EngineSegment({
+    required this.startFrame,
+    this.frames,
+    required this.silence,
+  });
+
+  @override
+  int get hashCode => startFrame.hashCode ^ frames.hashCode ^ silence.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineSegment &&
+          runtimeType == other.runtimeType &&
+          startFrame == other.startFrame &&
+          frames == other.frames &&
+          silence == other.silence;
 }
 
 /// 파일 전체의 스펙트로그램 격자. 칸 c의 주파수 b는 `data[c * bins + b]` (0..=255 ↔ -120..=0 dBFS).

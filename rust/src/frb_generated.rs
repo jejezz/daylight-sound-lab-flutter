@@ -1223,6 +1223,8 @@ fn wire__crate__api__player__ExportJob_run_impl(
             let api_filters =
                 <Vec<crate::api::player::EngineFilterStage>>::sse_decode(&mut deserializer);
             let api_effects = <crate::api::player::EngineEffects>::sse_decode(&mut deserializer);
+            let api_timeline =
+                <Vec<crate::api::player::EngineSegment>>::sse_decode(&mut deserializer);
             let api_events = <StreamSink<
                 crate::api::player::EngineExportEvent,
                 flutter_rust_bridge::for_generated::SseCodec,
@@ -1258,6 +1260,7 @@ fn wire__crate__api__player__ExportJob_run_impl(
                             api_strength,
                             api_filters,
                             api_effects,
+                            api_timeline,
                             api_events,
                         );
                     })?;
@@ -2002,6 +2005,20 @@ impl SseDecode for crate::api::player::EngineRecordStatus {
     }
 }
 
+impl SseDecode for crate::api::player::EngineSegment {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_startFrame = <u64>::sse_decode(deserializer);
+        let mut var_frames = <Option<u64>>::sse_decode(deserializer);
+        let mut var_silence = <bool>::sse_decode(deserializer);
+        return crate::api::player::EngineSegment {
+            start_frame: var_startFrame,
+            frames: var_frames,
+            silence: var_silence,
+        };
+    }
+}
+
 impl SseDecode for crate::api::player::EngineSpectrogram {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2143,6 +2160,20 @@ impl SseDecode for Vec<crate::api::player::EngineInputDevice> {
     }
 }
 
+impl SseDecode for Vec<crate::api::player::EngineSegment> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::player::EngineSegment>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<f32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2196,6 +2227,17 @@ impl SseDecode for Option<u32> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<u32>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<u64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u64>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -2726,6 +2768,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineRecordStatus>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::EngineSegment {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.start_frame.into_into_dart().into_dart(),
+            self.frames.into_into_dart().into_dart(),
+            self.silence.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::player::EngineSegment
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::EngineSegment>
+    for crate::api::player::EngineSegment
+{
+    fn into_into_dart(self) -> crate::api::player::EngineSegment {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::player::EngineSpectrogram {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -3135,6 +3199,15 @@ impl SseEncode for crate::api::player::EngineRecordStatus {
     }
 }
 
+impl SseEncode for crate::api::player::EngineSegment {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.start_frame, serializer);
+        <Option<u64>>::sse_encode(self.frames, serializer);
+        <bool>::sse_encode(self.silence, serializer);
+    }
+}
+
 impl SseEncode for crate::api::player::EngineSpectrogram {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3241,6 +3314,16 @@ impl SseEncode for Vec<crate::api::player::EngineInputDevice> {
     }
 }
 
+impl SseEncode for Vec<crate::api::player::EngineSegment> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::player::EngineSegment>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<f32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3287,6 +3370,16 @@ impl SseEncode for Option<u32> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <u32>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<u64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u64>::sse_encode(value, serializer);
         }
     }
 }

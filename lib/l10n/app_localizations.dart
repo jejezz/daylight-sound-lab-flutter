@@ -851,7 +851,7 @@ abstract class AppLocalizations {
   /// No description provided for @playerShortcutsHint.
   ///
   /// In ko, this message translates to:
-  /// **'Space 재생·일시정지  ·  ←/→ 5초 이동  ·  Home 처음으로  ·  Esc 돌아가기'**
+  /// **'Space 재생·일시정지  ·  ←/→ 5초 이동  ·  Home 처음으로  ·  Delete 선택 구간 잘라내기  ·  Esc 돌아가기'**
   String get playerShortcutsHint;
 
   /// No description provided for @playerWaveform.
@@ -1403,7 +1403,7 @@ abstract class AppLocalizations {
   /// No description provided for @presetHint.
   ///
   /// In ko, this message translates to:
-  /// **'누르면 필터 값만 채워져요. 소리에는 [지금 반영]을 눌러야 적용돼요.'**
+  /// **'누르면 필터 값만 채워져요. 소리에는 [변경 저장]을 눌러야 적용돼요.'**
   String get presetHint;
 
   /// No description provided for @presetSave.
@@ -1577,7 +1577,7 @@ abstract class AppLocalizations {
   /// No description provided for @filterApply.
   ///
   /// In ko, this message translates to:
-  /// **'지금 반영'**
+  /// **'변경 저장'**
   String get filterApply;
 
   /// No description provided for @filterApplyHint.
@@ -1601,7 +1601,7 @@ abstract class AppLocalizations {
   /// No description provided for @filterPreviewOn.
   ///
   /// In ko, this message translates to:
-  /// **'재생에 걸려 있어요. 파일은 [지금 반영]을 눌러야 바뀌어요.'**
+  /// **'재생에 걸려 있어요. 파일은 [변경 저장]을 눌러야 바뀌어요.'**
   String get filterPreviewOn;
 
   /// No description provided for @filterPreviewFailed.
@@ -1625,13 +1625,13 @@ abstract class AppLocalizations {
   /// No description provided for @effectsHint.
   ///
   /// In ko, this message translates to:
-  /// **'파일 전체를 재서 거는 효과예요. [지금 반영]이나 내보내기를 할 때 적용돼요.'**
+  /// **'파일 전체를 재서 거는 효과예요. [변경 저장]이나 내보내기를 할 때 적용돼요.'**
   String get effectsHint;
 
   /// No description provided for @effectsPreviewHint.
   ///
   /// In ko, this message translates to:
-  /// **'미리듣기로는 들리지 않아요. [지금 반영]을 누르면 적용돼요.'**
+  /// **'미리듣기로는 들리지 않아요. [변경 저장]을 누르면 적용돼요.'**
   String get effectsPreviewHint;
 
   /// No description provided for @filterNormalizePeak.
@@ -1787,7 +1787,7 @@ abstract class AppLocalizations {
   /// No description provided for @archiveHint.
   ///
   /// In ko, this message translates to:
-  /// **'[지금 반영]으로 만든 변경본은 여기에 보관돼요. 원본을 다시 열면 변경 기록이 되살아나요.'**
+  /// **'[변경 저장]으로 만든 변경본은 여기에 보관돼요. 원본을 다시 열면 변경 기록이 되살아나요.'**
   String get archiveHint;
 
   /// No description provided for @archiveUsage.
@@ -2047,6 +2047,114 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'열린 탭 목록'**
   String get tabList;
+
+  /// No description provided for @editMenu.
+  ///
+  /// In ko, this message translates to:
+  /// **'구간 편집'**
+  String get editMenu;
+
+  /// No description provided for @editCut.
+  ///
+  /// In ko, this message translates to:
+  /// **'잘라내기'**
+  String get editCut;
+
+  /// No description provided for @editKeep.
+  ///
+  /// In ko, this message translates to:
+  /// **'선택 구간만 남기기'**
+  String get editKeep;
+
+  /// No description provided for @editSilence.
+  ///
+  /// In ko, this message translates to:
+  /// **'무음으로 바꾸기'**
+  String get editSilence;
+
+  /// No description provided for @editInsertSilence.
+  ///
+  /// In ko, this message translates to:
+  /// **'무음 넣기…'**
+  String get editInsertSilence;
+
+  /// No description provided for @editCutLabel.
+  ///
+  /// In ko, this message translates to:
+  /// **'잘라내기 {range}'**
+  String editCutLabel(String range);
+
+  /// No description provided for @editKeepLabel.
+  ///
+  /// In ko, this message translates to:
+  /// **'남기기 {range}'**
+  String editKeepLabel(String range);
+
+  /// No description provided for @editSilenceLabel.
+  ///
+  /// In ko, this message translates to:
+  /// **'무음으로 {range}'**
+  String editSilenceLabel(String range);
+
+  /// No description provided for @editInsertLabel.
+  ///
+  /// In ko, this message translates to:
+  /// **'무음 넣기 {at} ({seconds}초)'**
+  String editInsertLabel(String at, String seconds);
+
+  /// No description provided for @editTimelineCount.
+  ///
+  /// In ko, this message translates to:
+  /// **'구간 편집 {n}번'**
+  String editTimelineCount(int n);
+
+  /// No description provided for @editNothingLeft.
+  ///
+  /// In ko, this message translates to:
+  /// **'모두 잘라 내면 남는 소리가 없어요'**
+  String get editNothingLeft;
+
+  /// No description provided for @editBusy.
+  ///
+  /// In ko, this message translates to:
+  /// **'반영하는 동안에는 편집할 수 없어요'**
+  String get editBusy;
+
+  /// No description provided for @insertSilenceTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'무음 넣기'**
+  String get insertSilenceTitle;
+
+  /// No description provided for @insertSilenceBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'{at} 위치에 넣을 무음 길이'**
+  String insertSilenceBody(String at);
+
+  /// No description provided for @insertSilenceSeconds.
+  ///
+  /// In ko, this message translates to:
+  /// **'초'**
+  String get insertSilenceSeconds;
+
+  /// No description provided for @insertSilenceInvalid.
+  ///
+  /// In ko, this message translates to:
+  /// **'0.01–600초 사이로 적어 주세요'**
+  String get insertSilenceInvalid;
+
+  /// No description provided for @insertSilenceConfirm.
+  ///
+  /// In ko, this message translates to:
+  /// **'넣기'**
+  String get insertSilenceConfirm;
+
+  /// No description provided for @previewBaseMaking.
+  ///
+  /// In ko, this message translates to:
+  /// **'편집한 구간으로 미리듣기를 준비하는 중…'**
+  String get previewBaseMaking;
 }
 
 class _AppLocalizationsDelegate
