@@ -106,6 +106,10 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     (큰 채널)가 문턱 아래로 이어지는 구간과 실제 프레임 수를 준다 — 지금 칸의 파일은 구간 목록과 시간이 같아 그 프레임이 곧 지금 시간이고,
     필터·정규화가 걸린 소리 그대로 잰다. 찾은 구간은 `trimSilenceCuts`·`shortenSilenceCuts`(`timeline.dart`)로 자를 곳이 되고
     `Timeline.closedAt(실제 길이)`로 끝을 닫은 뒤 `cutAll`로 **한 번의 편집**(칸 하나)이 된다. 다 무음이면 "남는 소리가 없어요".
+    바로 자르지 않는다: 찾은 곳을 파형·스펙트로그램에 붉은 빗금으로 칠하고(`ZoomSurface.cutMarks`, 화면에서 좁아도 2 px) 카드 아래
+    `CutPreviewBar`(`lib/player/cut_preview.dart`의 `PendingCuts`)가 몇 군데·몇 초 줄어드는지와 [◀ ▶](그 자를 곳이 보이게 옮기고, 화면의 2%보다
+    좁으면 앞뒤 2초가 보이게 확대해, 1초 앞부터 듣도록 재생 위치를 옮긴다)·[취소]·[자르기]를 보인다. [자르기]를 눌러야 새 칸을 만든다.
+    다른 칸으로 가거나 다른 구간 편집을 하면 미리보기는 버린다. 그림이 없으면(분석 실패) 바로 자른다.
     문턱을 고르기 쉽게 창 위에 지금 칸 소리의 음량 분포(바닥 잡음 = 10 ms 블록 RMS 하위 10%, 보통 소리 = 가운데 값, 디지털 무음 제외)와
     [권장 넣기]를 보인다. 이 값은 **파일을 열 때 파형을 재는 같은 읽기**에서 함께 잰다(`waveform.rs`의 `Levels` → `EnginePeaks.floor_db`·
     `median_db` → `Waveform.floorDb`·`medianDb`, 칸마다 파형과 함께 캐시) — 창을 열 때 다시 읽지 않는다. 권장 문턱은

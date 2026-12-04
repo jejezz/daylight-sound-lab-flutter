@@ -1284,4 +1284,26 @@ class AppLocalizationsKo extends AppLocalizations {
   String silenceNoneLong(String threshold, String longer, String longest) {
     return '$threshold dBFS보다 조용한 곳이 $longer초 넘게 이어지지 않아요 (가장 긴 곳 $longest초). 기준 길이를 줄이거나 문턱을 올려 보세요.';
   }
+
+  @override
+  String cutPreviewSummary(
+    String count,
+    String removed,
+    String before,
+    String after,
+  ) {
+    return '자를 곳 $count군데 · $removed초 줄어요 ($before → $after)';
+  }
+
+  @override
+  String get cutPreviewPrev => '앞 자를 곳 (1초 앞부터 듣기)';
+
+  @override
+  String get cutPreviewNext => '다음 자를 곳 (1초 앞부터 듣기)';
+
+  @override
+  String get cutPreviewCancel => '취소';
+
+  @override
+  String get cutPreviewConfirm => '자르기';
 }

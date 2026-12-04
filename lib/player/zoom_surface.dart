@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'cut_preview.dart';
 import 'selection.dart';
 import 'view_range.dart';
 
@@ -23,6 +24,7 @@ class ZoomSurface extends StatefulWidget {
     this.onScrub,
     this.selection,
     this.onSelectionDone,
+    this.cutMarks,
     this.frequency = false,
     this.amplitude = false,
     this.readout,
@@ -45,6 +47,9 @@ class ZoomSurface extends StatefulWidget {
 
   /// 구간을 고르거나 끝을 끌다가 손을 뗐다 (0점 교차에 맞출 때).
   final VoidCallback? onSelectionDone;
+
+  /// 아직 자르지 않은 자를 곳들 (파일 전체 기준 비율). 붉게 칠해 보인다.
+  final List<(double, double)>? cutMarks;
 
   /// 주파수 축 확대를 받는다 (스펙트로그램).
   final bool frequency;
@@ -204,6 +209,20 @@ class _ZoomSurfaceState extends State<ZoomSurface> {
                     fit: StackFit.passthrough,
                     children: [
                       widget.builder(context, _size, _drag ?? widget.fraction),
+                      if (widget.cutMarks != null && widget.cutMarks!.isNotEmpty)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              key: const ValueKey('cutMarks'),
+                              painter: _CutsPainter(
+                                cuts: widget.cutMarks!,
+                                start: _view.start,
+                                span: _view.span,
+                                color: cutMarkColor(Theme.of(context).brightness),
+                              ),
+                            ),
+                          ),
+                        ),
                       if (widget.selection != null && !widget.selection!.isEmpty)
                         Positioned.fill(
                           child: IgnorePointer(
@@ -300,4 +319,47 @@ class _SelectionPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SelectionPainter old) => old.from != from || old.to != to || old.color != color;
+}
+
+/// 자를 곳들: 옅게 칠하고 빗금을 긋는다. 화면에서 1 px보다 좁아도 보이게 최소 2 px로 그린다.
+class _CutsPainter extends CustomPainter {
+  _CutsPainter({required this.cuts, required this.start, required this.span, required this.color});
+
+  final List<(double, double)> cuts;
+  final double start, span;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fill = Paint()..color = color.withValues(alpha: 0.28);
+    final hatch = Paint()
+      ..color = color.withValues(alpha: 0.6)
+      ..strokeWidth = 1;
+    final edge = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    for (final (a, b) in cuts) {
+      final from = (a - start) / span, to = (b - start) / span;
+      if (to < 0 || from > 1) continue;
+      var x0 = from.clamp(0.0, 1.0) * size.width, x1 = to.clamp(0.0, 1.0) * size.width;
+      if (x1 - x0 < 2) {
+        final mid = (x0 + x1) / 2;
+        x0 = mid - 1;
+        x1 = mid + 1;
+      }
+      final rect = Rect.fromLTRB(x0, 0, x1, size.height);
+      canvas.drawRect(rect, fill);
+      canvas.save();
+      canvas.clipRect(rect);
+      for (var x = x0 - size.height; x < x1; x += 8) {
+        canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), hatch);
+      }
+      canvas.restore();
+      canvas.drawLine(Offset(x0, 0), Offset(x0, size.height), edge);
+      canvas.drawLine(Offset(x1, 0), Offset(x1, size.height), edge);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CutsPainter old) => old.cuts != cuts || old.start != start || old.span != span || old.color != color;
 }

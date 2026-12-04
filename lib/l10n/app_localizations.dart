@@ -2263,6 +2263,41 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'{threshold} dBFS보다 조용한 곳이 {longer}초 넘게 이어지지 않아요 (가장 긴 곳 {longest}초). 기준 길이를 줄이거나 문턱을 올려 보세요.'**
   String silenceNoneLong(String threshold, String longer, String longest);
+
+  /// No description provided for @cutPreviewSummary.
+  ///
+  /// In ko, this message translates to:
+  /// **'자를 곳 {count}군데 · {removed}초 줄어요 ({before} → {after})'**
+  String cutPreviewSummary(
+    String count,
+    String removed,
+    String before,
+    String after,
+  );
+
+  /// No description provided for @cutPreviewPrev.
+  ///
+  /// In ko, this message translates to:
+  /// **'앞 자를 곳 (1초 앞부터 듣기)'**
+  String get cutPreviewPrev;
+
+  /// No description provided for @cutPreviewNext.
+  ///
+  /// In ko, this message translates to:
+  /// **'다음 자를 곳 (1초 앞부터 듣기)'**
+  String get cutPreviewNext;
+
+  /// No description provided for @cutPreviewCancel.
+  ///
+  /// In ko, this message translates to:
+  /// **'취소'**
+  String get cutPreviewCancel;
+
+  /// No description provided for @cutPreviewConfirm.
+  ///
+  /// In ko, this message translates to:
+  /// **'자르기'**
+  String get cutPreviewConfirm;
 }
 
 class _AppLocalizationsDelegate

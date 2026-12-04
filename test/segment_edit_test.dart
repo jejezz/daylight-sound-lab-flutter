@@ -214,6 +214,7 @@ void main() {
       engine.silences = scan([(0, 2), (50, 51), (183, _secs)]);
       await edit(tester, 'trimSilence', menu: 'segmentEditMenu');
       await tap(tester, 'silenceConfirm');
+      await tap(tester, 'cutPreviewConfirm');
 
       expect(engine.silenceRequests.single, (original, -45.0, 0.01));
       final r = engine.exportRequests.single;
@@ -234,6 +235,7 @@ void main() {
       await edit(tester, 'shortenSilence', menu: 'segmentEditMenu');
       await tester.enterText(find.byKey(const ValueKey('silenceThreshold')), '-50');
       await tap(tester, 'silenceConfirm');
+      await tap(tester, 'cutPreviewConfirm');
 
       expect(engine.silenceRequests.single, (cutFile, -50.0, 0.01), reason: 'found in the edit, whose time matches its timeline');
       final t = engine.exportRequests.last.timeline!;
@@ -243,6 +245,40 @@ void main() {
       expect(t.segments.last.end, isNotNull, reason: 'the open end was closed at the scanned length');
       expect(t.segments.last.end, cut.segments.last.start + f(_secs) - cut.segments.first.end!);
       expect(find.textContaining('Shorten 1 silences (2.5 s shorter)'), findsWidgets);
+      await close(tester);
+    });
+
+    testWidgets('found cuts are marked on the picture and only cut after confirming', (tester) async {
+      final engine = await open(tester);
+      engine.silences = scan([(10, 13), (20, 20.5), (60, 64)]);
+      await edit(tester, 'shortenSilence', menu: 'segmentEditMenu');
+      await tap(tester, 'silenceConfirm');
+
+      expect(engine.exportRequests, isEmpty, reason: 'nothing is cut before confirming');
+      expect(find.byKey(const ValueKey('cutMarks')), findsNWidgets(2), reason: 'marked on the waveform and the spectrogram');
+      expect(find.textContaining('2 cuts · 6.0 s shorter (3:05 → 2:59)'), findsOneWidget);
+      expect(find.text('1 / 2'), findsOneWidget);
+      final session = engine.sessions.last;
+      // 첫 자를 곳(10.25..12.75초)의 1초 앞에서 듣는다.
+      expect(session.calls.last, 'seek 9250');
+
+      await tap(tester, 'cutPreviewNext');
+      expect(find.text('2 / 2'), findsOneWidget);
+      expect(session.calls.last, 'seek 59250');
+      await tap(tester, 'cutPreviewNext');
+      expect(find.text('1 / 2'), findsOneWidget, reason: 'wraps around');
+
+      await tap(tester, 'cutPreviewCancel');
+      expect(find.byKey(const ValueKey('cutPreviewBar')), findsNothing);
+      expect(find.byKey(const ValueKey('cutMarks')), findsNothing);
+      expect(engine.exportRequests, isEmpty);
+
+      // 다시 찾아 [자르기]를 누르면 한 번의 편집으로 자른다.
+      await edit(tester, 'shortenSilence', menu: 'segmentEditMenu');
+      await tap(tester, 'silenceConfirm');
+      await tap(tester, 'cutPreviewConfirm');
+      expect(engine.exportRequests.single.timeline!.edits, 1);
+      expect(find.byKey(const ValueKey('cutPreviewBar')), findsNothing);
       await close(tester);
     });
 

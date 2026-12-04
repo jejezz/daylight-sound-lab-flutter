@@ -1324,4 +1324,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String silenceNoneLong(String threshold, String longer, String longest) {
     return 'Nothing stays quieter than $threshold dBFS for more than $longer s (longest $longest s). Try a shorter limit or a higher threshold.';
   }
+
+  @override
+  String cutPreviewSummary(
+    String count,
+    String removed,
+    String before,
+    String after,
+  ) {
+    return '$count cuts · $removed s shorter ($before → $after)';
+  }
+
+  @override
+  String get cutPreviewPrev => 'Previous cut (listen from 1 s before)';
+
+  @override
+  String get cutPreviewNext => 'Next cut (listen from 1 s before)';
+
+  @override
+  String get cutPreviewCancel => 'Cancel';
+
+  @override
+  String get cutPreviewConfirm => 'Cut';
 }

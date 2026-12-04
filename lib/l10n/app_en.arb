@@ -593,5 +593,11 @@
   "silenceNoneEnds": "Nothing at the very start or end is quieter than {threshold} dBFS — the file starts and ends with sound. Use Shorten long silences for the gaps in between.",
   "silenceNoneLong": "Nothing stays quieter than {threshold} dBFS for more than {longer} s (longest {longest} s). Try a shorter limit or a higher threshold.",
   "@silenceNoneEnds": {"placeholders": {"threshold": {"type": "String"}}},
-  "@silenceNoneLong": {"placeholders": {"threshold": {"type": "String"}, "longer": {"type": "String"}, "longest": {"type": "String"}}}
+  "@silenceNoneLong": {"placeholders": {"threshold": {"type": "String"}, "longer": {"type": "String"}, "longest": {"type": "String"}}},
+  "cutPreviewSummary": "{count} cuts · {removed} s shorter ({before} → {after})",
+  "@cutPreviewSummary": {"placeholders": {"count": {"type": "String"}, "removed": {"type": "String"}, "before": {"type": "String"}, "after": {"type": "String"}}},
+  "cutPreviewPrev": "Previous cut (listen from 1 s before)",
+  "cutPreviewNext": "Next cut (listen from 1 s before)",
+  "cutPreviewCancel": "Cancel",
+  "cutPreviewConfirm": "Cut"
 }

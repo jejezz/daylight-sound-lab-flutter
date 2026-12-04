@@ -760,5 +760,11 @@
   "silenceNoneEnds": "맨 앞과 맨 뒤에 {threshold} dBFS보다 조용한 곳이 없어요 — 소리로 시작해 소리로 끝나요. 중간의 무음은 [긴 무음 줄이기]로 줄여요.",
   "silenceNoneLong": "{threshold} dBFS보다 조용한 곳이 {longer}초 넘게 이어지지 않아요 (가장 긴 곳 {longest}초). 기준 길이를 줄이거나 문턱을 올려 보세요.",
   "@silenceNoneEnds": {"placeholders": {"threshold": {"type": "String"}}},
-  "@silenceNoneLong": {"placeholders": {"threshold": {"type": "String"}, "longer": {"type": "String"}, "longest": {"type": "String"}}}
+  "@silenceNoneLong": {"placeholders": {"threshold": {"type": "String"}, "longer": {"type": "String"}, "longest": {"type": "String"}}},
+  "cutPreviewSummary": "자를 곳 {count}군데 · {removed}초 줄어요 ({before} → {after})",
+  "@cutPreviewSummary": {"placeholders": {"count": {"type": "String"}, "removed": {"type": "String"}, "before": {"type": "String"}, "after": {"type": "String"}}},
+  "cutPreviewPrev": "앞 자를 곳 (1초 앞부터 듣기)",
+  "cutPreviewNext": "다음 자를 곳 (1초 앞부터 듣기)",
+  "cutPreviewCancel": "취소",
+  "cutPreviewConfirm": "자르기"
 }

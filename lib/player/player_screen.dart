@@ -24,6 +24,7 @@ import 'segment_edit.dart';
 import 'selection.dart';
 import 'spectrogram.dart';
 import 'spectrogram_options.dart';
+import 'cut_preview.dart';
 import 'spectrogram_view.dart';
 import 'timeline.dart';
 import 'user_presets.dart';
@@ -537,6 +538,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       messenger.showSnackBar(SnackBar(content: Text(l10n.editBusy)));
       return;
     }
+    if (_pendingCuts != null) _cancelCuts();
     if (op == SegmentEdit.trimSilence || op == SegmentEdit.shortenSilence) return _editSilence(shorten: op == SegmentEdit.shortenSilence);
     if (op.needsSelection && _selection.isEmpty) return;
     final rate = session.info.sampleRate;
@@ -584,6 +586,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// 무음을 찾는 중 (구간 편집 메뉴를 막는다).
   bool _silenceScanning = false;
+
+  /// 무음 정리로 찾아 그림에 칠해 둔, 아직 자르지 않은 곳들 ([_confirmCuts]로 자른다).
+  PendingCuts? _pendingCuts;
+
+  /// [_pendingCuts] 가운데 지금 보고 있는 곳.
+  int? _cutIndex;
+
+  /// 지금 칸의 미리보기만 (다른 칸으로 가면 버린 것으로 본다).
+  PendingCuts? get _cutsShown {
+    final p = _pendingCuts;
+    return p != null && identical(p.entry, _history.current) ? p : null;
+  }
 
   /// 무음 정리: 설정을 묻고 지금 칸의 파일에서 무음을 찾아, 앞뒤 무음([shorten]이 아니면) 또는 긴 무음을 한 번에 잘라 새 칸을 만든다.
   /// 지금 칸의 파일은 구간 목록과 시간이 같으므로 찾은 프레임을 그대로 지금 시간으로 쓴다.
@@ -666,7 +680,54 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
     final opLabel = shorten ? l10n.editShortenLabel('${cuts.length}', removed) : l10n.editTrimLabel(removed);
-    await _bakeTimeline(entry, after, opLabel, 0);
+    final pending = PendingCuts(
+      entry: entry,
+      cuts: cuts,
+      totalFrames: scan.totalFrames,
+      sampleRate: rate,
+      after: after,
+      opLabel: opLabel,
+    );
+    // 그림이 없으면 보여 줄 곳이 없으니 바로 자른다.
+    if (_waveform == null && _spectrogram == null) {
+      await _bakeTimeline(entry, after, opLabel, 0);
+      return;
+    }
+    // 바로 자르지 않고 자를 곳을 그림에 칠해 보인다 — 들어 보고 [자르기]로 확정한다.
+    setState(() {
+      _pendingCuts = pending;
+      _cutIndex = null;
+    });
+    _goToCut(0);
+  }
+
+  /// [i]번째 자를 곳으로 간다: 화면에 보이게 옮기고(너무 좁으면 확대), 그 1초 앞에서 듣도록 재생 위치를 옮긴다.
+  void _goToCut(int i) {
+    final p = _cutsShown;
+    final view = _view;
+    if (p == null || i < 0 || i >= p.cuts.length) return;
+    setState(() => _cutIndex = i);
+    final (a, b) = p.fractions[i];
+    final total = p.totalSec;
+    if (view != null && total > 0) {
+      // 앞뒤 2초씩 함께 보이도록: 자를 곳이 화면의 2%보다 좁으면 그만큼 확대한다.
+      final want = ((b - a) + 4 / total).clamp(0.0, 1.0);
+      if (b - a < view.span * 0.02 && want < view.span) view.zoomTime(view.span / want);
+      if (!view.contains(a) || !view.contains(b)) view.centerOn((a + b) / 2);
+    }
+    _seekFraction(((a * total - 1) / total).clamp(0.0, 1.0));
+  }
+
+  void _cancelCuts() => setState(() {
+    _pendingCuts = null;
+    _cutIndex = null;
+  });
+
+  Future<void> _confirmCuts() async {
+    final p = _cutsShown;
+    if (p == null || _applyTask != null) return;
+    _cancelCuts();
+    await _bakeTimeline(p.entry, p.after, p.opLabel, 0);
   }
 
   /// [entry]의 필터 설정·노이즈 억제 그대로 새 구간 목록 [after]로 원본에서 새 칸을 만든다. 만든 뒤 [landAt]초로 간다.
@@ -1731,6 +1792,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               Expanded(
                                 child: WaveformView(
                                   key: const ValueKey('waveform'),
+                                  cutMarks: _cutsShown?.fractions,
                                   waveform: _waveform!,
                                   view: view,
                                   fraction: (positionMs / maxMs).clamp(0.0, 1.0),
@@ -1773,6 +1835,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               Expanded(
                                 child: SpectrogramView(
                                   key: const ValueKey('spectrogram'),
+                                  cutMarks: _cutsShown?.fractions,
                                   spectrogram: _spectrogram!,
                                   view: view,
                                   fraction: (positionMs / maxMs).clamp(0.0, 1.0),
@@ -1805,6 +1868,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       fill(SpectrogramPlaceholder(key: const ValueKey('spectrogramPending'), height: expand ? null : 150), 3),
                     inset(TimeScrollbar(view: view)),
                     const SizedBox(height: AppSpacing.sm),
+                    if (_cutsShown case final cuts?)
+                      CutPreviewBar(
+                        pending: cuts,
+                        index: _cutIndex,
+                        onGo: _goToCut,
+                        onCancel: _cancelCuts,
+                        onConfirm: _applyTask == null ? _confirmCuts : null,
+                      ),
                     SelectionBar(
                       selection: _selection,
                       durationSec: maxMs / 1000,
