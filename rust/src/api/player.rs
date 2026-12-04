@@ -354,6 +354,11 @@ pub struct EngineSilences {
     pub sample_rate: u32,
 }
 
+/// [path]의 험(전원 웅웅거림) 기본 주파수(Hz)를 찾는다 (앞쪽 최대 60초를 읽는다). 뚜렷하지 않으면 None.
+pub fn detect_hum(path: String) -> anyhow::Result<Option<f64>> {
+    crate::engine::hum::detect(std::path::Path::new(&path))
+}
+
 /// [path]에서 레벨(10 ms 블록 RMS, 큰 채널)이 [threshold_db] dBFS 아래인 곳이 [min_sec]초 이상 이어지는 구간을 찾는다
 /// (재생과 따로 파일을 끝까지 읽는다). 구간 경계는 10 ms 단위다.
 pub fn find_silences(path: String, threshold_db: f32, min_sec: f64) -> anyhow::Result<EngineSilences> {
@@ -413,6 +418,8 @@ pub enum EngineFilterKind {
     HighShelf,
     Tilt,
     DeEsser,
+    HumRemove,
+    Gate,
     Gain,
     Compressor,
     Limiter,
@@ -425,6 +432,8 @@ pub enum EngineFilterKind {
 /// - Peak: [freq], [q], [gain_db]
 /// - LowShelf·HighShelf·Tilt: [freq], [gain_db]
 /// - DeEsser: [freq], [threshold_db], [reduction_db]
+/// - HumRemove: [freq](기본 주파수), [order](배음 수), [q]
+/// - Gate: [threshold_db], [ratio], [reduction_db](최대 감소), [attack_ms], [hold_ms], [release_ms]
 /// - DcRemove: 값 없음
 /// - AiDenoise: [amount] (0..1)
 /// - Gain: [gain_db]
@@ -445,6 +454,7 @@ pub struct EngineFilterStage {
     pub ceiling_db: f32,
     pub reduction_db: f32,
     pub amount: f32,
+    pub hold_ms: f32,
 }
 
 impl From<EngineFilterStage> for Stage {
@@ -463,6 +473,15 @@ impl From<EngineFilterStage> for Stage {
             EngineFilterKind::DeEsser => {
                 Stage::DeEsser { freq: f.freq, threshold_db: f.threshold_db, reduction_db: f.reduction_db }
             }
+            EngineFilterKind::HumRemove => Stage::HumRemove { base: f.freq, harmonics: f.order, q: f.q },
+            EngineFilterKind::Gate => Stage::Gate(crate::engine::filters::GateSpec {
+                threshold_db: f.threshold_db,
+                ratio: f.ratio,
+                range_db: f.reduction_db,
+                attack_ms: f.attack_ms,
+                hold_ms: f.hold_ms,
+                release_ms: f.release_ms,
+            }),
             EngineFilterKind::Gain => Stage::Gain { db: f.gain_db },
             EngineFilterKind::Compressor => Stage::Compressor(CompressorSpec {
                 threshold_db: f.threshold_db,

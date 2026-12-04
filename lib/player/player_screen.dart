@@ -1695,6 +1695,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       if (_noiseStrength != _history.current.noiseStrength) _rebuildNoise(on: true);
                     },
                     noiseStatus: _noiseStatus(l10n),
+                    // 필터는 원본에 걸리므로 험도 원본에서 찾는다.
+                    onDetectHum: () => widget.engine.detectHum(widget.path),
                   ),
                 ),
                 AccordionItem(

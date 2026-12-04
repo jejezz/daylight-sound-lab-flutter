@@ -44,6 +44,7 @@ Future<void> _open(WidgetTester tester, FakeAudioEngine engine, {Size size = con
 
 Future<void> _tap(WidgetTester tester, String key) async {
   final f = find.byKey(ValueKey(key));
+  await _reach(tester, f);
   // 가운데로 끌어온다: 맨 위로 붙이면 독의 머리줄 밑에 가려 누르지 못한다.
   await Scrollable.ensureVisible(tester.element(f), alignment: 0.5);
   await tester.pump();
@@ -51,11 +52,28 @@ Future<void> _tap(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
-/// 단계 스위치가 켜져 있는가. 독 목록은 보이는 곳 근처만 만들므로 먼저 그 줄까지 굴린다.
+/// 독 목록은 보이는 곳 근처만 만든다: [f]가 아직 없으면 목록을 아래로, 그래도 없으면 위로 굴려 만들게 한다.
+Future<void> _reach(WidgetTester tester, Finder f) async {
+  if (f.evaluate().isNotEmpty) return;
+  final accordion = find.byType(Accordion);
+  if (accordion.evaluate().isEmpty) return;
+  final list = find.descendant(of: accordion, matching: find.byType(Scrollable)).first;
+  for (final delta in [200.0, -200.0]) {
+    try {
+      await tester.scrollUntilVisible(f, delta, scrollable: list, maxScrolls: 60);
+      return;
+    } on StateError {
+      // 이 방향에는 없다.
+    }
+  }
+}
+
+/// 단계 스위치가 켜져 있는가.
 Future<bool> _switchOn(WidgetTester tester, String kind) async {
   final f = find.byKey(ValueKey('stage_${kind}_switch'));
-  final list = find.descendant(of: find.byType(Accordion), matching: find.byType(Scrollable)).first;
-  await tester.scrollUntilVisible(f, 200, scrollable: list);
+  await _reach(tester, f);
+  await Scrollable.ensureVisible(tester.element(f), alignment: 0.5);
+  await tester.pump();
   return tester.widget<Switch>(f).value;
 }
 

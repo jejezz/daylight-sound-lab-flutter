@@ -20,6 +20,8 @@ String filterName(AppLocalizations l10n, FilterKind k) => switch (k) {
   FilterKind.highShelf => l10n.filterHighShelf,
   FilterKind.tilt => l10n.filterTilt,
   FilterKind.deEsser => l10n.filterDeEsser,
+  FilterKind.humRemove => l10n.filterHumRemove,
+  FilterKind.gate => l10n.filterGate,
   FilterKind.compressor => l10n.filterCompressor,
   FilterKind.limiter => l10n.filterLimiter,
   FilterKind.normalizePeak => l10n.filterNormalizePeak,
@@ -48,6 +50,8 @@ String _paramLabel(AppLocalizations l10n, String key) => switch (key) {
   'ceiling' => l10n.paramCeiling,
   'reduction' => l10n.paramReduction,
   'amount' => l10n.paramAmount,
+  'harmonics' => l10n.paramHarmonics,
+  'hold' => l10n.paramHold,
   'target' => l10n.paramTarget,
   'in' => l10n.paramFadeIn,
   'out' => l10n.paramFadeOut,
@@ -192,7 +196,11 @@ class FiltersSection extends StatelessWidget {
     required this.onNoiseStrength,
     required this.onNoiseStrengthEnd,
     this.noiseStatus,
+    this.onDetectHum,
   });
+
+  /// 험 기본 주파수를 파일에서 찾는다 (null이면 [자동으로 찾기]를 숨긴다). 답이 null이면 뚜렷한 험이 없다.
+  final Future<double?> Function()? onDetectHum;
 
   final FilterSettings settings;
   final bool noiseOn;
@@ -238,7 +246,7 @@ class FiltersSection extends StatelessWidget {
             ],
           ),
           for (final k in FilterKind.values)
-            if (!k.isEffect) _kindTile(l10n, settings, k),
+            if (!k.isEffect) _kindTile(l10n, settings, k, onDetectHum: onDetectHum),
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
@@ -298,7 +306,8 @@ class EffectsSection extends StatelessWidget {
   }
 }
 
-Widget _kindTile(AppLocalizations l10n, FilterSettings settings, FilterKind k) => _StageTile(
+Widget _kindTile(AppLocalizations l10n, FilterSettings settings, FilterKind k, {Future<double?> Function()? onDetectHum}) =>
+    _StageTile(
   id: k.name,
   title: filterName(l10n, k),
   summary: settings.isEnabled(k) && filterParams[k]!.isNotEmpty
@@ -309,13 +318,19 @@ Widget _kindTile(AppLocalizations l10n, FilterSettings settings, FilterKind k) =
   body: [
     if (k == FilterKind.dcRemove) _StageHint(key: const ValueKey('dcRemoveHint'), text: l10n.filterDcRemoveHint),
     if (k == FilterKind.aiDenoise) _StageHint(key: const ValueKey('aiDenoiseHint'), text: l10n.filterAiDenoiseHint),
+    if (k == FilterKind.humRemove && onDetectHum != null) _HumDetect(settings: settings, detect: onDetectHum),
+    if (k == FilterKind.gate) _StageHint(key: const ValueKey('gateHint'), text: l10n.filterGateHint),
     for (final spec in filterParams[k]!)
       _SliderRow(
         key: ValueKey('param_${k.name}_${spec.key}'),
         label: _paramLabel(l10n, spec.key),
         valueText: spec.format(settings.value(k, spec.key)),
         position: spec.toUnit(settings.value(k, spec.key)),
-        divisions: spec.unit == ParamUnit.order ? 3 : null,
+        divisions: switch (spec.unit) {
+          ParamUnit.order => 3,
+          ParamUnit.count => (spec.max - spec.min).round(),
+          _ => null,
+        },
         onChanged: (t) => settings.setValue(k, spec.key, spec.fromUnit(t)),
       ),
   ],
@@ -421,6 +436,80 @@ class _StageTileState extends State<_StageTile> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// 험 제거의 [자동으로 찾기]: 파일에서 기본 주파수를 재서 넣는다.
+class _HumDetect extends StatefulWidget {
+  const _HumDetect({required this.settings, required this.detect});
+
+  final FilterSettings settings;
+  final Future<double?> Function() detect;
+
+  @override
+  State<_HumDetect> createState() => _HumDetectState();
+}
+
+class _HumDetectState extends State<_HumDetect> {
+  bool _busy = false;
+
+  /// 지난 결과: null이면 아직 안 잼, NaN이면 뚜렷한 험이 없었음.
+  double? _found;
+  bool _failed = false;
+
+  Future<void> _run() async {
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
+    double? hz;
+    var failed = false;
+    try {
+      hz = await widget.detect();
+    } on Exception {
+      failed = true;
+    }
+    if (!mounted) return;
+    if (hz != null) {
+      widget.settings.setValue(FilterKind.humRemove, 'freq', hz);
+    }
+    setState(() {
+      _busy = false;
+      _failed = failed;
+      _found = hz ?? double.nan;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final found = _found;
+    final status = _busy
+        ? l10n.humDetecting
+        : _failed
+        ? l10n.humDetectFailed
+        : found == null
+        ? l10n.humDetectHint
+        : found.isNaN
+        ? l10n.humNotFound
+        : l10n.humFound(filterParams[FilterKind.humRemove]!.first.format(found));
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            status,
+            key: const ValueKey('humStatus'),
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
+        TextButton(
+          key: const ValueKey('humDetect'),
+          onPressed: _busy ? null : _run,
+          child: Text(l10n.humDetect),
+        ),
+      ],
     );
   }
 }

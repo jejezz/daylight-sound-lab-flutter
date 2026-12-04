@@ -845,5 +845,17 @@
   "filterAiDenoise": "AI 음성 노이즈 제거",
   "filterAiDenoiseHint": "말소리를 배운 작은 모델(RNNoise)이 목소리만 남기고 팬·키보드·거리 소음을 줄여요. 노이즈만 있는 구간이 없어도 돼요. 음악에는 쓰지 마세요 — 악기 소리도 잡음으로 보고 지워요.",
   "paramAmount": "세기",
-  "presetVoiceAi": "AI 음성 정리"
+  "presetVoiceAi": "AI 음성 정리",
+  "filterHumRemove": "험 제거 (배음까지)",
+  "filterGate": "노이즈 게이트 (말 사이 낮추기)",
+  "filterGateHint": "말 사이처럼 문턱보다 조용한 곳을 더 조용하게 해요. 비율이 크면 게이트처럼 거의 끊고, 작으면 부드럽게 줄여요. 말끝이 잘리면 문턱을 낮추거나 유지를 늘리세요.",
+  "paramHarmonics": "배음 수",
+  "paramHold": "유지",
+  "humDetect": "자동으로 찾기",
+  "humDetectHint": "파일에서 전원 험의 정확한 주파수를 찾아 넣어요.",
+  "humDetecting": "찾는 중…",
+  "humFound": "{freq}에서 찾았어요",
+  "@humFound": {"placeholders": {"freq": {"type": "String"}}},
+  "humNotFound": "뚜렷한 험이 없어요.",
+  "humDetectFailed": "파일을 읽지 못했어요."
 }

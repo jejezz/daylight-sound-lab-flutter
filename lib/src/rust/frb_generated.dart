@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 778179126;
+  int get rustContentHash => 1932334797;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -204,6 +204,8 @@ abstract class RustLibApi extends BaseApi {
     required double spanSec,
     required int columns,
   });
+
+  Future<double?> crateApiPlayerDetectHum({required String path});
 
   Future<EngineSilences> crateApiPlayerFindSilences({
     required String path,
@@ -1317,6 +1319,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<double?> crateApiPlayerDetectHum({required String path}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 32,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_f_64,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiPlayerDetectHumConstMeta,
+        argValues: [path],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerDetectHumConstMeta =>
+      const TaskConstMeta(debugName: "detect_hum", argNames: ["path"]);
+
+  @override
   Future<EngineSilences> crateApiPlayerFindSilences({
     required String path,
     required double thresholdDb,
@@ -1332,7 +1362,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 32,
+            funcId: 33,
             port: port_,
           );
         },
@@ -1359,7 +1389,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_64,
@@ -1384,7 +1414,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 35,
             port: port_,
           );
         },
@@ -1411,7 +1441,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 36,
             port: port_,
           );
         },
@@ -1445,7 +1475,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 36,
+            funcId: 37,
             port: port_,
           );
         },
@@ -1480,7 +1510,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 37,
+            funcId: 38,
             port: port_,
           );
         },
@@ -1760,8 +1790,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   EngineFilterStage dco_decode_engine_filter_stage(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 14)
-      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
+    if (arr.length != 15)
+      throw Exception('unexpected arr length: expect 15 but see ${arr.length}');
     return EngineFilterStage(
       kind: dco_decode_engine_filter_kind(arr[0]),
       freq: dco_decode_f_32(arr[1]),
@@ -1777,6 +1807,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       ceilingDb: dco_decode_f_32(arr[11]),
       reductionDb: dco_decode_f_32(arr[12]),
       amount: dco_decode_f_32(arr[13]),
+      holdMs: dco_decode_f_32(arr[14]),
     );
   }
 
@@ -2430,6 +2461,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_ceilingDb = sse_decode_f_32(deserializer);
     var var_reductionDb = sse_decode_f_32(deserializer);
     var var_amount = sse_decode_f_32(deserializer);
+    var var_holdMs = sse_decode_f_32(deserializer);
     return EngineFilterStage(
       kind: var_kind,
       freq: var_freq,
@@ -2445,6 +2477,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       ceilingDb: var_ceilingDb,
       reductionDb: var_reductionDb,
       amount: var_amount,
+      holdMs: var_holdMs,
     );
   }
 
@@ -3204,6 +3237,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_f_32(self.ceilingDb, serializer);
     sse_encode_f_32(self.reductionDb, serializer);
     sse_encode_f_32(self.amount, serializer);
+    sse_encode_f_32(self.holdMs, serializer);
   }
 
   @protected

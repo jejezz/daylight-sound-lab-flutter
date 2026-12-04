@@ -151,6 +151,15 @@ class RustAudioEngine implements AudioEngine {
   }
 
   @override
+  Future<double?> detectHum(String path) async {
+    try {
+      return await rust.detectHum(path: path);
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
+
+  @override
   Future<SilenceScan> findSilences(String path, {required double thresholdDb, required double minSec}) async {
     try {
       final s = await rust.findSilences(path: path, thresholdDb: thresholdDb, minSec: minSec);
@@ -299,6 +308,8 @@ rust.EngineFilterStage _toEngineStage(FilterStage f) {
       FilterKind.highShelf => rust.EngineFilterKind.highShelf,
       FilterKind.tilt => rust.EngineFilterKind.tilt,
       FilterKind.deEsser => rust.EngineFilterKind.deEsser,
+      FilterKind.humRemove => rust.EngineFilterKind.humRemove,
+      FilterKind.gate => rust.EngineFilterKind.gate,
       FilterKind.compressor => rust.EngineFilterKind.compressor,
       FilterKind.limiter => rust.EngineFilterKind.limiter,
       FilterKind.normalizePeak ||
@@ -307,7 +318,8 @@ rust.EngineFilterStage _toEngineStage(FilterStage f) {
     },
     freq: has('freq'),
     q: has('q'),
-    order: has('order').round(),
+    // 험 제거는 배음 수를 order 칸으로 보낸다.
+    order: (f.kind == FilterKind.humRemove ? has('harmonics') : has('order')).round(),
     gainDb: has('gain'),
     thresholdDb: has('threshold'),
     ratio: has('ratio'),
@@ -319,6 +331,7 @@ rust.EngineFilterStage _toEngineStage(FilterStage f) {
     reductionDb: has('reduction'),
     // 화면은 %, 엔진은 0..1.
     amount: has('amount') / 100,
+    holdMs: has('hold'),
   );
 }
 

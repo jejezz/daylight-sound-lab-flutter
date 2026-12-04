@@ -135,6 +135,18 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     `FilterStage.summary`가 빈 문자열이고 이름은 `stageLabel`로 붙인다). `DeEsser`는 2차 하이패스로 [freq] 위를 검출해(두 채널 큰 값,
     어택 1 ms·릴리스 60 ms) 문턱을 넘은 만큼(최대 reduction) 같은 주파수의 하이 셸프를 내린다(16프레임마다 계수 갱신; 넘지 않으면
     계수가 항등이라 그대로) — 떼어 낸 대역을 빼는 방식은 모서리에서 위상이 돌아 거의 줄지 않아 쓰지 않는다.
+    배음 험 제거(`Biquad::hum`, `Stage::HumRemove{base, harmonics, q}`, Dart `FilterKind.humRemove`의 freq·harmonics·q, 배음 수는
+    `EngineFilterStage.order` 칸으로 보낸다): 기본 주파수와 그 배음마다 같은 Q의 노치(나이퀴스트 0.95 넘는 배음은 뺀다); 기본 프리셋 "험 제거
+    50/60 Hz"가 이것을 쓴다(8배음, Q 30). 독의 [자동으로 찾기](`_HumDetect` → `FiltersSection.onDetectHum` → `AudioEngine.detectHum(원본)`)는
+    `rust/src/engine/hum.rs`(API `detect_hum(path) -> Option<f64>`)가 앞쪽 최대 60초를 모노로 읽어 두 단계로 찾는다.
+    ① 짧은 창(약 0.37초, 3/4 겹침)마다 스펙트럼을 내고 칸마다 하위 20% 값을 잡아 "조용한 스펙트럼"을 만든다(말소리·음악이 쉬는
+    순간의 바닥 — 긴 평균은 말소리 번짐에 묻힌다). 47–53·57–63 Hz를 0.05 Hz씩 훑어 8배음 자리(±1칸 최댓값)가 주변(±12 Hz, 가운데 ±4 Hz 뺌)
+    가운데 값보다 솟은 dB 합이 가장 큰 곳을 고른다 — 배음 둘이 6 dB 넘게(또는 하나가 15 dB 넘게) 솟고 1·2배음 중 하나가 6 dB 넘어야 답.
+    ② 약 0.1 Hz 분해능의 긴 평균 스펙트럼에서 솟은 배음마다 ±(0.5 + 1.2k) Hz 안의 봉우리를 찾아(주변 ±3 Hz보다 6 dB 넘게) 포물선 보간하고
+    f0 = Σ봉우리 Hz ÷ Σk, 0.01 Hz로 반올림한다. 아니면 None. Hz 표기는 100 Hz 아래에서 소수 한 자리.
+    노이즈 게이트/익스팬더(`Gate`·`GateSpec`, `Stage::Gate`, Dart `FilterKind.gate`): 두 채널 큰 값의 피크 추종기(즉시 올라가고 20 ms로
+    내려옴)가 문턱 아래이고 hold가 지나면 `min(reduction, (문턱 − 레벨)·(ratio − 1))` dB를 줄인다. 이득은 dB에서 attack(열림)·release(닫힘)로
+    움직인다. 미리 보기 없음(지연 0). 비율 표기는 "1:4"(`ParamUnit.expandRatio`), 최대 감소는 `reduction_db`, hold는 `hold_ms` 칸.
     AI 음성 노이즈 제거(`rust/src/engine/ai_denoise.rs`의 `AiDenoise`, `Stage::AiDenoise{amount}`, Dart `FilterKind.aiDenoise`의 'amount' %):
     nnnoiseless 0.5(RNNoise의 Rust 포트, BSD-3, 가중치 내장, `default-features = false`)를 필터 단계로 건다 — 프로파일이 필요 없고 말소리만
     남긴다(음악에는 안 맞는다; 독에 안내). 48 kHz·480프레임 덩어리, 채널마다 `DenoiseState`, 16비트 범위로 곱해 넣는다. 48 kHz가 아니면
@@ -145,7 +157,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     음량 제어는 `Gain`, `Compressor`(피드포워드, 스테레오 링크, 레벨 검출기
     어택/릴리스, 문턱·비율·무릎·메이크업), `Limiter`(5 ms 미리 보기: 최솟값 → 같은 길이 이동 평균으로 천장을 **넘지 않음을
     보장**하고 릴리스로 돌아온다; 그만큼 `latency()`가 생기고 `Chain::process_offline`이 앞을 버리고 끝에 무음을 먹여 길이를
-    맞춘다). 권장 순서: 노이즈 억제(`denoise`) → DC 제거 → AI 노이즈 제거 → 게인 → EQ(셸프·틸트 포함) → 디에서 → 컴프레서 → 리미터 (Dart `FilterKind` 순서가 곧 거는 순서). 파라미터 범위는 만들 때 검사한다(오류 반환).
+    맞춘다). 권장 순서: 노이즈 억제(`denoise`) → DC 제거 → AI 노이즈 제거 → 게인 → EQ(셸프·틸트·험 제거 포함) → 디에서 → 게이트 → 컴프레서 → 리미터 (Dart `FilterKind` 순서가 곧 거는 순서). 파라미터 범위는 만들 때 검사한다(오류 반환).
     내보내기 파이프라인(`export.rs`의 `Pre`: `Denoiser` → `Chain`, 리샘플 앞, 지연은 앞을 버리고 끝을 흘려 맞춘다)에 연결했고
     Dart에는 `EngineFilterStage`(평평한 구조체 + `EngineFilterKind`)로 `ExportJob.run(filters)`에 넘긴다. 파일을 바꾸는 것은
     [변경 저장]뿐이다.

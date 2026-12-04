@@ -217,6 +217,10 @@ abstract interface class AudioEngine {
   /// 읽지 못하면 [AudioOpenException].
   Future<SilenceScan> findSilences(String path, {required double thresholdDb, required double minSec});
 
+  /// [path]의 험(전원 웅웅거림) 기본 주파수(Hz, 0.01 Hz 단위). 앞쪽 최대 60초를 읽는다. 뚜렷하지 않으면 null.
+  /// 읽을 수 없으면 [AudioOpenException].
+  Future<double?> detectHum(String path);
+
   /// [path]의 [startSec]부터 [spanSec]초의 음량 정보 (선택 구간; 그 구간만 읽는다). 파일 전체 값은 [waveform]이 함께 준다.
   /// 읽지 못하면 [AudioOpenException].
   Future<LoudnessStats> measureLoudness(String path, {required double startSec, required double spanSec});

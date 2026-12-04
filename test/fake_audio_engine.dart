@@ -129,6 +129,18 @@ class FakeAudioEngine implements AudioEngine {
     return silences;
   }
 
+  /// 험 찾기 요청(경로)과 답. [humGate]를 걸면 답을 미룬다.
+  final humRequests = <String>[];
+  double? humAt = 50.12;
+  Completer<void>? humGate;
+
+  @override
+  Future<double?> detectHum(String path) async {
+    humRequests.add(path);
+    await humGate?.future;
+    return humAt;
+  }
+
   final zeroCrossingRequests = <double>[];
   double Function(double sec) zeroCrossingAt = (sec) => sec;
   String? zeroCrossingError;
