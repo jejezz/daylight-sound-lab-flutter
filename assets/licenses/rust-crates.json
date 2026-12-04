@@ -54,12 +54,52 @@
  },
  {
   "packages": [
+   "anymap3",
+   "block2",
+   "dart-sys",
+   "dasp_sample",
+   "dispatch2",
+   "flutter_rust_bridge",
+   "flutter_rust_bridge_macros",
+   "objc2",
+   "objc2-audio-toolbox",
+   "objc2-core-audio",
+   "objc2-core-audio-types",
+   "objc2-core-foundation",
+   "objc2-encode",
+   "objc2-foundation",
+   "windows",
+   "windows-collections",
+   "windows-core",
+   "windows-future",
+   "windows-implement",
+   "windows-interface",
+   "windows-link",
+   "windows-numerics",
+   "windows-result",
+   "windows-strings",
+   "windows-sys",
+   "windows-threading"
+  ],
+  "license": "MIT",
+  "text": "MIT License\n\nCopyright (c) <year> <copyright holders>\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the\nfollowing conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial\nportions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT\nLIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO\nEVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE\nUSE OR OTHER DEALINGS IN THE SOFTWARE.\n\nSource code:\n  anymap3 1.1.0 - https://github.com/reivilibre/anymap3\n  block2 0.6.2 - https://github.com/madsmtm/objc2\n  dart-sys 4.1.5 - https://github.com/dart-sys/dart-sys\n  dasp_sample 0.11.0 - https://github.com/rustaudio/sample.git\n  dispatch2 0.3.1 - https://github.com/madsmtm/objc2\n  flutter_rust_bridge 2.13.0 - https://github.com/fzyzcjy/flutter_rust_bridge\n  flutter_rust_bridge_macros 2.13.0 - https://github.com/fzyzcjy/flutter_rust_bridge\n  objc2 0.6.5 - https://github.com/madsmtm/objc2\n  objc2-audio-toolbox 0.3.2 - https://github.com/madsmtm/objc2\n  objc2-core-audio 0.3.2 - https://github.com/madsmtm/objc2\n  objc2-core-audio-types 0.3.2 - https://github.com/madsmtm/objc2\n  objc2-core-foundation 0.3.2 - https://github.com/madsmtm/objc2\n  objc2-encode 4.1.0 - https://github.com/madsmtm/objc2\n  objc2-foundation 0.3.2 - https://github.com/madsmtm/objc2\n  windows 0.62.2 - https://github.com/microsoft/windows-rs\n  windows-collections 0.3.2 - https://github.com/microsoft/windows-rs\n  windows-core 0.62.2 - https://github.com/microsoft/windows-rs\n  windows-future 0.3.2 - https://github.com/microsoft/windows-rs\n  windows-implement 0.60.2 - https://github.com/microsoft/windows-rs\n  windows-interface 0.59.3 - https://github.com/microsoft/windows-rs\n  windows-link 0.101.0 - https://github.com/microsoft/windows-rs\n  windows-link 0.2.1 - https://github.com/microsoft/windows-rs\n  windows-numerics 0.3.1 - https://github.com/microsoft/windows-rs\n  windows-result 0.4.1 - https://github.com/microsoft/windows-rs\n  windows-strings 0.5.1 - https://github.com/microsoft/windows-rs\n  windows-sys 0.101.0 - https://github.com/microsoft/windows-rs\n  windows-sys 0.61.2 - https://github.com/microsoft/windows-rs\n  windows-threading 0.2.1 - https://github.com/microsoft/windows-rs"
+ },
+ {
+  "packages": [
+   "array-init"
+  ],
+  "license": "MIT",
+  "text": "Copyright (c) 2017-2020 The array-init developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.\n\nSource code:\n  array-init 2.1.0 - https://github.com/Manishearth/array-init/"
+ },
+ {
+  "packages": [
    "atomic",
    "lock_api",
+   "parking_lot",
    "parking_lot_core"
   ],
   "license": "MIT",
-  "text": "Copyright (c) 2016 The Rust Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.\n\nSource code:\n  atomic 0.5.3 - https://github.com/Amanieu/atomic-rs\n  lock_api 0.4.14 - https://github.com/Amanieu/parking_lot\n  parking_lot_core 0.9.12 - https://github.com/Amanieu/parking_lot"
+  "text": "Copyright (c) 2016 The Rust Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.\n\nSource code:\n  atomic 0.5.3 - https://github.com/Amanieu/atomic-rs\n  lock_api 0.4.14 - https://github.com/Amanieu/parking_lot\n  parking_lot 0.12.5 - https://github.com/Amanieu/parking_lot\n  parking_lot_core 0.9.12 - https://github.com/Amanieu/parking_lot"
  },
  {
   "packages": [
@@ -105,37 +145,6 @@
   ],
   "license": "MIT",
   "text": "Copyright (c) 2018-2019 The RustCrypto Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.\n\nSource code:\n  block-buffer 0.10.4 - https://github.com/RustCrypto/utils"
- },
- {
-  "packages": [
-   "block2",
-   "dart-sys",
-   "dasp_sample",
-   "dispatch2",
-   "flutter_rust_bridge",
-   "flutter_rust_bridge_macros",
-   "objc2",
-   "objc2-audio-toolbox",
-   "objc2-core-audio",
-   "objc2-core-audio-types",
-   "objc2-core-foundation",
-   "objc2-encode",
-   "objc2-foundation",
-   "windows",
-   "windows-collections",
-   "windows-core",
-   "windows-future",
-   "windows-implement",
-   "windows-interface",
-   "windows-link",
-   "windows-numerics",
-   "windows-result",
-   "windows-strings",
-   "windows-sys",
-   "windows-threading"
-  ],
-  "license": "MIT",
-  "text": "MIT License\n\nCopyright (c) <year> <copyright holders>\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the\nfollowing conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial\nportions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT\nLIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO\nEVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE\nUSE OR OTHER DEALINGS IN THE SOFTWARE.\n\nSource code:\n  block2 0.6.2 - https://github.com/madsmtm/objc2\n  dart-sys 4.1.5 - https://github.com/dart-sys/dart-sys\n  dasp_sample 0.11.0 - https://github.com/rustaudio/sample.git\n  dispatch2 0.3.1 - https://github.com/madsmtm/objc2\n  flutter_rust_bridge 2.13.0 - https://github.com/fzyzcjy/flutter_rust_bridge\n  flutter_rust_bridge_macros 2.13.0 - https://github.com/fzyzcjy/flutter_rust_bridge\n  objc2 0.6.5 - https://github.com/madsmtm/objc2\n  objc2-audio-toolbox 0.3.2 - https://github.com/madsmtm/objc2\n  objc2-core-audio 0.3.2 - https://github.com/madsmtm/objc2\n  objc2-core-audio-types 0.3.2 - https://github.com/madsmtm/objc2\n  objc2-core-foundation 0.3.2 - https://github.com/madsmtm/objc2\n  objc2-encode 4.1.0 - https://github.com/madsmtm/objc2\n  objc2-foundation 0.3.2 - https://github.com/madsmtm/objc2\n  windows 0.62.2 - https://github.com/microsoft/windows-rs\n  windows-collections 0.3.2 - https://github.com/microsoft/windows-rs\n  windows-core 0.62.2 - https://github.com/microsoft/windows-rs\n  windows-future 0.3.2 - https://github.com/microsoft/windows-rs\n  windows-implement 0.60.2 - https://github.com/microsoft/windows-rs\n  windows-interface 0.59.3 - https://github.com/microsoft/windows-rs\n  windows-link 0.101.0 - https://github.com/microsoft/windows-rs\n  windows-link 0.2.1 - https://github.com/microsoft/windows-rs\n  windows-numerics 0.3.1 - https://github.com/microsoft/windows-rs\n  windows-result 0.4.1 - https://github.com/microsoft/windows-rs\n  windows-strings 0.5.1 - https://github.com/microsoft/windows-rs\n  windows-sys 0.101.0 - https://github.com/microsoft/windows-rs\n  windows-sys 0.61.2 - https://github.com/microsoft/windows-rs\n  windows-threading 0.2.1 - https://github.com/microsoft/windows-rs"
  },
  {
   "packages": [
@@ -208,6 +217,14 @@
   ],
   "license": "MIT",
   "text": "Copyright (c) 2017 Artyom Pavlov\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.\n\nSource code:\n  digest 0.10.7 - https://github.com/RustCrypto/traits"
+ },
+ {
+  "packages": [
+   "easyfft",
+   "generic_singleton"
+  ],
+  "license": "MIT",
+  "text": "Copyright (c) 2015 The RustFFT Developers\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n\nSource code:\n  easyfft 0.4.2 - https://github.com/WalterSmuts/easyfft\n  generic_singleton 0.5.3 - https://github.com/WalterSmuts/generic_singleton"
  },
  {
   "packages": [
@@ -322,6 +339,13 @@
   ],
   "license": "MIT",
   "text": "MIT License\n\nCopyright 2013-2014 RAD Game Tools and Valve Software\nCopyright 2010-2014 Rich Geldreich and Tenacious Software LLC\nCopyright (c) 2017 Frommi\nCopyright (c) 2017-2024 oyvindln\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n\nSource code:\n  miniz_oxide 0.9.1 - https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide"
+ },
+ {
+  "packages": [
+   "nnnoiseless"
+  ],
+  "license": "BSD-3-Clause",
+  "text": "Copyright (c) 2020, Joe Neeman\nCopyright (c) 2017, Mozilla\nCopyright (c) 2007-2017, Jean-Marc Valin\nCopyright (c) 2005-2017, Xiph.Org Foundation\nCopyright (c) 2003-2004, Mark Borgerding\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions\nare met:\n\n- Redistributions of source code must retain the above copyright\nnotice, this list of conditions and the following disclaimer.\n\n- Redistributions in binary form must reproduce the above copyright\nnotice, this list of conditions and the following disclaimer in the\ndocumentation and/or other materials provided with the distribution.\n\n- Neither the name of the Xiph.Org Foundation nor the names of its\ncontributors may be used to endorse or promote products derived from\nthis software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT\nLIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR\nA PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE FOUNDATION\nOR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,\nSPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT\nLIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,\nDATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY\nTHEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\nSource code:\n  nnnoiseless 0.5.2 - https://github.com/jneem/nnnoiseless"
  },
  {
   "packages": [

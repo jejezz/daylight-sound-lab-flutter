@@ -1760,8 +1760,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   EngineFilterStage dco_decode_engine_filter_stage(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 13)
-      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return EngineFilterStage(
       kind: dco_decode_engine_filter_kind(arr[0]),
       freq: dco_decode_f_32(arr[1]),
@@ -1776,6 +1776,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       makeupDb: dco_decode_f_32(arr[10]),
       ceilingDb: dco_decode_f_32(arr[11]),
       reductionDb: dco_decode_f_32(arr[12]),
+      amount: dco_decode_f_32(arr[13]),
     );
   }
 
@@ -2428,6 +2429,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_makeupDb = sse_decode_f_32(deserializer);
     var var_ceilingDb = sse_decode_f_32(deserializer);
     var var_reductionDb = sse_decode_f_32(deserializer);
+    var var_amount = sse_decode_f_32(deserializer);
     return EngineFilterStage(
       kind: var_kind,
       freq: var_freq,
@@ -2442,6 +2444,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       makeupDb: var_makeupDb,
       ceilingDb: var_ceilingDb,
       reductionDb: var_reductionDb,
+      amount: var_amount,
     );
   }
 
@@ -3200,6 +3203,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_f_32(self.makeupDb, serializer);
     sse_encode_f_32(self.ceilingDb, serializer);
     sse_encode_f_32(self.reductionDb, serializer);
+    sse_encode_f_32(self.amount, serializer);
   }
 
   @protected

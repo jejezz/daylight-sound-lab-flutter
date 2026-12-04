@@ -1,6 +1,7 @@
 import 'package:daylight_sound_lab/l10n/app_localizations.dart';
 import 'package:daylight_sound_lab/player/audio_engine.dart';
 import 'package:daylight_sound_lab/player/edit_history.dart';
+import 'package:daylight_sound_lab/player/dock.dart';
 import 'package:daylight_sound_lab/player/filter_model.dart';
 import 'package:daylight_sound_lab/player/player_screen.dart';
 import 'package:daylight_sound_lab/player/user_presets.dart';
@@ -48,6 +49,14 @@ Future<void> _tap(WidgetTester tester, String key) async {
   await tester.pump();
   await tester.tap(f);
   await tester.pumpAndSettle();
+}
+
+/// 단계 스위치가 켜져 있는가. 독 목록은 보이는 곳 근처만 만들므로 먼저 그 줄까지 굴린다.
+Future<bool> _switchOn(WidgetTester tester, String kind) async {
+  final f = find.byKey(ValueKey('stage_${kind}_switch'));
+  final list = find.descendant(of: find.byType(Accordion), matching: find.byType(Scrollable)).first;
+  await tester.scrollUntilVisible(f, 200, scrollable: list);
+  return tester.widget<Switch>(f).value;
 }
 
 /// 위젯 트리를 내려 화면을 떠난다 (임시 폴더 정리와 타이머 해제).
@@ -128,7 +137,7 @@ void main() {
     expect(engine.waveformRequests.length, waveforms);
 
     // 원본을 고르면 필터도 모두 꺼진다. 다시 켜고 새로 반영하면 맨 뒤에 붙고 앞의 두 칸은 남는다 (설정끼리 견주어 듣는다).
-    expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_highPass_switch'))).value, isFalse);
+    expect(await _switchOn(tester, 'highPass'), isFalse);
     await _tap(tester, 'stage_highPass_switch');
     await _tap(tester, 'filterApply');
     expect(engine.exportRequests.last.path, _source);
@@ -203,9 +212,9 @@ void main() {
 
     // 칸을 고르면 이펙트 설정도 돌아온다.
     await _tap(tester, 'historyEntry_0');
-    expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_fade_switch'))).value, isFalse);
+    expect(await _switchOn(tester, 'fade'), isFalse);
     await _tap(tester, 'historyEntry_1');
-    expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_fade_switch'))).value, isTrue);
+    expect(await _switchOn(tester, 'fade'), isTrue);
     await _close(tester);
   });
 
@@ -422,8 +431,8 @@ void main() {
     await _tap(tester, 'accordion_presets');
     expect(find.byKey(const ValueKey('presetsEmpty')), findsOneWidget);
     await _tap(tester, 'preset_radio');
-    expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_lowPass_switch'))).value, isTrue);
-    expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_gain_switch'))).value, isFalse);
+    expect(await _switchOn(tester, 'lowPass'), isTrue);
+    expect(await _switchOn(tester, 'gain'), isFalse);
 
     await _tap(tester, 'presetSave');
     await tester.enterText(find.byKey(const ValueKey('presetName')), 'Phone call');
@@ -434,9 +443,9 @@ void main() {
 
     // 모두 끈 뒤 내 프리셋을 누르면 되살아난다.
     await _tap(tester, 'filterReset');
-    expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_lowPass_switch'))).value, isFalse);
+    expect(await _switchOn(tester, 'lowPass'), isFalse);
     await _tap(tester, 'userPreset_Phone call');
-    expect(tester.widget<Switch>(find.byKey(const ValueKey('stage_lowPass_switch'))).value, isTrue);
+    expect(await _switchOn(tester, 'lowPass'), isTrue);
     await _close(tester);
   });
 

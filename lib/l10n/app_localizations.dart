@@ -2688,6 +2688,30 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'음성 강조'**
   String get presetVoiceEnhance;
+
+  /// No description provided for @filterAiDenoise.
+  ///
+  /// In ko, this message translates to:
+  /// **'AI 음성 노이즈 제거'**
+  String get filterAiDenoise;
+
+  /// No description provided for @filterAiDenoiseHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'말소리를 배운 작은 모델(RNNoise)이 목소리만 남기고 팬·키보드·거리 소음을 줄여요. 노이즈만 있는 구간이 없어도 돼요. 음악에는 쓰지 마세요 — 악기 소리도 잡음으로 보고 지워요.'**
+  String get filterAiDenoiseHint;
+
+  /// No description provided for @paramAmount.
+  ///
+  /// In ko, this message translates to:
+  /// **'세기'**
+  String get paramAmount;
+
+  /// No description provided for @presetVoiceAi.
+  ///
+  /// In ko, this message translates to:
+  /// **'AI 음성 정리'**
+  String get presetVoiceAi;
 }
 
 class _AppLocalizationsDelegate

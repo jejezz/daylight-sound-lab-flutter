@@ -1571,4 +1571,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get presetVoiceEnhance => 'Voice enhance';
+
+  @override
+  String get filterAiDenoise => 'AI voice denoise';
+
+  @override
+  String get filterAiDenoiseHint =>
+      'A small speech model (RNNoise) keeps the voice and removes fans, keyboards and street noise. No noise-only section is needed. Don\'t use it on music — it treats instruments as noise.';
+
+  @override
+  String get paramAmount => 'Amount';
+
+  @override
+  String get presetVoiceAi => 'AI voice cleanup';
 }

@@ -674,5 +674,9 @@
   "filterTilt": "Tilt EQ (brighter / darker)",
   "filterDeEsser": "De-esser (tame sibilance)",
   "paramReduction": "Max cut",
-  "presetVoiceEnhance": "Voice enhance"
+  "presetVoiceEnhance": "Voice enhance",
+  "filterAiDenoise": "AI voice denoise",
+  "filterAiDenoiseHint": "A small speech model (RNNoise) keeps the voice and removes fans, keyboards and street noise. No noise-only section is needed. Don't use it on music — it treats instruments as noise.",
+  "paramAmount": "Amount",
+  "presetVoiceAi": "AI voice cleanup"
 }

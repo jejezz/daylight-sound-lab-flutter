@@ -9,6 +9,7 @@ import 'user_presets.dart';
 
 String filterName(AppLocalizations l10n, FilterKind k) => switch (k) {
   FilterKind.dcRemove => l10n.filterDcRemove,
+  FilterKind.aiDenoise => l10n.filterAiDenoise,
   FilterKind.gain => l10n.filterGain,
   FilterKind.highPass => l10n.filterHighPass,
   FilterKind.lowPass => l10n.filterLowPass,
@@ -46,6 +47,7 @@ String _paramLabel(AppLocalizations l10n, String key) => switch (key) {
   'makeup' => l10n.paramMakeup,
   'ceiling' => l10n.paramCeiling,
   'reduction' => l10n.paramReduction,
+  'amount' => l10n.paramAmount,
   'target' => l10n.paramTarget,
   'in' => l10n.paramFadeIn,
   'out' => l10n.paramFadeOut,
@@ -62,6 +64,7 @@ String presetName(AppLocalizations l10n, FilterPreset p) => switch (p.id) {
   'level' => l10n.presetLevel,
   'podcast' => l10n.presetPodcast,
   'voiceEnhance' => l10n.presetVoiceEnhance,
+  'voiceAi' => l10n.presetVoiceAi,
   _ => p.id,
 };
 
@@ -304,7 +307,8 @@ Widget _kindTile(AppLocalizations l10n, FilterSettings settings, FilterKind k) =
   enabled: settings.isEnabled(k),
   onEnabled: (v) => settings.setEnabled(k, v),
   body: [
-    if (k == FilterKind.dcRemove) _DcHint(text: l10n.filterDcRemoveHint),
+    if (k == FilterKind.dcRemove) _StageHint(key: const ValueKey('dcRemoveHint'), text: l10n.filterDcRemoveHint),
+    if (k == FilterKind.aiDenoise) _StageHint(key: const ValueKey('aiDenoiseHint'), text: l10n.filterAiDenoiseHint),
     for (final spec in filterParams[k]!)
       _SliderRow(
         key: ValueKey('param_${k.name}_${spec.key}'),
@@ -421,9 +425,9 @@ class _StageTileState extends State<_StageTile> {
   }
 }
 
-/// 값이 없는 단계의 펼친 칸에 보이는 설명.
-class _DcHint extends StatelessWidget {
-  const _DcHint({required this.text});
+/// 단계를 펼쳤을 때 값 위에 보이는 설명.
+class _StageHint extends StatelessWidget {
+  const _StageHint({super.key, required this.text});
 
   final String text;
 
@@ -432,7 +436,6 @@ class _DcHint extends StatelessWidget {
     final theme = Theme.of(context);
     return Text(
       text,
-      key: const ValueKey('dcRemoveHint'),
       style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
     );
   }
