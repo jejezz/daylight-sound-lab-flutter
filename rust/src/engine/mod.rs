@@ -12,6 +12,7 @@ mod output;
 pub mod record;
 mod resample;
 mod source;
+pub mod silence;
 pub mod spectrogram;
 pub mod timeline;
 pub mod waveform;

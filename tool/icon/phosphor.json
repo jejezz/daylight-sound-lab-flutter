@@ -52,5 +52,7 @@
   "editCut": "scissors",
   "editKeep": "crop",
   "editSilence": "speakerSimpleSlash",
-  "editInsertSilence": "arrowsOutLineHorizontal"
+  "editInsertSilence": "arrowsOutLineHorizontal",
+  "editTrimSilence": "arrowsInSimple",
+  "editShortenSilence": "timer"
 }

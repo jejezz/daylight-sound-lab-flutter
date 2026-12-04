@@ -24,6 +24,7 @@ import 'segment_edit.dart';
 import 'selection.dart';
 import 'spectrogram.dart';
 import 'spectrogram_options.dart';
+import 'cut_preview.dart';
 import 'spectrogram_view.dart';
 import 'timeline.dart';
 import 'user_presets.dart';
@@ -537,6 +538,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       messenger.showSnackBar(SnackBar(content: Text(l10n.editBusy)));
       return;
     }
+    if (_pendingCuts != null) _cancelCuts();
+    if (op == SegmentEdit.trimSilence || op == SegmentEdit.shortenSilence) return _editSilence(shorten: op == SegmentEdit.shortenSilence);
     if (op.needsSelection && _selection.isEmpty) return;
     final rate = session.info.sampleRate;
     final secs = d.inMicroseconds / 1e6;
@@ -567,11 +570,168 @@ class _PlayerScreenState extends State<PlayerScreen> {
           if (len == null || !mounted || !identical(entry, _history.current)) return;
           after = before.insertSilence(frameAt(aSec), frameAt(len).clamp(1, 1 << 40));
           opLabel = l10n.editInsertLabel(time(aSec), len.toStringAsFixed(2));
+        case SegmentEdit.trimSilence || SegmentEdit.shortenSilence:
+          return; // 위에서 [_editSilence]로 보냈다
       }
     } on StateError {
       messenger.showSnackBar(SnackBar(content: Text(l10n.editNothingLeft)));
       return;
     }
+    await _bakeTimeline(entry, after, opLabel, landAt);
+  }
+
+  /// 무음 정리 설정 (화면에 있는 동안 기억한다). 한 번 정하기 전에는 창이 지금 소리의 권장 문턱으로 시작한다.
+  SilenceParams _silenceParams = const SilenceParams();
+  bool _silenceParamsSet = false;
+
+  /// 무음을 찾는 중 (구간 편집 메뉴를 막는다).
+  bool _silenceScanning = false;
+
+  /// 무음 정리로 찾아 그림에 칠해 둔, 아직 자르지 않은 곳들 ([_confirmCuts]로 자른다).
+  PendingCuts? _pendingCuts;
+
+  /// [_pendingCuts] 가운데 지금 보고 있는 곳.
+  int? _cutIndex;
+
+  /// 지금 칸의 미리보기만 (다른 칸으로 가면 버린 것으로 본다).
+  PendingCuts? get _cutsShown {
+    final p = _pendingCuts;
+    return p != null && identical(p.entry, _history.current) ? p : null;
+  }
+
+  /// 무음 정리: 설정을 묻고 지금 칸의 파일에서 무음을 찾아, 앞뒤 무음([shorten]이 아니면) 또는 긴 무음을 한 번에 잘라 새 칸을 만든다.
+  /// 지금 칸의 파일은 구간 목록과 시간이 같으므로 찾은 프레임을 그대로 지금 시간으로 쓴다.
+  Future<void> _editSilence({required bool shorten}) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final entry = _history.current;
+    // 음량 분포는 파일을 열 때 파형과 함께 잰 값이다 (창을 열 때 다시 재지 않는다).
+    final wave = entry.waveform;
+    final floor = wave?.floorDb, median = wave?.medianDb;
+    // 아직 문턱을 고친 적이 없으면 이 소리에 맞춘 권장값으로 시작한다.
+    var initial = _silenceParams;
+    if (!_silenceParamsSet && floor != null && median != null) {
+      final p = initial;
+      initial = SilenceParams(
+        thresholdDb: suggestedSilenceThreshold(floor, median),
+        padSec: p.padSec,
+        longerSec: p.longerSec,
+        keepSec: p.keepSec,
+      );
+    }
+    final params = await showSilenceDialog(
+      context,
+      shorten: shorten,
+      initial: initial,
+      floorDb: floor,
+      medianDb: median,
+      levelsPending: wave == null && _waveformPending,
+    );
+    if (params == null || !mounted || _applyTask != null || _silenceScanning) return;
+    _silenceParams = params;
+    _silenceParamsSet = true;
+    final path = entry.path;
+    setState(() => _silenceScanning = true);
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(l10n.silenceScanning)));
+    final SilenceScan scan;
+    try {
+      // 짧은 무음까지 모두 받아 둔다: 앞뒤 자르기는 맨 앞·맨 뒤만 쓰고, 줄이기는 기준보다 긴 것만 고른다
+      // (아무것도 못 자르면 가장 긴 무음이 얼마였는지 알려 주려고).
+      scan = await widget.engine.findSilences(path, thresholdDb: params.thresholdDb, minSec: 0.01);
+    } on AudioOpenException catch (e) {
+      if (mounted) {
+        setState(() => _silenceScanning = false);
+        messenger.clearSnackBars();
+        messenger.showSnackBar(SnackBar(content: Text(l10n.filterApplyFailed(e.message))));
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _silenceScanning = false);
+    messenger.clearSnackBars(); // "찾는 중" 알림이 (줄을 서 있어도) 결과 알림을 가리지 않게
+    if (!identical(entry, _history.current)) return;
+    final rate = scan.sampleRate;
+    int frames(double sec) => (sec * rate).round();
+    final cuts = shorten
+        ? shortenSilenceCuts(scan.ranges, longer: frames(params.longerSec), keep: frames(params.keepSec))
+        : trimSilenceCuts(scan.ranges, scan.totalFrames, pad: frames(params.padSec));
+    if (cuts == null) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.editNothingLeft)));
+      return;
+    }
+    final threshold = formatDb(params.thresholdDb);
+    if (cuts.isEmpty) {
+      // 왜 자를 것이 없는지 기능별로 알린다 (바닥 잡음보다 문턱이 높아도 무음이 맨 앞·뒤에 없거나 짧게 흩어져 있을 수 있다).
+      final longest = scan.ranges.fold(0, (a, r) => r.$2 - r.$1 > a ? r.$2 - r.$1 : a) / rate;
+      final message = shorten
+          ? l10n.silenceNoneLong(threshold, params.longerSec.toStringAsFixed(1), longest.toStringAsFixed(2))
+          : l10n.silenceNoneEnds(threshold);
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    final removed = (cuts.fold(0, (a, c) => a + c.$2 - c.$1) / rate).toStringAsFixed(1);
+    final Timeline after;
+    try {
+      after = (entry.timeline ?? Timeline.whole).closedAt(scan.totalFrames).cutAll(cuts);
+    } on StateError {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.editNothingLeft)));
+      return;
+    }
+    final opLabel = shorten ? l10n.editShortenLabel('${cuts.length}', removed) : l10n.editTrimLabel(removed);
+    final pending = PendingCuts(
+      entry: entry,
+      cuts: cuts,
+      totalFrames: scan.totalFrames,
+      sampleRate: rate,
+      after: after,
+      opLabel: opLabel,
+    );
+    // 그림이 없으면 보여 줄 곳이 없으니 바로 자른다.
+    if (_waveform == null && _spectrogram == null) {
+      await _bakeTimeline(entry, after, opLabel, 0);
+      return;
+    }
+    // 바로 자르지 않고 자를 곳을 그림에 칠해 보인다 — 들어 보고 [자르기]로 확정한다.
+    setState(() {
+      _pendingCuts = pending;
+      _cutIndex = null;
+    });
+    _goToCut(0);
+  }
+
+  /// [i]번째 자를 곳으로 간다: 화면에 보이게 옮기고(너무 좁으면 확대), 그 1초 앞에서 듣도록 재생 위치를 옮긴다.
+  void _goToCut(int i) {
+    final p = _cutsShown;
+    final view = _view;
+    if (p == null || i < 0 || i >= p.cuts.length) return;
+    setState(() => _cutIndex = i);
+    final (a, b) = p.fractions[i];
+    final total = p.totalSec;
+    if (view != null && total > 0) {
+      // 앞뒤 2초씩 함께 보이도록: 자를 곳이 화면의 2%보다 좁으면 그만큼 확대한다.
+      final want = ((b - a) + 4 / total).clamp(0.0, 1.0);
+      if (b - a < view.span * 0.02 && want < view.span) view.zoomTime(view.span / want);
+      if (!view.contains(a) || !view.contains(b)) view.centerOn((a + b) / 2);
+    }
+    _seekFraction(((a * total - 1) / total).clamp(0.0, 1.0));
+  }
+
+  void _cancelCuts() => setState(() {
+    _pendingCuts = null;
+    _cutIndex = null;
+  });
+
+  Future<void> _confirmCuts() async {
+    final p = _cutsShown;
+    if (p == null || _applyTask != null) return;
+    _cancelCuts();
+    await _bakeTimeline(p.entry, p.after, p.opLabel, 0);
+  }
+
+  /// [entry]의 필터 설정·노이즈 억제 그대로 새 구간 목록 [after]로 원본에서 새 칸을 만든다. 만든 뒤 [landAt]초로 간다.
+  Future<void> _bakeTimeline(EditEntry entry, Timeline after, String opLabel, double landAt) async {
     // 지금 칸의 필터 설정을 그대로 다시 건다 (원본이면 없음).
     final recipe = FilterSettings();
     if (entry.settings != null) recipe.applyPreset(entry.settings!);
@@ -1632,6 +1792,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               Expanded(
                                 child: WaveformView(
                                   key: const ValueKey('waveform'),
+                                  cutMarks: _cutsShown?.fractions,
                                   waveform: _waveform!,
                                   view: view,
                                   fraction: (positionMs / maxMs).clamp(0.0, 1.0),
@@ -1674,6 +1835,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               Expanded(
                                 child: SpectrogramView(
                                   key: const ValueKey('spectrogram'),
+                                  cutMarks: _cutsShown?.fractions,
                                   spectrogram: _spectrogram!,
                                   view: view,
                                   fraction: (positionMs / maxMs).clamp(0.0, 1.0),
@@ -1706,6 +1868,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       fill(SpectrogramPlaceholder(key: const ValueKey('spectrogramPending'), height: expand ? null : 150), 3),
                     inset(TimeScrollbar(view: view)),
                     const SizedBox(height: AppSpacing.sm),
+                    if (_cutsShown case final cuts?)
+                      CutPreviewBar(
+                        pending: cuts,
+                        index: _cutIndex,
+                        onGo: _goToCut,
+                        onCancel: _cancelCuts,
+                        onConfirm: _applyTask == null ? _confirmCuts : null,
+                      ),
                     SelectionBar(
                       selection: _selection,
                       durationSec: maxMs / 1000,
@@ -1713,7 +1883,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       onPlay: _playSelection,
                       onUseAsNoise: _useSelectionAsNoise,
                       onToggleSnap: _toggleSnap,
-                      onEdit: _applyTask == null ? _editSegments : null,
+                      onEdit: _applyTask == null && !_silenceScanning ? _editSegments : null,
                     ),
                   ],
                 ),
@@ -1776,7 +1946,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             // 좁은 창에서는 아이콘만 (재생 단추 줄이 넘치지 않게).
                             label: wideControls,
                             hasSelection: !_selection.isEmpty,
-                            onEdit: _applyTask == null ? _editSegments : null,
+                            onEdit: _applyTask == null && !_silenceScanning ? _editSegments : null,
                           ),
                         ),
                       ],

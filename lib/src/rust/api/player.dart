@@ -79,6 +79,18 @@ Future<double> nearestZeroCrossing({
   sec: sec,
 );
 
+/// [path]에서 레벨(10 ms 블록 RMS, 큰 채널)이 [threshold_db] dBFS 아래인 곳이 [min_sec]초 이상 이어지는 구간을 찾는다
+/// (재생과 따로 파일을 끝까지 읽는다). 구간 경계는 10 ms 단위다.
+Future<EngineSilences> findSilences({
+  required String path,
+  required double thresholdDb,
+  required double minSec,
+}) => RustLib.instance.api.crateApiPlayerFindSilences(
+  path: path,
+  thresholdDb: thresholdDb,
+  minSec: minSec,
+);
+
 /// [path]가 있는 디스크의 남은 공간(바이트). 알 수 없으면 0.
 BigInt freeDiskBytes({required String path}) =>
     RustLib.instance.api.crateApiPlayerFreeDiskBytes(path: path);
@@ -481,17 +493,23 @@ enum EngineNormalize {
 }
 
 /// 파일 전체의 파형 개요. 피크 i는 프레임 [i*frames_per_peak, (i+1)*frames_per_peak)의 최솟값·최댓값이다.
+/// 같은 읽기에서 잰 음량 분포(10 ms 블록 RMS, dBFS): [floor_db] 하위 10%(바닥 잡음쯤), [median_db] 가운데 값(보통 크기).
+/// 디지털 무음뿐이면 None.
 class EnginePeaks {
   final int sampleRate;
   final int framesPerPeak;
   final Float32List mins;
   final Float32List maxs;
+  final double? floorDb;
+  final double? medianDb;
 
   const EnginePeaks({
     required this.sampleRate,
     required this.framesPerPeak,
     required this.mins,
     required this.maxs,
+    this.floorDb,
+    this.medianDb,
   });
 
   @override
@@ -499,7 +517,9 @@ class EnginePeaks {
       sampleRate.hashCode ^
       framesPerPeak.hashCode ^
       mins.hashCode ^
-      maxs.hashCode;
+      maxs.hashCode ^
+      floorDb.hashCode ^
+      medianDb.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -509,7 +529,9 @@ class EnginePeaks {
           sampleRate == other.sampleRate &&
           framesPerPeak == other.framesPerPeak &&
           mins == other.mins &&
-          maxs == other.maxs;
+          maxs == other.maxs &&
+          floorDb == other.floorDb &&
+          medianDb == other.medianDb;
 }
 
 /// 마친 녹음.
@@ -618,6 +640,51 @@ class EngineSegment {
           startFrame == other.startFrame &&
           frames == other.frames &&
           silence == other.silence;
+}
+
+/// 무음 구간 하나 ([start_frame], [end_frame]) — 파일의 프레임.
+class EngineSilence {
+  final BigInt startFrame;
+  final BigInt endFrame;
+
+  const EngineSilence({required this.startFrame, required this.endFrame});
+
+  @override
+  int get hashCode => startFrame.hashCode ^ endFrame.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineSilence &&
+          runtimeType == other.runtimeType &&
+          startFrame == other.startFrame &&
+          endFrame == other.endFrame;
+}
+
+/// 무음 찾기 결과: 구간들과 파일의 실제 프레임 수·샘플레이트.
+class EngineSilences {
+  final List<EngineSilence> ranges;
+  final BigInt totalFrames;
+  final int sampleRate;
+
+  const EngineSilences({
+    required this.ranges,
+    required this.totalFrames,
+    required this.sampleRate,
+  });
+
+  @override
+  int get hashCode =>
+      ranges.hashCode ^ totalFrames.hashCode ^ sampleRate.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EngineSilences &&
+          runtimeType == other.runtimeType &&
+          ranges == other.ranges &&
+          totalFrames == other.totalFrames &&
+          sampleRate == other.sampleRate;
 }
 
 /// 파일 전체의 스펙트로그램 격자. 칸 c의 주파수 b는 `data[c * bins + b]` (0..=255 ↔ -120..=0 dBFS).

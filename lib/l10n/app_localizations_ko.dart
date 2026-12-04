@@ -1218,4 +1218,92 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get previewBaseMaking => '편집한 구간으로 미리듣기를 준비하는 중…';
+
+  @override
+  String get editTrimSilence => '앞뒤 무음 자르기…';
+
+  @override
+  String get editShortenSilence => '긴 무음 줄이기…';
+
+  @override
+  String get silenceTrimTitle => '앞뒤 무음 자르기';
+
+  @override
+  String get silenceShortenTitle => '긴 무음 줄이기';
+
+  @override
+  String get silenceThreshold => '무음 문턱';
+
+  @override
+  String get silencePad => '소리 앞뒤에 남길 여백';
+
+  @override
+  String get silenceLonger => '이보다 긴 무음을';
+
+  @override
+  String get silenceKeep => '이 길이로 줄이기';
+
+  @override
+  String get silenceInvalid => '문턱은 −90–−10 dBFS, 길이는 0–60초 (줄인 길이는 기준보다 짧게)';
+
+  @override
+  String get silenceConfirm => '찾아서 자르기';
+
+  @override
+  String get silenceScanning => '무음을 찾는 중…';
+
+  @override
+  String editTrimLabel(String removed) {
+    return '앞뒤 무음 자르기 ($removed초)';
+  }
+
+  @override
+  String editShortenLabel(String count, String removed) {
+    return '긴 무음 줄이기 $count곳 ($removed초 줄임)';
+  }
+
+  @override
+  String silenceLevels(String floor, String median) {
+    return '이 소리: 바닥 잡음 약 $floor dBFS · 보통 소리 약 $median dBFS';
+  }
+
+  @override
+  String get silenceLevelsPending => '파형을 그리는 중이라 음량 분포를 아직 몰라요';
+
+  @override
+  String silenceUseSuggested(String threshold) {
+    return '권장 $threshold dBFS 넣기';
+  }
+
+  @override
+  String silenceNoneEnds(String threshold) {
+    return '맨 앞과 맨 뒤에 $threshold dBFS보다 조용한 곳이 없어요 — 소리로 시작해 소리로 끝나요. 중간의 무음은 [긴 무음 줄이기]로 줄여요.';
+  }
+
+  @override
+  String silenceNoneLong(String threshold, String longer, String longest) {
+    return '$threshold dBFS보다 조용한 곳이 $longer초 넘게 이어지지 않아요 (가장 긴 곳 $longest초). 기준 길이를 줄이거나 문턱을 올려 보세요.';
+  }
+
+  @override
+  String cutPreviewSummary(
+    String count,
+    String removed,
+    String before,
+    String after,
+  ) {
+    return '자를 곳 $count군데 · $removed초 줄어요 ($before → $after)';
+  }
+
+  @override
+  String get cutPreviewPrev => '앞 자를 곳 (1초 앞부터 듣기)';
+
+  @override
+  String get cutPreviewNext => '다음 자를 곳 (1초 앞부터 듣기)';
+
+  @override
+  String get cutPreviewCancel => '취소';
+
+  @override
+  String get cutPreviewConfirm => '자르기';
 }

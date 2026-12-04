@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:daylight_sound_lab/archive/edit_archive.dart';
 import 'package:daylight_sound_lab/archive/edit_bundle.dart';
 import 'package:daylight_sound_lab/l10n/app_localizations.dart';
+import 'package:daylight_sound_lab/player/audio_engine.dart';
 import 'package:daylight_sound_lab/player/player_screen.dart';
+import 'package:daylight_sound_lab/player/segment_edit.dart';
 import 'package:daylight_sound_lab/player/timeline.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -202,6 +204,147 @@ void main() {
     await close(tester);
   });
 
+  group('silence', () {
+    int f(double sec) => (sec * _rate).round();
+    SilenceScan scan(List<(double, double)> secs) =>
+        SilenceScan(ranges: [for (final (a, b) in secs) (f(a), f(b))], totalFrames: f(_secs), sampleRate: _rate);
+
+    testWidgets('trim cuts the silence at both ends, keeps padding, and scans the current file', (tester) async {
+      final engine = await open(tester);
+      engine.silences = scan([(0, 2), (50, 51), (183, _secs)]);
+      await edit(tester, 'trimSilence', menu: 'segmentEditMenu');
+      await tap(tester, 'silenceConfirm');
+      await tap(tester, 'cutPreviewConfirm');
+
+      expect(engine.silenceRequests.single, (original, -45.0, 0.01));
+      final r = engine.exportRequests.single;
+      expect(r.path, original);
+      expect(r.timeline!.segments, [TimelineSegment.source(f(1.9), f(183.1))], reason: 'the middle silence stays; 0.1 s padding');
+      expect(find.textContaining('Trim silence at the ends (3.8 s)'), findsWidgets);
+      await close(tester);
+    });
+
+    testWidgets('shorten cuts the middle of long silences only, in one edit, from the edit being viewed', (tester) async {
+      final engine = await open(tester);
+      await select(tester, 0.2, 0.3);
+      await edit(tester, 'cut');
+      final cutFile = engine.exportRequests.single.dest;
+      final cut = engine.exportRequests.single.timeline!;
+
+      engine.silences = scan([(10, 13), (20, 20.5)]);
+      await edit(tester, 'shortenSilence', menu: 'segmentEditMenu');
+      await tester.enterText(find.byKey(const ValueKey('silenceThreshold')), '-50');
+      await tap(tester, 'silenceConfirm');
+      await tap(tester, 'cutPreviewConfirm');
+
+      expect(engine.silenceRequests.single, (cutFile, -50.0, 0.01), reason: 'found in the edit, whose time matches its timeline');
+      final t = engine.exportRequests.last.timeline!;
+      expect(t.edits, 2);
+      expect(t.segments.first, TimelineSegment.source(0, f(10.25)));
+      expect(t.segments[1].start, f(12.75));
+      expect(t.segments.last.end, isNotNull, reason: 'the open end was closed at the scanned length');
+      expect(t.segments.last.end, cut.segments.last.start + f(_secs) - cut.segments.first.end!);
+      expect(find.textContaining('Shorten 1 silences (2.5 s shorter)'), findsWidgets);
+      await close(tester);
+    });
+
+    testWidgets('found cuts are marked on the picture and only cut after confirming', (tester) async {
+      final engine = await open(tester);
+      engine.silences = scan([(10, 13), (20, 20.5), (60, 64)]);
+      await edit(tester, 'shortenSilence', menu: 'segmentEditMenu');
+      await tap(tester, 'silenceConfirm');
+
+      expect(engine.exportRequests, isEmpty, reason: 'nothing is cut before confirming');
+      expect(find.byKey(const ValueKey('cutMarks')), findsNWidgets(2), reason: 'marked on the waveform and the spectrogram');
+      expect(find.textContaining('2 cuts · 6.0 s shorter (3:05 → 2:59)'), findsOneWidget);
+      expect(find.text('1 / 2'), findsOneWidget);
+      final session = engine.sessions.last;
+      // 첫 자를 곳(10.25..12.75초)의 1초 앞에서 듣는다.
+      expect(session.calls.last, 'seek 9250');
+
+      await tap(tester, 'cutPreviewNext');
+      expect(find.text('2 / 2'), findsOneWidget);
+      expect(session.calls.last, 'seek 59250');
+      await tap(tester, 'cutPreviewNext');
+      expect(find.text('1 / 2'), findsOneWidget, reason: 'wraps around');
+
+      await tap(tester, 'cutPreviewCancel');
+      expect(find.byKey(const ValueKey('cutPreviewBar')), findsNothing);
+      expect(find.byKey(const ValueKey('cutMarks')), findsNothing);
+      expect(engine.exportRequests, isEmpty);
+
+      // 다시 찾아 [자르기]를 누르면 한 번의 편집으로 자른다.
+      await edit(tester, 'shortenSilence', menu: 'segmentEditMenu');
+      await tap(tester, 'silenceConfirm');
+      await tap(tester, 'cutPreviewConfirm');
+      expect(engine.exportRequests.single.timeline!.edits, 1);
+      expect(find.byKey(const ValueKey('cutPreviewBar')), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('the dialog shows the levels measured with the waveform and starts from the suggested threshold', (tester) async {
+      final engine = FakeAudioEngine()
+        ..writeExportFiles = true
+        ..waveFloorDb = -62.4
+        ..waveMedianDb = -23.8;
+      tester.view.physicalSize = const Size(1400, 1100);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PlayerScreen(path: original, engine: engine, pollInterval: const Duration(milliseconds: 10), archive: archive),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      await edit(tester, 'trimSilence', menu: 'segmentEditMenu');
+      expect(find.text('This sound: noise floor about −62 dBFS · typical level about −24 dBFS'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byKey(const ValueKey('silenceThreshold'))).controller!.text, '-56',
+          reason: '6 dB above the floor');
+      await tester.enterText(find.byKey(const ValueKey('silenceThreshold')), '-30');
+      await tap(tester, 'silenceUseSuggested');
+      expect(tester.widget<TextField>(find.byKey(const ValueKey('silenceThreshold'))).controller!.text, '-56');
+      await tap(tester, 'silenceConfirm');
+      expect(engine.silenceRequests.single.$2, -56.0);
+      expect(find.textContaining('Nothing at the very start or end is quieter than −56 dBFS'), findsOneWidget);
+
+      // 한 번 정한 문턱은 다음 창에서도 그대로다.
+      await edit(tester, 'shortenSilence', menu: 'segmentEditMenu');
+      await tester.enterText(find.byKey(const ValueKey('silenceThreshold')), '-50');
+      await tap(tester, 'silenceConfirm');
+      await edit(tester, 'trimSilence', menu: 'segmentEditMenu');
+      expect(tester.widget<TextField>(find.byKey(const ValueKey('silenceThreshold'))).controller!.text, '-50');
+      await close(tester);
+    });
+
+    testWidgets('nothing found or bad input makes no edit', (tester) async {
+      final engine = await open(tester);
+      await edit(tester, 'shortenSilence', menu: 'segmentEditMenu');
+      await tester.enterText(find.byKey(const ValueKey('silenceKeep')), '5');
+      await tap(tester, 'silenceConfirm');
+      expect(find.byKey(const ValueKey('silenceInvalid')), findsOneWidget, reason: 'kept length must be below the limit');
+      await tester.enterText(find.byKey(const ValueKey('silenceKeep')), '0.5');
+      await tap(tester, 'silenceConfirm');
+      expect(find.textContaining('Nothing stays quieter than −45 dBFS for more than 1.0 s (longest 0.00 s)'), findsOneWidget);
+
+      engine.silences = scan([(20, 20.6), (40, 40.3)]);
+      await edit(tester, 'shortenSilence', menu: 'segmentEditMenu');
+      await tap(tester, 'silenceConfirm');
+      expect(find.textContaining('(longest 0.60 s)'), findsOneWidget, reason: 'says how long the longest gap was');
+
+      engine.silences = scan([(0, _secs)]);
+      await edit(tester, 'trimSilence', menu: 'segmentEditMenu');
+      await tap(tester, 'silenceConfirm');
+      expect(find.text('That would leave no sound'), findsOneWidget);
+      expect(engine.exportRequests, isEmpty);
+      await close(tester);
+    });
+  });
+
   test('an archive made before segment edits gains the timeline column and keeps its edits', () {
     final root = Directory(p.join(tmp.path, 'old'))..createSync();
     final db = sqlite3.open(p.join(root.path, 'edits.db'));
@@ -222,6 +365,12 @@ void main() {
     final t = Timeline.whole.cut(10, 20);
     old.addEdit(original, number: 1, label: 'Cut', file: file, bytes: 3, timeline: t);
     expect(old.lookup(original).single.timeline, t);
+  });
+
+  test('the suggested threshold sits above the floor but well below the typical level', () {
+    expect(suggestedSilenceThreshold(-62.4, -23.8), -56);
+    expect(suggestedSilenceThreshold(-30, -32), -42, reason: 'no gap (music): stay 10 dB under the typical level');
+    expect(suggestedSilenceThreshold(-120, -100), -90);
   });
 
   test('bundles carry the cut list; bundles without one still read', () {

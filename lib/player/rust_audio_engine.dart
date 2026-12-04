@@ -44,7 +44,14 @@ class RustAudioEngine implements AudioEngine {
   Future<Waveform> waveform(String path) async {
     try {
       final p = await rust.computeWaveform(path: path);
-      return Waveform(sampleRate: p.sampleRate, framesPerPeak: p.framesPerPeak, mins: p.mins, maxs: p.maxs);
+      return Waveform(
+        sampleRate: p.sampleRate,
+        framesPerPeak: p.framesPerPeak,
+        mins: p.mins,
+        maxs: p.maxs,
+        floorDb: p.floorDb,
+        medianDb: p.medianDb,
+      );
     } on AnyhowException catch (e) {
       throw AudioOpenException(e.message);
     }
@@ -136,6 +143,20 @@ class RustAudioEngine implements AudioEngine {
   Future<double> nearestZeroCrossing(String path, double sec) async {
     try {
       return await rust.nearestZeroCrossing(path: path, sec: sec);
+    } on AnyhowException catch (e) {
+      throw AudioOpenException(e.message);
+    }
+  }
+
+  @override
+  Future<SilenceScan> findSilences(String path, {required double thresholdDb, required double minSec}) async {
+    try {
+      final s = await rust.findSilences(path: path, thresholdDb: thresholdDb, minSec: minSec);
+      return SilenceScan(
+        ranges: [for (final r in s.ranges) (r.startFrame.toInt(), r.endFrame.toInt())],
+        totalFrames: s.totalFrames.toInt(),
+        sampleRate: s.sampleRate,
+      );
     } on AnyhowException catch (e) {
       throw AudioOpenException(e.message);
     }
