@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 /// 필터 단계의 종류. 순서가 곧 거는 순서다 (게인 → EQ → 컴프레서 → 리미터 → 정규화 → 페이드; 노이즈 억제는 따로 맨 앞).
 ///
-/// 정규화·페이드는 **이펙트**([isEffect])다: 파일 전체를 보고 걸므로 재생 미리듣기에는 넣지 않고 [지금 반영]으로만 들어간다.
+/// 정규화·페이드는 **이펙트**([isEffect])다: 파일 전체를 보고 걸므로 재생 미리듣기에는 넣지 않고 [변경 저장]으로만 들어간다.
 /// 저장(프리셋·보관함)은 다른 단계와 같이 이름으로 한다.
 enum FilterKind {
   gain,
@@ -284,7 +284,7 @@ class FilterSettings extends ChangeNotifier {
       if (!k.isEffect && _stages[k]!.enabled) FilterStage(k, Map.unmodifiable(_stages[k]!.values)),
   ];
 
-  /// 켜진 이펙트(정규화·페이드). [지금 반영]에서만 건다.
+  /// 켜진 이펙트(정규화·페이드). [변경 저장]에서만 건다.
   List<FilterStage> effects() => [
     for (final k in FilterKind.values)
       if (k.isEffect && _stages[k]!.enabled) FilterStage(k, Map.unmodifiable(_stages[k]!.values)),

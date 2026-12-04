@@ -178,14 +178,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
   ExportTask? _exportTask;
   NoiseProfile? _noiseProfile;
 
-  /// 변경 기록: 원본과 [지금 반영]으로 만든 작업 사본들. 지금 칸의 파일을 재생·분석한다.
+  /// 변경 기록: 원본과 [변경 저장]으로 만든 작업 사본들. 지금 칸의 파일을 재생·분석한다.
   late final EditHistory _history = EditHistory(widget.path);
   String get _workPath => _history.current.path;
 
   /// 오른쪽 독의 필터 설정과 프리셋.
   final _filters = FilterSettings();
 
-  /// 필터 미리듣기가 켜져 있는가. [지금 반영]으로 구워 넣거나 기록 칸을 옮기면 끈다 (같은 필터가 두 번 걸리지 않게).
+  /// 필터 미리듣기가 켜져 있는가. [변경 저장]으로 구워 넣거나 기록 칸을 옮기면 끈다 (같은 필터가 두 번 걸리지 않게).
   bool _preview = false;
 
   /// 엔진에 걸린 미리듣기 필터가 있는가 (끈 상태를 거듭 보내지 않으려고).
@@ -215,7 +215,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// 내용(파형·조작 줄)이 이보다 좁아지면 독을 내용 위에 띄운다.
   static const _minContentWidth = 720.0;
 
-  /// [지금 반영] 중인 작업과 작업 사본을 두는 임시 폴더.
+  /// [변경 저장] 중인 작업과 작업 사본을 두는 임시 폴더.
   ExportTask? _applyTask;
   Directory? _workDir;
   int _editSerial = 0;
@@ -274,7 +274,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return r.gainLimited ? l10n.normalizeGainLimited(db) : l10n.normalizeGain(db);
   }
 
-  /// [지금 반영]: 필터 독의 설정 한 벌(필터·이펙트·노이즈 억제)을 **원본에** 걸어 새 변경본을 만들고, 기록 맨 뒤에 붙여 그 칸으로 간다.
+  /// [변경 저장]: 필터 독의 설정 한 벌(필터·이펙트·노이즈 억제)을 **원본에** 걸어 새 변경본을 만들고, 기록 맨 뒤에 붙여 그 칸으로 간다.
   /// 어느 칸에서 누르든 원본에서 만든다 — 변경본끼리 쌓지 않아서, 같은 설정을 프리셋으로 다른 파일에 걸면 같은 결과가 된다.
   /// 재생하지 않고 엔진이 파일로 처리하며, 끝나면 파형·스펙트로그램이 새 소리로 바뀐다.
   Future<void> _applyFilters() async {
@@ -488,7 +488,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return p.join(dir.path, 'edit-${++_editSerial}.wav');
   }
 
-  /// 미리듣기용 "원본 + 구간 목록" 사본을 임시 폴더에 만든다 (필터·노이즈 억제 없음; 진행률은 [지금 반영] 자리에 보인다).
+  /// 미리듣기용 "원본 + 구간 목록" 사본을 임시 폴더에 만든다 (필터·노이즈 억제 없음; 진행률은 [변경 저장] 자리에 보인다).
   /// 만들지 못하면 알리고 null.
   Future<String?> _makeBase(Timeline timeline) async {
     if (_applyTask != null) return null;
@@ -798,12 +798,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  /// 프리셋을 고르면 필터 값을 채우고 노이즈 억제를 맞춘다 (미리듣기가 켜져 있으면 바로 들리고, 파일에는 [지금 반영]으로 들어간다).
+  /// 프리셋을 고르면 필터 값을 채우고 노이즈 억제를 맞춘다 (미리듣기가 켜져 있으면 바로 들리고, 파일에는 [변경 저장]으로 들어간다).
   void _usePreset(FilterPreset preset) {
     _filters.applyPreset(preset);
     if (preset.noise == _noiseOn) return;
     if (_noiseBaked) {
-      // 변경본을 구운 그대로 듣는 중: 프리셋은 독의 값만 채우고(다음 [지금 반영]에 쓰인다) 그 칸을 다시 만들지 않는다.
+      // 변경본을 구운 그대로 듣는 중: 프리셋은 독의 값만 채우고(다음 [변경 저장]에 쓰인다) 그 칸을 다시 만들지 않는다.
       setState(() => _noiseOn = preset.noise);
     } else {
       _setNoiseReduction(preset.noise);
@@ -1259,7 +1259,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       },
       child: Focus(
         autofocus: true,
-        // 알림은 창 가운데 좁게 띄운다 (창 폭 전체로 깔리면 필터 독의 [지금 반영]을 가린다).
+        // 알림은 창 가운데 좁게 띄운다 (창 폭 전체로 깔리면 필터 독의 [변경 저장]을 가린다).
         child: Theme(
           data: Theme.of(context)
               .copyWith(snackBarTheme: Theme.of(context).snackBarTheme.copyWith(behavior: SnackBarBehavior.floating, width: 440)),

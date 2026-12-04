@@ -243,7 +243,7 @@ class FiltersSection extends StatelessWidget {
 }
 
 /// 이펙트 칸: 정규화(피크·음량, 둘 중 하나)와 페이드 인·아웃. 파일 전체를 재야 하므로 미리듣기로는 들리지 않고
-/// [지금 반영]·내보내기에서만 걸린다.
+/// [변경 저장]·내보내기에서만 걸린다.
 class EffectsSection extends StatelessWidget {
   const EffectsSection({super.key, required this.settings, this.preview = false});
 
@@ -454,7 +454,7 @@ class _SliderRow extends StatelessWidget {
   }
 }
 
-/// 독 아래쪽의 [지금 반영] 단추. 반영하는 동안은 진행률과 [중지]로 바뀐다.
+/// 독 아래쪽의 [변경 저장] 단추. 반영하는 동안은 진행률과 [중지]로 바뀐다.
 class ApplyFooter extends StatelessWidget {
   const ApplyFooter({super.key, required this.onApply, required this.progress, required this.onStop, this.preview = false, this.onPreview});
 

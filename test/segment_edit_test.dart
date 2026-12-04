@@ -118,7 +118,7 @@ void main() {
     expect(second.segments.last, first.segments.last, reason: 'the part after the first cut is untouched');
     expect(second.edits, 2);
 
-    // [지금 반영]은 지금 칸의 구간 목록을 그대로 두고 필터만 바꾼다.
+    // [변경 저장]은 지금 칸의 구간 목록을 그대로 두고 필터만 바꾼다.
     await tap(tester, 'stage_highPass_switch');
     await tap(tester, 'filterApply');
     final applied = engine.exportRequests.last;

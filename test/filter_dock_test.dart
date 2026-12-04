@@ -183,7 +183,7 @@ void main() {
     final first = engine.last!;
     await _tap(tester, 'filterPreview');
     await _tap(tester, 'accordion_effects');
-    expect(find.text('Not heard in the preview. Press Apply now to apply them.'), findsOneWidget);
+    expect(find.text('Not heard in the preview. Press Save change to apply them.'), findsOneWidget);
     await _tap(tester, 'stage_normalizeLoudness_switch');
     await _tap(tester, 'stage_fade_switch');
     expect(first.filters, isEmpty, reason: 'effects are not put on playback');

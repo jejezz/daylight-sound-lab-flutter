@@ -92,7 +92,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     맞는다). 보관함 `edits.timeline`(JSON, 스키마 3)·묶음 `manifest.json`의 칸 `timeline`(판 1에 더한 선택 필드).
     화면: 선택 막대와 조작 줄([내보내기] 옆, 좁으면 아이콘만)의 "구간 편집" 메뉴(`lib/player/segment_edit.dart`) — 잘라내기(Delete)·
     선택 구간만 남기기·무음으로 바꾸기·무음 넣기…(선택 시작, 없으면 재생 위치; 0.01–600초). 편집하면 **지금 칸의 필터 설정·노이즈
-    억제 그대로** 새 구간 목록으로 원본에서 다시 만들고(`_editSegments` → `_bake`), [지금 반영]·노이즈 다시 만들기는 지금 칸의
+    억제 그대로** 새 구간 목록으로 원본에서 다시 만들고(`_editSegments` → `_bake`), [변경 저장]·노이즈 다시 만들기는 지금 칸의
     구간 목록을 지킨다. 길이가 바뀌면 `_switchSession`이 보는 범위(`ViewRange`)와 선택을 버린다. 미리듣기는 원본에 거는 것이라
     시간 축이 어긋나므로, 구간을 편집한 칸에서 켜면 "원본 + 구간 목록"만 건 사본을 임시 폴더에 한 번 만들어(`_bases`, `_makeBase`)
     그 위에 독의 설정을 건다. "노이즈로 사용"은 고른 곳을 원본 위치로 바꿔(`longestSourceIn`, 여러 조각이면 가장 긴 것) 원본에서 잰다.
@@ -108,8 +108,8 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     맞춘다). 권장 순서: 노이즈 억제(`denoise`) → 게인 → EQ → 컴프레서 → 리미터. 파라미터 범위는 만들 때 검사한다(오류 반환).
     내보내기 파이프라인(`export.rs`의 `Pre`: `Denoiser` → `Chain`, 리샘플 앞, 지연은 앞을 버리고 끝을 흘려 맞춘다)에 연결했고
     Dart에는 `EngineFilterStage`(평평한 구조체 + `EngineFilterKind`)로 `ExportJob.run(filters)`에 넘긴다. 파일을 바꾸는 것은
-    [지금 반영]뿐이다.
-  - 이펙트(정규화·페이드): `rust/src/engine/loudness.rs`. 파일 전체를 재야 하므로 미리듣기에는 없고 [지금 반영]과 내보내기에서 건다.
+    [변경 저장]뿐이다.
+  - 이펙트(정규화·페이드): `rust/src/engine/loudness.rs`. 파일 전체를 재야 하므로 미리듣기에는 없고 [변경 저장]과 내보내기에서 건다.
     내보내기 창은 켜진 이펙트가 있으면 "이펙트 적용"(기본 켬)을 보이되, 내보낼 칸의 설정(`EditEntry.settings`)에 같은 종류가
     이미 있으면(구워 넣음) 꺼 둔다 — 페이드가 두 번 걸리지 않게. 정규화했으면 완료 알림에 건 이득을 적는다. `Meter`는 ITU-R BS.1770-4 음량계(K 가중은 libebur128식 쌍일차 변환 — RBJ
     셸프로는 0.26 dB 어긋난다; 400 ms 블록·100 ms 간격, 절대 −70·상대 −10 LU 게이트, 모노는 한 채널)와 샘플 피크.
@@ -126,17 +126,17 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     값은 기다렸다가 마지막 것만 건다. 멈춰 있으면 바로 바꾼다. 탐색하면 콜백이 체인 상태를 지운다. 화면은 필터 독 아래
     [미리듣기] 스위치(`filterPreview`)이고 켜져 있으면 `FilterSettings`가 바뀔 때마다 `PlaybackSession.setFilters`로 보낸다.
     미리듣기는 **원본에** 독의 설정을 거는 것이다: 변경본을 고른 채 켜면 세션을 원본으로 바꿔 독의 필터와(켜져 있으면) 노이즈 억제를
-    재생에 걸고, 끄면 그 변경본 파일로 돌아온다(`_playPath`). [지금 반영]으로 구워 넣거나 기록 칸을 고르면 그 칸을 구운 그대로
+    재생에 걸고, 끄면 그 변경본 파일로 돌아온다(`_playPath`). [변경 저장]으로 구워 넣거나 기록 칸을 고르면 그 칸을 구운 그대로
     듣도록 끈다. 원본 칸에서는 미리듣기와 상관없이 노이즈 스위치가 재생에 바로 걸린다.
   - 필터 화면(UX): 재생 화면 양옆에 접히는 독(`lib/player/dock.dart`의 `CollapsibleDock`, 접으면 44 px 띠). 독이 내용 폭을 720 px
     아래로 줄이면 독은 내용 위에 떠서 열린다. 오른쪽 독은 `Accordion`(칸을 더하면 기능이 늘어난다 — `AccordionItem`)으로
     "프리셋"(기본 6개 `filterPresets` + 내 프리셋 `UserPresets`, 설정 키 `filter_presets`, 최대 50개)과 "필터"(노이즈 억제 + 단계별
-    켬/끔·값, `lib/player/filter_model.dart`의 `FilterSettings`·`filterParams`, 화면은 `filter_panel.dart`)를 두고 아래에 [지금 반영].
-    창 폭 1280 이상이면 처음부터 펼친다. 프리셋은 값만 채운다(미리듣기가 켜져 있으면 바로 들리고, 파일은 [지금 반영]으로 바뀐다).
+    켬/끔·값, `lib/player/filter_model.dart`의 `FilterSettings`·`filterParams`, 화면은 `filter_panel.dart`)를 두고 아래에 [변경 저장].
+    창 폭 1280 이상이면 처음부터 펼친다. 프리셋은 값만 채운다(미리듣기가 켜져 있으면 바로 들리고, 파일은 [변경 저장]으로 바뀐다).
     독 제목은 "소리 다듬기"(`dockTitle`; 아코디언 칸 "필터"와 겹치지 않게). 독이 떠야 할 만큼 좁으면 마지막에 펼친 독 하나만
-    펼치고 바깥(`dockScrim`)을 누르면 접는다. 재생 화면의 알림(SnackBar)은 가운데 440 px로 띄운다(독의 [지금 반영]을 가리지 않게).
-  - [지금 반영]·변경 기록: **모든 변경본은 원본 + 설정 한 벌**이다(변경본끼리 쌓지 않는다 — 이 앱은 어떤 필터를 어떤 강도로 원본에
-    걸면 가장 좋은지 찾아 프리셋으로 만들고, 그 프리셋을 여러 파일에 걸어 같은 결과가 나는지 보려는 도구라서). [지금 반영]은 어느 칸에서
+    펼치고 바깥(`dockScrim`)을 누르면 접는다. 재생 화면의 알림(SnackBar)은 가운데 440 px로 띄운다(독의 [변경 저장]을 가리지 않게).
+  - [변경 저장]·변경 기록: **모든 변경본은 원본 + 설정 한 벌**이다(변경본끼리 쌓지 않는다 — 이 앱은 어떤 필터를 어떤 강도로 원본에
+    걸면 가장 좋은지 찾아 프리셋으로 만들고, 그 프리셋을 여러 파일에 걸어 같은 결과가 나는지 보려는 도구라서). [변경 저장]은 어느 칸에서
     누르든 필터 독의 설정(필터·이펙트·노이즈 억제)을 **원본에** 걸어 임시 폴더(`daylight-sound-lab-*`, 화면을 떠나면 지운다)에 32비트
     float WAV 작업 사본을 만들고(`exportAudio`, 진행률·중지) 기록 맨 뒤에 붙여(`EditHistory.add`, 앞 칸은 남는다) 그 파일로 세션을
     바꾼다 — 위치·재생·음량·반복은 이어 가고 파형·스펙트로그램은 새로 잰다. 노이즈 프로파일은 늘 원본에서 잰다(`_noiseProfile`,
@@ -176,7 +176,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     깃발로 함께 보고, 쓰기 핸들(`_WatchedHandle`, 1 MB마다)이 깃발을 보면 `BundleCancelled`를 던져 `.partial`을 지운다. 진행률도
     이 핸들이 쓴 바이트로 센다. 가져오기를 멈추면 풀던 원본과 빈 기록도 걷어 낸다.
     용량 상한: 같은 구역의 드롭다운(없음·2–50 GB, `meta` 표 `limit_bytes`, 스키마 2). 넘으면 마지막 반영이 오래된 원본의 기록부터
-    지운다(`enforceLimit`) — 앱을 열 때, [지금 반영] 뒤(지금 연 파일은 남기고 알림), 상한을 줄일 때(지워질 것을 보이고 확인).
+    지운다(`enforceLimit`) — 앱을 열 때, [변경 저장] 뒤(지금 연 파일은 남기고 알림), 상한을 줄일 때(지워질 것을 보이고 확인).
     홈 화면 기록 줄에는 그 파일의 변경 수·크기 합을 칩으로 보인다(`summaryFor`: DB만 읽는 한 번의 질의, 크기는 반영 때 적어 둔 값.
     경로로만 찾으므로 옮겨진 원본은 한 번 열어 다시 연결된 뒤에 보인다).
   - 녹음: `rust/src/engine/record.rs`. 입력 장치(cpal) 콜백이 앞 두 채널을 스테레오 인터리브로 rtrb 링 버퍼(2초)에 넣고

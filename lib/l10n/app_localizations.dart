@@ -1403,7 +1403,7 @@ abstract class AppLocalizations {
   /// No description provided for @presetHint.
   ///
   /// In ko, this message translates to:
-  /// **'누르면 필터 값만 채워져요. 소리에는 [지금 반영]을 눌러야 적용돼요.'**
+  /// **'누르면 필터 값만 채워져요. 소리에는 [변경 저장]을 눌러야 적용돼요.'**
   String get presetHint;
 
   /// No description provided for @presetSave.
@@ -1577,7 +1577,7 @@ abstract class AppLocalizations {
   /// No description provided for @filterApply.
   ///
   /// In ko, this message translates to:
-  /// **'지금 반영'**
+  /// **'변경 저장'**
   String get filterApply;
 
   /// No description provided for @filterApplyHint.
@@ -1601,7 +1601,7 @@ abstract class AppLocalizations {
   /// No description provided for @filterPreviewOn.
   ///
   /// In ko, this message translates to:
-  /// **'재생에 걸려 있어요. 파일은 [지금 반영]을 눌러야 바뀌어요.'**
+  /// **'재생에 걸려 있어요. 파일은 [변경 저장]을 눌러야 바뀌어요.'**
   String get filterPreviewOn;
 
   /// No description provided for @filterPreviewFailed.
@@ -1625,13 +1625,13 @@ abstract class AppLocalizations {
   /// No description provided for @effectsHint.
   ///
   /// In ko, this message translates to:
-  /// **'파일 전체를 재서 거는 효과예요. [지금 반영]이나 내보내기를 할 때 적용돼요.'**
+  /// **'파일 전체를 재서 거는 효과예요. [변경 저장]이나 내보내기를 할 때 적용돼요.'**
   String get effectsHint;
 
   /// No description provided for @effectsPreviewHint.
   ///
   /// In ko, this message translates to:
-  /// **'미리듣기로는 들리지 않아요. [지금 반영]을 누르면 적용돼요.'**
+  /// **'미리듣기로는 들리지 않아요. [변경 저장]을 누르면 적용돼요.'**
   String get effectsPreviewHint;
 
   /// No description provided for @filterNormalizePeak.
@@ -1787,7 +1787,7 @@ abstract class AppLocalizations {
   /// No description provided for @archiveHint.
   ///
   /// In ko, this message translates to:
-  /// **'[지금 반영]으로 만든 변경본은 여기에 보관돼요. 원본을 다시 열면 변경 기록이 되살아나요.'**
+  /// **'[변경 저장]으로 만든 변경본은 여기에 보관돼요. 원본을 다시 열면 변경 기록이 되살아나요.'**
   String get archiveHint;
 
   /// No description provided for @archiveUsage.

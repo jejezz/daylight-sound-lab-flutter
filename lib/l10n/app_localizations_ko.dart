@@ -757,7 +757,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get presetsEmpty => '아직 없어요. 아래 필터를 맞춰 두고 저장해 보세요.';
 
   @override
-  String get presetHint => '누르면 필터 값만 채워져요. 소리에는 [지금 반영]을 눌러야 적용돼요.';
+  String get presetHint => '누르면 필터 값만 채워져요. 소리에는 [변경 저장]을 눌러야 적용돼요.';
 
   @override
   String get presetSave => '현재 설정을 프리셋으로 저장';
@@ -848,7 +848,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get paramStrength => '강도';
 
   @override
-  String get filterApply => '지금 반영';
+  String get filterApply => '변경 저장';
 
   @override
   String get filterApplyHint => '재생하지 않고 소리에 바로 적용해요. 왼쪽 기록에서 되돌릴 수 있어요.';
@@ -860,7 +860,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get filterPreviewHint => '켜면 필터 값을 바꾸는 대로 재생에 바로 들려요.';
 
   @override
-  String get filterPreviewOn => '재생에 걸려 있어요. 파일은 [지금 반영]을 눌러야 바뀌어요.';
+  String get filterPreviewOn => '재생에 걸려 있어요. 파일은 [변경 저장]을 눌러야 바뀌어요.';
 
   @override
   String filterPreviewFailed(String message) {
@@ -874,10 +874,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dockEffects => '이펙트';
 
   @override
-  String get effectsHint => '파일 전체를 재서 거는 효과예요. [지금 반영]이나 내보내기를 할 때 적용돼요.';
+  String get effectsHint => '파일 전체를 재서 거는 효과예요. [변경 저장]이나 내보내기를 할 때 적용돼요.';
 
   @override
-  String get effectsPreviewHint => '미리듣기로는 들리지 않아요. [지금 반영]을 누르면 적용돼요.';
+  String get effectsPreviewHint => '미리듣기로는 들리지 않아요. [변경 저장]을 누르면 적용돼요.';
 
   @override
   String get filterNormalizePeak => '피크 정규화';
@@ -977,7 +977,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get archiveHint =>
-      '[지금 반영]으로 만든 변경본은 여기에 보관돼요. 원본을 다시 열면 변경 기록이 되살아나요.';
+      '[변경 저장]으로 만든 변경본은 여기에 보관돼요. 원본을 다시 열면 변경 기록이 되살아나요.';
 
   @override
   String archiveUsage(String size, int n) {

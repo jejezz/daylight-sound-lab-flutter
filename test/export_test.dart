@@ -189,7 +189,7 @@ void main() {
     expect(engine.exportRequests.last.effects, isEmpty);
     expect(find.text('Exported x.wav'), findsOneWidget);
 
-    // [지금 반영]으로 구워 넣은 칸을 내보낼 때는 처음부터 꺼 두고 그렇다고 알린다 (페이드가 겹치지 않게).
+    // [변경 저장]으로 구워 넣은 칸을 내보낼 때는 처음부터 꺼 두고 그렇다고 알린다 (페이드가 겹치지 않게).
     await tap('dockToggleRight');
     await tap('filterApply');
     await tap('dockToggleLeft'); // 반영하면 기록 독이 떠서 열린다: 접는다.
