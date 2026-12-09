@@ -50,6 +50,12 @@ abstract final class AppIcons {
     IconData(0xe2ce, fontFamily: _family),
   );
 
+  /// `keyboard`
+  static const keyboard = AppIconData(
+    IconData(0xe2d9, fontFamily: _family),
+    IconData(0xe2d8, fontFamily: _family),
+  );
+
   /// `palette`
   static const appearance = AppIconData(
     IconData(0xe6c9, fontFamily: _family),

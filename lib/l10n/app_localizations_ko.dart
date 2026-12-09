@@ -1658,4 +1658,103 @@ class AppLocalizationsKo extends AppLocalizations {
   String playerSpeedNormal(String speed) {
     return '$speed (원래 빠르기)';
   }
+
+  @override
+  String get shortcutsTooltip => '단축키';
+
+  @override
+  String get shortcutsTitle => '단축키';
+
+  @override
+  String get shortcutsGroupApp => '앱';
+
+  @override
+  String get shortcutsGroupPlay => '재생';
+
+  @override
+  String get shortcutsGroupView => '확대·이동';
+
+  @override
+  String get shortcutsGroupSelect => '구간 선택·편집';
+
+  @override
+  String get scOpen => '파일 열기';
+
+  @override
+  String get scRecord => '녹음';
+
+  @override
+  String get scBatch => '여러 파일 처리';
+
+  @override
+  String get scSettings => '설정';
+
+  @override
+  String get scShortcuts => '이 단축키 표';
+
+  @override
+  String get scCloseTab => '탭 닫기';
+
+  @override
+  String get scNextTab => '다음 탭';
+
+  @override
+  String get scPrevTab => '이전 탭';
+
+  @override
+  String get scHome => '홈 탭으로';
+
+  @override
+  String get scPlayPause => '재생 / 일시정지';
+
+  @override
+  String get scBack5 => '5초 뒤로';
+
+  @override
+  String get scFwd5 => '5초 앞으로';
+
+  @override
+  String get scStart => '처음으로';
+
+  @override
+  String get scSlower => '재생 속도 한 단계 느리게';
+
+  @override
+  String get scFaster => '재생 속도 한 단계 빠르게';
+
+  @override
+  String get scZoomTime => '시간 확대·축소 (가리킨 지점 고정)';
+
+  @override
+  String get scPan => '좌우 이동';
+
+  @override
+  String get scZoomFreq => '세로 확대·축소 (파형은 진폭, 스펙트로그램은 주파수)';
+
+  @override
+  String get scPanFreq => '주파수 위아래 이동';
+
+  @override
+  String get scPinch => '트랙패드 모으기 / 밀기';
+
+  @override
+  String get scDragPan => '그림을 끌어 이동';
+
+  @override
+  String get scSelect => '구간 선택';
+
+  @override
+  String get scEdge => '구간 끝 조절';
+
+  @override
+  String get scCut => '선택 구간 잘라내기';
+
+  @override
+  String get scWheel => '휠';
+
+  @override
+  String get scDrag => '끌기';
+
+  @override
+  String get scDragEdge => '구간 끝 끌기';
 }

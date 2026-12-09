@@ -1706,4 +1706,104 @@ class AppLocalizationsEn extends AppLocalizations {
   String playerSpeedNormal(String speed) {
     return '$speed (normal)';
   }
+
+  @override
+  String get shortcutsTooltip => 'Shortcuts';
+
+  @override
+  String get shortcutsTitle => 'Keyboard shortcuts';
+
+  @override
+  String get shortcutsGroupApp => 'App';
+
+  @override
+  String get shortcutsGroupPlay => 'Playback';
+
+  @override
+  String get shortcutsGroupView => 'Zoom and scroll';
+
+  @override
+  String get shortcutsGroupSelect => 'Selection and editing';
+
+  @override
+  String get scOpen => 'Open file';
+
+  @override
+  String get scRecord => 'Record';
+
+  @override
+  String get scBatch => 'Process many files';
+
+  @override
+  String get scSettings => 'Settings';
+
+  @override
+  String get scShortcuts => 'This shortcut list';
+
+  @override
+  String get scCloseTab => 'Close tab';
+
+  @override
+  String get scNextTab => 'Next tab';
+
+  @override
+  String get scPrevTab => 'Previous tab';
+
+  @override
+  String get scHome => 'Back to the Home tab';
+
+  @override
+  String get scPlayPause => 'Play / pause';
+
+  @override
+  String get scBack5 => 'Back 5 seconds';
+
+  @override
+  String get scFwd5 => 'Forward 5 seconds';
+
+  @override
+  String get scStart => 'Jump to start';
+
+  @override
+  String get scSlower => 'Playback speed down one step';
+
+  @override
+  String get scFaster => 'Playback speed up one step';
+
+  @override
+  String get scZoomTime => 'Zoom time (keeps the pointed spot)';
+
+  @override
+  String get scPan => 'Scroll left / right';
+
+  @override
+  String get scZoomFreq =>
+      'Vertical zoom (amplitude on the waveform, frequency on the spectrogram)';
+
+  @override
+  String get scPanFreq => 'Scroll frequency up / down';
+
+  @override
+  String get scPinch => 'Trackpad pinch / swipe';
+
+  @override
+  String get scDragPan => 'Drag the view to move';
+
+  @override
+  String get scSelect => 'Select a range';
+
+  @override
+  String get scEdge => 'Adjust a range edge';
+
+  @override
+  String get scCut => 'Cut the selection';
+
+  @override
+  String get scWheel => 'Wheel';
+
+  @override
+  String get scDrag => 'Drag';
+
+  @override
+  String get scDragEdge => 'Drag a range edge';
 }

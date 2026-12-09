@@ -2904,6 +2904,204 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'{speed} (원래 빠르기)'**
   String playerSpeedNormal(String speed);
+
+  /// No description provided for @shortcutsTooltip.
+  ///
+  /// In ko, this message translates to:
+  /// **'단축키'**
+  String get shortcutsTooltip;
+
+  /// No description provided for @shortcutsTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'단축키'**
+  String get shortcutsTitle;
+
+  /// No description provided for @shortcutsGroupApp.
+  ///
+  /// In ko, this message translates to:
+  /// **'앱'**
+  String get shortcutsGroupApp;
+
+  /// No description provided for @shortcutsGroupPlay.
+  ///
+  /// In ko, this message translates to:
+  /// **'재생'**
+  String get shortcutsGroupPlay;
+
+  /// No description provided for @shortcutsGroupView.
+  ///
+  /// In ko, this message translates to:
+  /// **'확대·이동'**
+  String get shortcutsGroupView;
+
+  /// No description provided for @shortcutsGroupSelect.
+  ///
+  /// In ko, this message translates to:
+  /// **'구간 선택·편집'**
+  String get shortcutsGroupSelect;
+
+  /// No description provided for @scOpen.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일 열기'**
+  String get scOpen;
+
+  /// No description provided for @scRecord.
+  ///
+  /// In ko, this message translates to:
+  /// **'녹음'**
+  String get scRecord;
+
+  /// No description provided for @scBatch.
+  ///
+  /// In ko, this message translates to:
+  /// **'여러 파일 처리'**
+  String get scBatch;
+
+  /// No description provided for @scSettings.
+  ///
+  /// In ko, this message translates to:
+  /// **'설정'**
+  String get scSettings;
+
+  /// No description provided for @scShortcuts.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 단축키 표'**
+  String get scShortcuts;
+
+  /// No description provided for @scCloseTab.
+  ///
+  /// In ko, this message translates to:
+  /// **'탭 닫기'**
+  String get scCloseTab;
+
+  /// No description provided for @scNextTab.
+  ///
+  /// In ko, this message translates to:
+  /// **'다음 탭'**
+  String get scNextTab;
+
+  /// No description provided for @scPrevTab.
+  ///
+  /// In ko, this message translates to:
+  /// **'이전 탭'**
+  String get scPrevTab;
+
+  /// No description provided for @scHome.
+  ///
+  /// In ko, this message translates to:
+  /// **'홈 탭으로'**
+  String get scHome;
+
+  /// No description provided for @scPlayPause.
+  ///
+  /// In ko, this message translates to:
+  /// **'재생 / 일시정지'**
+  String get scPlayPause;
+
+  /// No description provided for @scBack5.
+  ///
+  /// In ko, this message translates to:
+  /// **'5초 뒤로'**
+  String get scBack5;
+
+  /// No description provided for @scFwd5.
+  ///
+  /// In ko, this message translates to:
+  /// **'5초 앞으로'**
+  String get scFwd5;
+
+  /// No description provided for @scStart.
+  ///
+  /// In ko, this message translates to:
+  /// **'처음으로'**
+  String get scStart;
+
+  /// No description provided for @scSlower.
+  ///
+  /// In ko, this message translates to:
+  /// **'재생 속도 한 단계 느리게'**
+  String get scSlower;
+
+  /// No description provided for @scFaster.
+  ///
+  /// In ko, this message translates to:
+  /// **'재생 속도 한 단계 빠르게'**
+  String get scFaster;
+
+  /// No description provided for @scZoomTime.
+  ///
+  /// In ko, this message translates to:
+  /// **'시간 확대·축소 (가리킨 지점 고정)'**
+  String get scZoomTime;
+
+  /// No description provided for @scPan.
+  ///
+  /// In ko, this message translates to:
+  /// **'좌우 이동'**
+  String get scPan;
+
+  /// No description provided for @scZoomFreq.
+  ///
+  /// In ko, this message translates to:
+  /// **'세로 확대·축소 (파형은 진폭, 스펙트로그램은 주파수)'**
+  String get scZoomFreq;
+
+  /// No description provided for @scPanFreq.
+  ///
+  /// In ko, this message translates to:
+  /// **'주파수 위아래 이동'**
+  String get scPanFreq;
+
+  /// No description provided for @scPinch.
+  ///
+  /// In ko, this message translates to:
+  /// **'트랙패드 모으기 / 밀기'**
+  String get scPinch;
+
+  /// No description provided for @scDragPan.
+  ///
+  /// In ko, this message translates to:
+  /// **'그림을 끌어 이동'**
+  String get scDragPan;
+
+  /// No description provided for @scSelect.
+  ///
+  /// In ko, this message translates to:
+  /// **'구간 선택'**
+  String get scSelect;
+
+  /// No description provided for @scEdge.
+  ///
+  /// In ko, this message translates to:
+  /// **'구간 끝 조절'**
+  String get scEdge;
+
+  /// No description provided for @scCut.
+  ///
+  /// In ko, this message translates to:
+  /// **'선택 구간 잘라내기'**
+  String get scCut;
+
+  /// No description provided for @scWheel.
+  ///
+  /// In ko, this message translates to:
+  /// **'휠'**
+  String get scWheel;
+
+  /// No description provided for @scDrag.
+  ///
+  /// In ko, this message translates to:
+  /// **'끌기'**
+  String get scDrag;
+
+  /// No description provided for @scDragEdge.
+  ///
+  /// In ko, this message translates to:
+  /// **'구간 끝 끌기'**
+  String get scDragEdge;
 }
 
 class _AppLocalizationsDelegate
