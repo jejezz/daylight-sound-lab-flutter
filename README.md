@@ -71,7 +71,7 @@ cd rust && cargo test    # engine tests, no audio device needed
 
 The Dart-facing API lives in `rust/src/api/`. After changing it, regenerate the bindings with `flutter_rust_bridge_codegen generate` (version 2.13.0) and commit `lib/src/rust/` and `rust/src/frb_generated.rs` with it. Architecture notes are in [CLAUDE.md](CLAUDE.md); what's left before 1.0 is in [docs/TODO.md](docs/TODO.md).
 
-Releasing: `scripts/bump-version.sh patch`, merge, then tag `vX.Y.Z` — CI builds and publishes every platform. Rules: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
+Releasing: `scripts/bump-version.sh patch`, merge, then tag `vX.Y.Z`; running `gh workflow run release.yml --ref vX.Y.Z -f publish=true` on that tag (Daylight Taskbench does it) builds and publishes every platform. Rules: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
 
 ## Credits
 
