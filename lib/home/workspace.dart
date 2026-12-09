@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../archive/edit_archive.dart';
+import '../help/shortcuts_dialog.dart';
 import '../l10n/app_localizations.dart';
 import '../player/audio_engine.dart';
 import '../player/player_screen.dart';
@@ -252,6 +253,7 @@ class _WorkspaceState extends State<Workspace> {
         const SingleActivator(LogicalKeyboardKey.tab, control: true): () => _cycle(1),
         const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true): () => _cycle(-1),
         SingleActivator(LogicalKeyboardKey.comma, control: !_isMac, meta: _isMac): () => showSettingsDialog(context),
+        const SingleActivator(LogicalKeyboardKey.f1): () => showShortcutsDialog(context),
       },
       child: Material(
         child: Column(
@@ -269,6 +271,11 @@ class _WorkspaceState extends State<Workspace> {
                   tooltip: AppLocalizations.of(context).settingsTooltip,
                   icon: const AppIcon(AppIcons.settings),
                   onPressed: () => showSettingsDialog(context),
+                ),
+                IconButton(
+                  tooltip: AppLocalizations.of(context).shortcutsTooltip,
+                  icon: const AppIcon(AppIcons.keyboard),
+                  onPressed: () => showShortcutsDialog(context),
                 ),
                 IconButton(
                   tooltip: AppLocalizations.of(context).aboutTooltip,

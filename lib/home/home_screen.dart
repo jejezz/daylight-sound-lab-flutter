@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 
 import '../app_identity.dart';
+import '../help/shortcuts_dialog.dart';
 import '../l10n/app_localizations.dart';
 import '../archive/edit_archive.dart';
 import '../player/audio_engine.dart';
@@ -208,6 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
         SingleActivator(LogicalKeyboardKey.keyO, control: !_isMac, meta: _isMac): _pick,
         SingleActivator(LogicalKeyboardKey.keyR, control: !_isMac, meta: _isMac): _record,
         SingleActivator(LogicalKeyboardKey.keyB, control: !_isMac, meta: _isMac): _batch,
+        const SingleActivator(LogicalKeyboardKey.f1): () => showShortcutsDialog(context),
       },
       child: Focus(
         autofocus: true,
@@ -222,6 +224,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 tooltip: l10n.settingsTooltip,
                 icon: const AppIcon(AppIcons.settings),
                 onPressed: () => showSettingsDialog(context),
+              ),
+              IconButton(
+                tooltip: l10n.shortcutsTooltip,
+                icon: const AppIcon(AppIcons.keyboard),
+                onPressed: () => showShortcutsDialog(context),
               ),
               IconButton(
                 tooltip: l10n.aboutTooltip,

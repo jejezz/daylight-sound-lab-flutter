@@ -288,7 +288,9 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     "N개 완료, M개 실패". 목적지는 `batchDest`: 같은 이름이 있거나 이번 처리에서 이미 정했거나 원본과 같으면 " (2)"… — 덮어쓰지 않는다.
     [중지]는 지금 파일을 취소하고 남은 파일은 기다림으로 둔다(다시 시작하면 끝나지 않은 것만). 다 끝났으면 단추가 [모두 다시 처리].
     처리 중에 나가면 멈출지 묻고, 화면이 닫히면 멈춘다.
-  - 제목줄에 이 프로세스의 메모리(`ProcessInfo.currentRss`, 2초마다)를 보이고, 올리면 최고치(`maxRss`)와 작업 사본 크기가 뜬다.
+  - 단축키 도움말: `lib/help/shortcuts_dialog.dart`의 `ShortcutsDialog`(F1, 탭 줄·홈 제목줄의 키보드 단추). 표는 손으로 적은 것이라
+  단축키·조작을 바꾸면 여기도 함께 고친다(⌘/Ctrl은 플랫폼에 따라).
+- 제목줄에 이 프로세스의 메모리(`ProcessInfo.currentRss`, 2초마다)를 보이고, 올리면 최고치(`maxRss`)와 작업 사본 크기가 뜬다.
   - 노이즈 감소: `rust/src/engine/denoise.rs`. `estimate`(`compute_noise_profile`, 재생과 따로 `Future`)가 에너지 하위 10%의 가장
     조용한 창(1024, 디지털 무음 제외)을 노이즈로 보고 칸별 평균 전력(513개)을 구한다. `Denoiser`는 디코더 스레드에서 리샘플 앞에
     스트리밍 STFT(제곱근 Hann, 50% 겹침)로 **위너 이득 ξ/(1+ξ)** 를 건다 — 사전 SNR ξ는 결정 지향 추정(Ephraim–Malah: 앞 창의
