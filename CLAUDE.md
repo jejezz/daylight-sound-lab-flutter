@@ -311,7 +311,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     `assets/licenses/rust-crates.json`을 함께 커밋한다. 정보 창의 오픈소스 라이선스 화면에 크레이트별로 나온다
     (`lib/about/rust_licenses.dart`). 받아들이는 라이선스 목록은 `rust/about.toml`의 `accepted`이고 GPL·LGPL은 넣지 않는다
     (Rust 크레이트는 정적 링크라 LGPL도 안 된다). symphonia는 MPL-2.0이다 — 고치지 않고 쓰며 소스 위치를 라이선스 화면에 적는다.
-  - Linux 빌드에는 `libasound2-dev`가 필요하다(cpal의 ALSA). `scripts/package.sh`의 `app_tools`가 확인한다(Rust `cargo`도).
+  - Linux 빌드에는 `libasound2-dev`가 필요하다(cpal의 ALSA). 릴리스 워크플로에 넣어 두었다.
 - **메인 화면(`lib/home/home_screen.dart`)은 항상 Drop Zone(위) + History(아래, 지우기 버튼)로 구성한다.** History가
   비어 있어도 칸과 제목 줄은 남긴다. 창 전체가 드롭 영역이고 ⌘O/Ctrl+O로 연다. 녹음 단추([녹음], ⌘R/Ctrl+R)는 Drop Zone 안 [파일 열기] 옆에 둔다(칸 구성은 그대로). 그 옆에 [여러 파일 처리](⌘B/Ctrl+B). History(`lib/home/file_history.dart`,
   설정 키 `file_history`, 최신순 최대 50줄)는 사라진 파일도 "파일 없음"으로 남기며, 지우기는 확인 창 없이 스낵바
@@ -346,7 +346,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   사용자가 고른 앱 그대로다. 연 파일은 싱글 인스턴스 경로로 탭이 된다. Windows: `installer/windows/app.iss`의 `[Registry]`
   (HKA, ProgID `<파일 이름>.AudioFile`, `Applications\<exe>\SupportedTypes`, `.<확장자>\OpenWithProgids`, `ChangesAssociations=yes`;
   지울 때 함께 지운다). macOS: `Info.plist`의 `CFBundleDocumentTypes`(UTI, `LSHandlerRank` Alternate, Viewer) + OGG용
-  `UTImportedTypeDeclarations`. Linux: `scripts/package.sh`가 만드는 `.desktop`의 `Exec … %F`와 `MimeType`(`DESKTOP_MIME_TYPES`).
+  `UTImportedTypeDeclarations`. Linux: `release.yml`이 만드는 `.desktop`의 `Exec … %F`와 `MimeType`.
   형식을 더하거나 빼면 세 곳을 함께 고친다(`test/file_association_test.dart`가 Windows 목록·macOS UTI를 확인한다).
 - 사용 설명서(한국어): `docs/manual/manual.ko.html` → `python tool/manual/build_pdf.py` → `DaylightSoundLab-UserGuide-ko.pdf`.
   그림은 Release 앱에서 합성 견본 소리(`tool/manual/make_samples.py`)로 찍는다 — 순서는 `tool/manual/README.md`.
@@ -365,8 +365,6 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   20° 떨어진 hue가 없어, 가장 넓은 빈 구간의 가운데(notes2hub 98°와 daylight-broom 124° 사이)를 골랐다.
 - macOS 마이크: `NSMicrophoneUsageDescription`(Info.plist)과 `com.apple.security.device.audio-input`(entitlements)을 넣어 두었다.
   샌드박스는 규약대로 끈다.
-- 데스크톱 릴리스는 로컬 방식(`scripts/package.sh`, conventions/workflow.md "로컬 방식")으로 macOS·Windows·Linux를 만든다.
-  태그를 `main`에 푸시한 뒤 OS마다 태그에서 `scripts/package.sh --upload vX.Y.Z`(Windows는 Git Bash), 모두 올린 뒤
-  `gh release edit vX.Y.Z --draft=false`. macOS는 키체인의 Developer ID와 `daylight-notary` 공증 프로필로 서명·공증한다
-  (예전 CI의 `BUILD_MACOS` 변수는 없다). macOS를 빼려면 `scripts/package.sh`의 `PLATFORMS`와 `.github/release-notes-header.md`의 macOS 줄을 함께 뺀다.
+- 릴리스는 macOS·Windows·Linux를 만든다. macOS 빌드(`release.yml`의 `build-macos`)는 저장소 변수 `BUILD_MACOS=true`일 때만
+  돈다(서명 시크릿은 등록되어 있고 v0.1.0부터 켰다). 끄면 `.github/release-notes-header.md`의 macOS 줄도 뺀다.
 - `window_manager ^0.5.2`, `screen_retriever ^0.2.2`로 고정한다. 더 새 버전은 공통 코드(`lib/window/`)의 API와 맞지 않는다.

@@ -71,7 +71,7 @@ cd rust && cargo test    # 엔진 테스트, 오디오 장치 없이 돈다
 
 Dart에서 보이는 API는 `rust/src/api/`에 있습니다. 바꾸면 `flutter_rust_bridge_codegen generate`(2.13.0)로 바인딩을 다시 만들고 `lib/src/rust/`와 `rust/src/frb_generated.rs`를 함께 커밋합니다. 구조 설명은 [CLAUDE.md](CLAUDE.md), 1.0까지 남은 일은 [docs/TODO.md](docs/TODO.md)에 있습니다.
 
-릴리스: `scripts/bump-version.sh patch` → 병합 → `vX.Y.Z` 태그 푸시 → 지원하는 OS마다 태그에서 `scripts/package.sh --upload vX.Y.Z`(Windows는 Git Bash) → 모두 올린 뒤 `gh release edit vX.Y.Z --draft=false`로 초안을 게시합니다. 규칙: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
+릴리스: `scripts/bump-version.sh patch` → 병합 → `vX.Y.Z` 태그. CI가 모든 플랫폼을 빌드해서 올립니다. 규칙: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
 
 ## 크레딧
 
