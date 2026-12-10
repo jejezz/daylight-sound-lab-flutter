@@ -96,6 +96,42 @@ void main() {
     await close(tester);
   });
 
+  testWidgets(
+    'dragging the splitter trades height between the waveform and the spectrogram',
+    (tester) async {
+      await open(tester, stereo: true);
+      double h(String key) => tester.getSize(find.byKey(ValueKey(key))).height;
+      final wave0 = h('waveform'), spec0 = h('spectrogram');
+      // 시작: 스테레오를 나눠 보이면 파형이 절반쯤 쓴다 (모노는 2:3).
+      expect(wave0 / (wave0 + spec0), closeTo(0.5, 0.03));
+
+      final handle = find.byKey(const ValueKey('paneSplitter'));
+      await tester.drag(handle, const Offset(0, 80));
+      await tester.pump();
+      // 끌기 시작 임계값(slop)만큼은 안 따라가므로 80 px보다 조금 덜 움직인다.
+      expect(h('waveform'), greaterThan(wave0 + 40));
+      expect(h('waveform') + h('spectrogram'), closeTo(wave0 + spec0, 1));
+
+      // 끝까지 끌어도 두 칸 다 최소 높이는 남는다.
+      await tester.drag(handle, const Offset(0, 2000));
+      await tester.pump();
+      expect(h('spectrogram'), greaterThanOrEqualTo(80));
+      await tester.drag(handle, const Offset(0, -4000));
+      await tester.pump();
+      expect(h('waveform'), greaterThanOrEqualTo(120));
+
+      // 두 번 누르면 처음대로.
+      await tester.tap(handle);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(handle);
+      await tester.pump();
+      expect(h('waveform'), closeTo(wave0, 1));
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 3)); // 툴팁·확대 구간 다시 재기 타이머
+      await close(tester);
+    },
+  );
+
   test(
     'ChannelPeaks.maybe is null for mono (empty arrays) or mismatched lengths',
     () {

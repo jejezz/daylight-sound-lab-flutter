@@ -343,14 +343,17 @@ class AmplitudeGutter extends StatelessWidget {
       final a = formatAmplitude(1 / zoom);
       // "−0.016"처럼 긴 값은 칸(44 px)에 맞게 줄여 그린다 — 자르면 "+0.2"처럼 틀린 값으로 읽힌다.
       Widget fit(Text t) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: t);
-      Widget lane({Key? topKey}) => Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          fit(Text('+$a', key: topKey, style: style, maxLines: 1)),
-          Text('0', style: style, textAlign: TextAlign.right),
-          fit(Text('−$a', style: style, maxLines: 1)),
-        ],
+      // 높이가 모자라면 가운데 0, 그다음 아래쪽 글자부터 뺀다 (칸을 많이 줄여도 넘치지 않게).
+      Widget lane({Key? topKey}) => LayoutBuilder(
+        builder: (context, box) => Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            fit(Text('+$a', key: topKey, style: style, maxLines: 1)),
+            if (box.maxHeight >= 54) Text('0', style: style, textAlign: TextAlign.right),
+            if (box.maxHeight >= 36) fit(Text('−$a', style: style, maxLines: 1)),
+          ],
+        ),
       );
       if (!split) return lane(topKey: const ValueKey('ampTop'));
       return Column(

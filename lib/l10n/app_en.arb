@@ -601,6 +601,7 @@
   "cutPreviewCancel": "Cancel",
   "cutPreviewConfirm": "Cut",
   "waveChannelsToggle": "Show left and right channels separately or combined",
+  "paneSplitterHint": "Drag to resize the waveform and spectrogram (double-click to reset)",
   "loudnessToggle": "Show or hide loudness",
   "loudnessScopeFile": "Whole file",
   "loudnessScopeSelection": "Selection",
