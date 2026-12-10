@@ -220,22 +220,31 @@ class _WaveformPainter extends CustomPainter {
   final Color played, rest, playhead, baseline;
 
   // 재생 위치만 바뀔 때(같은 구간·폭) 열 계산을 반복하지 않는다. 칸(0 합침, 1 왼쪽, 2 오른쪽)마다 하나씩.
-  static final List<_Grouped?> _cache = List.filled(3, null);
+  static final List<_Grouped?> _cache = <_Grouped?>[null, null, null];
 
-  static ({Float32List mins, Float32List maxs}) _group(int slot, Object source, Float32List mins, Float32List maxs, int count, double from, double to) {
+  static _Grouped _group(int slot, Object source, Float32List mins, Float32List maxs, int count, double from, double to) {
     final c = _cache[slot];
-    if (c != null && identical(c.source, source) && c.count == count && c.from == from && c.to == to) return c.result;
+    if (c != null && identical(c.source, source) && c.count == count && c.from == from && c.to == to) return c;
     final r = groupPeaks(mins, maxs, count, from, to);
-    _cache[slot] = _Grouped(source, count, from, to, r);
-    return r;
+    final g = _Grouped(source, count, from, to, r.mins, r.maxs);
+    _cache[slot] = g;
+    return g;
   }
 
-  /// [slot] 채널의 (최솟값, 최댓값) 배열. 0은 두 채널을 합친 것.
-  static (Float32List, Float32List) _arrays(int slot, Float32List mins, Float32List maxs, ChannelPeaks? ch) => switch (slot) {
-    1 when ch != null => (ch.leftMins, ch.leftMaxs),
-    2 when ch != null => (ch.rightMins, ch.rightMaxs),
-    _ => (mins, maxs),
-  };
+  /// [slot] 채널의 최솟값·최댓값 배열. 0은 두 채널을 합친 것.
+  static Float32List _minsOf(int slot, Float32List mins, ChannelPeaks? ch) {
+    if (ch == null) return mins;
+    if (slot == 1) return ch.leftMins;
+    if (slot == 2) return ch.rightMins;
+    return mins;
+  }
+
+  static Float32List _maxsOf(int slot, Float32List maxs, ChannelPeaks? ch) {
+    if (ch == null) return maxs;
+    if (slot == 1) return ch.leftMaxs;
+    if (slot == 2) return ch.rightMaxs;
+    return maxs;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -252,37 +261,15 @@ class _WaveformPainter extends CustomPainter {
     final linePaint = Paint()..color = baseline..strokeWidth = 1;
 
     final half = size.height / 2;
-    final rects = lanes
-        ? [Rect.fromLTWH(0, 0, size.width, half), Rect.fromLTWH(0, half, size.width, half)]
-        : [Rect.fromLTWH(0, 0, size.width, size.height)];
-    for (var i = 0; i < rects.length; i++) {
-      final slot = lanes ? i + 1 : 0;
-      final rect = rects[i];
-      canvas.drawLine(Offset(0, rect.center.dy), Offset(size.width, rect.center.dy), linePaint);
-      if (useDetail) {
-        final (mins, maxs) = _arrays(slot, d.mins, d.maxs, d.channels);
-        final from = (start * durationSec - d.startSec) / d.spanSec;
-        final to = (end * durationSec - d.startSec) / d.spanSec;
-        final inView = (to - from) * d.length;
-        if (inView * 2 <= cols) {
-          _paintSamples(canvas, rect, d, mins, maxs, playedPaint, restPaint, playX);
-        } else {
-          _paintColumns(canvas, rect, _group(slot, mins, mins, maxs, cols, from, to), playedPaint, restPaint, playX);
-        }
-      } else {
-        final (mins, maxs) = _arrays(slot, waveform.mins, waveform.maxs, waveform.channels);
-        _paintColumns(canvas, rect, _group(slot, mins, mins, maxs, cols, start, end), playedPaint, restPaint, playX);
-      }
-    }
+    final dd = useDetail ? d : null;
     if (lanes) {
+      _paintLane(canvas, Rect.fromLTWH(0, 0, size.width, half), 1, dd, cols, start, end, playedPaint, restPaint, linePaint, playX);
+      _paintLane(canvas, Rect.fromLTWH(0, half, size.width, half), 2, dd, cols, start, end, playedPaint, restPaint, linePaint, playX);
       canvas.drawLine(Offset(0, half), Offset(size.width, half), Paint()..color = baseline..strokeWidth = 1.5);
-      for (var i = 0; i < 2; i++) {
-        final tp = TextPainter(
-          text: TextSpan(text: i == 0 ? 'L' : 'R', style: TextStyle(color: rest, fontSize: 11, fontWeight: FontWeight.w600)),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        tp.paint(canvas, Offset(4, rects[i].top + 2));
-      }
+      _paintLabel(canvas, 'L', Offset(4, 2));
+      _paintLabel(canvas, 'R', Offset(4, half + 2));
+    } else {
+      _paintLane(canvas, Rect.fromLTWH(0, 0, size.width, size.height), 0, dd, cols, start, end, playedPaint, restPaint, linePaint, playX);
     }
 
     if (playX >= 0 && playX <= size.width) {
@@ -291,11 +278,42 @@ class _WaveformPainter extends CustomPainter {
     }
   }
 
-  void _paintColumns(Canvas canvas, Rect rect, ({Float32List mins, Float32List maxs}) c, Paint playedPaint, Paint restPaint, double playX) {
+  /// 칸 하나([rect])를 그린다. [slot] 0은 합친 파형, 1은 왼쪽, 2는 오른쪽. [d]가 있으면 확대해서 다시 잰 값을 쓴다.
+  void _paintLane(Canvas canvas, Rect rect, int slot, WaveformDetail? d, int cols, double from0, double to0, Paint playedPaint, Paint restPaint, Paint linePaint, double playX) {
+    canvas.drawLine(Offset(0, rect.center.dy), Offset(rect.width, rect.center.dy), linePaint);
+    if (d != null) {
+      final mins = _minsOf(slot, d.mins, d.channels);
+      final maxs = _maxsOf(slot, d.maxs, d.channels);
+      final from = (from0 * durationSec - d.startSec) / d.spanSec;
+      final to = (to0 * durationSec - d.startSec) / d.spanSec;
+      final inView = (to - from) * d.length;
+      if (inView * 2 <= cols) {
+        _paintSamples(canvas, rect, d, mins, maxs, playedPaint, restPaint, playX);
+      } else {
+        final g = _group(slot, mins, mins, maxs, cols, from, to);
+        _paintColumns(canvas, rect, g.mins, g.maxs, playedPaint, restPaint, playX);
+      }
+    } else {
+      final mins = _minsOf(slot, waveform.mins, waveform.channels);
+      final maxs = _maxsOf(slot, waveform.maxs, waveform.channels);
+      final g = _group(slot, mins, mins, maxs, cols, from0, to0);
+      _paintColumns(canvas, rect, g.mins, g.maxs, playedPaint, restPaint, playX);
+    }
+  }
+
+  void _paintLabel(Canvas canvas, String text, Offset at) {
+    final tp = TextPainter(
+      text: TextSpan(text: text, style: TextStyle(color: rest, fontSize: 11, fontWeight: FontWeight.w600)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, at);
+  }
+
+  void _paintColumns(Canvas canvas, Rect rect, Float32List cmins, Float32List cmaxs, Paint playedPaint, Paint restPaint, double playX) {
     final mid = rect.center.dy, h = rect.height / 2;
-    for (var x = 0; x < c.mins.length; x++) {
-      var top = mid - (c.maxs[x] * amp).clamp(-1.0, 1.0) * h;
-      var bottom = mid - (c.mins[x] * amp).clamp(-1.0, 1.0) * h;
+    for (var x = 0; x < cmins.length; x++) {
+      var top = mid - (cmaxs[x] * amp).clamp(-1.0, 1.0) * h;
+      var bottom = mid - (cmins[x] * amp).clamp(-1.0, 1.0) * h;
       // 무음도 가는 선으로 보이게 한다 (최소 1px).
       if (bottom - top < 1) {
         top = mid - 0.5;
@@ -364,12 +382,12 @@ class _WaveformPainter extends CustomPainter {
 }
 
 class _Grouped {
-  const _Grouped(this.source, this.count, this.from, this.to, this.result);
+  const _Grouped(this.source, this.count, this.from, this.to, this.mins, this.maxs);
 
   final Object source;
   final int count;
   final double from, to;
-  final ({Float32List mins, Float32List maxs}) result;
+  final Float32List mins, maxs;
 }
 
 /// 파형 계산 중에 보이는 자리표시: 같은 높이의 빈 상자.
