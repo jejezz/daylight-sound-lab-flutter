@@ -1115,8 +1115,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
           _waveformPending = false;
         });
       }
-    } on AudioOpenException {
-      // 파형 없이 탐색 막대로 계속한다.
+    } catch (e) {
+      // 파형 없이 탐색 막대로 계속한다. 엔진이 못 읽은 경우(AudioOpenException)뿐 아니라 뜻밖의 오류도 자리표시에서 멈추지 않게 한다.
+      if (e is! AudioOpenException) debugPrint('waveform failed: $e');
       if (mounted && identical(entry, _history.current)) setState(() => _waveformPending = false);
     }
   }
