@@ -2299,6 +2299,18 @@ abstract class AppLocalizations {
   /// **'자르기'**
   String get cutPreviewConfirm;
 
+  /// No description provided for @waveChannelsToggle.
+  ///
+  /// In ko, this message translates to:
+  /// **'좌·우 채널 따로 보기·합쳐 보기'**
+  String get waveChannelsToggle;
+
+  /// No description provided for @paneSplitterHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'끌어서 파형·스펙트로그램 높이 조절 (두 번 누르면 처음대로)'**
+  String get paneSplitterHint;
+
   /// No description provided for @loudnessToggle.
   ///
   /// In ko, this message translates to:

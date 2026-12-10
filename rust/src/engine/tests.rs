@@ -151,6 +151,27 @@ fn waveform_peaks_cover_the_whole_file() {
     assert!((p.maxs[0] - expect).abs() < 1e-3, "{} vs {}", p.maxs[0], expect);
     assert!((p.mins[0] + expect).abs() < 1e-3);
     assert!(p.mins.iter().zip(&p.maxs).all(|(lo, hi)| lo <= hi));
+    // 채널별: 왼쪽은 양수만, 오른쪽은 그 음수만이고 합친 값은 둘의 바깥 끝이다.
+    let c = &p.channels;
+    assert_eq!((c.l_mins.len(), c.l_maxs.len(), c.r_mins.len(), c.r_maxs.len()), (p.mins.len(), p.mins.len(), p.mins.len(), p.mins.len()));
+    assert!((c.l_maxs[0] - expect).abs() < 1e-3 && (c.r_mins[0] + expect).abs() < 1e-3);
+    assert!(c.l_mins.iter().all(|&v| v >= 0.0) && c.r_maxs.iter().all(|&v| v <= 0.0));
+    for i in 0..p.mins.len() {
+        assert_eq!(p.maxs[i], c.l_maxs[i].max(c.r_maxs[i]));
+        assert_eq!(p.mins[i], c.l_mins[i].min(c.r_mins[i]));
+    }
+}
+
+#[test]
+fn waveform_channels_are_empty_for_mono() {
+    use super::waveform;
+    let path = write_wav("mono_peaks.wav", 8000, 1, 2000);
+    let p = waveform::compute(&path, 256).unwrap();
+    assert!(!p.mins.is_empty());
+    let c = &p.channels;
+    assert!(c.l_mins.is_empty() && c.l_maxs.is_empty() && c.r_mins.is_empty() && c.r_maxs.is_empty());
+    let r = waveform::compute_range(&path, 0, 500, 10).unwrap();
+    assert!(r.channels.l_mins.is_empty() && r.channels.r_maxs.is_empty());
 }
 
 #[test]
@@ -183,6 +204,12 @@ fn waveform_range_covers_only_the_requested_frames() {
     let r = waveform::compute_range(&path, 9_990, 100, 50).unwrap();
     assert_eq!(r.frames, 10);
     assert_eq!(r.mins.len(), 10);
+    // 채널별: 한 칸에 담긴 프레임들의 왼쪽(양수)·오른쪽(음수) 값의 끝.
+    let r = waveform::compute_range(&path, 1000, 512, 2).unwrap();
+    let c = &r.channels;
+    assert_eq!((c.l_maxs.len(), c.r_mins.len()), (2, 2));
+    assert!((c.l_maxs[0] - r.maxs[0]).abs() < 1e-6 && (c.r_mins[0] - r.mins[0]).abs() < 1e-6);
+    assert!(c.l_mins[0] >= 0.0 && c.r_maxs[0] <= 0.0);
 }
 
 #[test]

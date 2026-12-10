@@ -2,6 +2,23 @@ import 'package:flutter/foundation.dart';
 
 import 'loudness_info.dart';
 
+/// 왼쪽·오른쪽 채널 따로의 최솟값·최댓값 (L/R 따로 보기). 같은 칸 수의 배열 네 개다.
+@immutable
+class ChannelPeaks {
+  const ChannelPeaks({required this.leftMins, required this.leftMaxs, required this.rightMins, required this.rightMaxs})
+      : assert(leftMins.length == leftMaxs.length && leftMins.length == rightMins.length && leftMins.length == rightMaxs.length);
+
+  final Float32List leftMins, leftMaxs, rightMins, rightMaxs;
+
+  /// 엔진이 준 배열에서 만든다. 비어 있으면(모노) null.
+  static ChannelPeaks? maybe(Float32List leftMins, Float32List leftMaxs, Float32List rightMins, Float32List rightMaxs, int length) {
+    if (length == 0 || leftMins.length != length || leftMaxs.length != length || rightMins.length != length || rightMaxs.length != length) {
+      return null;
+    }
+    return ChannelPeaks(leftMins: leftMins, leftMaxs: leftMaxs, rightMins: rightMins, rightMaxs: rightMaxs);
+  }
+}
+
 /// 파일 전체의 파형 개요. 피크 i는 프레임 [i*framesPerPeak, (i+1)*framesPerPeak)의 최솟값·최댓값(-1..1)이다.
 @immutable
 class Waveform {
@@ -10,6 +27,7 @@ class Waveform {
     required this.framesPerPeak,
     required this.mins,
     required this.maxs,
+    this.channels,
     this.floorDb,
     this.medianDb,
     this.loudness,
@@ -19,6 +37,11 @@ class Waveform {
   final int framesPerPeak;
   final Float32List mins;
   final Float32List maxs;
+
+  /// 채널별 피크 (스테레오 이상일 때만, 모노는 null). 길이는 [mins]와 같다.
+  final ChannelPeaks? channels;
+
+  bool get isStereo => channels != null;
 
   /// 같은 읽기에서 잰 음량 분포 (10 ms 블록 RMS, dBFS): 하위 10%(바닥 잡음쯤)와 가운데 값(보통 크기). 디지털 무음뿐이면 null.
   /// 무음 정리 창이 권장 문턱을 보이는 데 쓴다.
@@ -42,14 +65,23 @@ class Waveform {
 /// 확대해서 볼 때 그 구간만 더 촘촘하게 다시 잰 파형. 칸 i는 [startSec + i*spanSec/length, …)의 프레임들이다.
 @immutable
 class WaveformDetail {
-  const WaveformDetail({required this.sampleRate, required this.startSec, required this.spanSec, required this.mins, required this.maxs})
-      : assert(mins.length == maxs.length);
+  const WaveformDetail({
+    required this.sampleRate,
+    required this.startSec,
+    required this.spanSec,
+    required this.mins,
+    required this.maxs,
+    this.channels,
+  }) : assert(mins.length == maxs.length);
 
   final int sampleRate;
   final double startSec;
   final double spanSec;
   final Float32List mins;
   final Float32List maxs;
+
+  /// 채널별 (스테레오 이상일 때만, 모노는 null). 길이는 [mins]와 같다.
+  final ChannelPeaks? channels;
 
   int get length => mins.length;
 

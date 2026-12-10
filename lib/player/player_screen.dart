@@ -732,6 +732,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// 음량 줄을 보인다 (파형 머리줄의 단추).
   bool _showLoudness = true;
 
+  /// 파형을 왼쪽(위)·오른쪽(아래)으로 나눠 보인다. 스테레오는 처음부터 나눠 보이고(모노는 늘 한 줄),
+  /// 단추로 합쳐 볼 수 있다 (스테레오 파일에서만 단추가 뜬다; 저장하지 않는다).
+  bool _splitChannels = true;
+
   /// 선택 구간을 잰 음량 정보. [_selTarget]은 재고 있거나 잰 파일·구간 (같으면 다시 재지 않는다).
   LoudnessStats? _selLoudness;
   ({String path, double start, double end})? _selTarget;
@@ -789,6 +793,78 @@ class _PlayerScreenState extends State<PlayerScreen> {
       });
     });
   }
+
+  // 파형·스펙트로그램 두 칸의 높이 나눔 (둘 사이 손잡이로 끈다; 저장하지 않는다).
+  // 높이가 넉넉하면 파형이 두 칸 합의 몇 분의 몇인지(_waveShare), 낮은 창에서는 파형 고정 높이(_waveHeight). null이면 기본값.
+  final _wavePaneKey = GlobalKey();
+  final _specPaneKey = GlobalKey();
+  double? _waveShare;
+  double? _waveHeight;
+  double _dragWave = 0, _dragSpec = 0, _dragMoved = 0;
+
+  static const _minPane = 80.0;
+
+  /// 파형 칸의 최소 높이: 나눠 보이면 줄 둘이 들어가므로 더 크게.
+  double get _minWave => _waveSplit ? 120 : _minPane;
+
+  bool get _waveSplit => _splitChannels && (_waveform?.isStereo ?? false);
+
+  /// 스테레오를 나눠 보이면 파형 줄 둘이 들어가므로 기본으로 더 높게 준다.
+  double get _defaultWaveShare => _waveSplit ? 0.5 : 0.4;
+  double get _defaultWaveHeight => _waveSplit ? 200 : 110;
+
+  void _paneSplitStart(DragStartDetails _) {
+    _dragWave = _wavePaneKey.currentContext?.size?.height ?? _defaultWaveHeight;
+    _dragSpec = _specPaneKey.currentContext?.size?.height ?? 150;
+    _dragMoved = 0;
+  }
+
+  void _paneSplitUpdate(DragUpdateDetails d, bool expand) {
+    _dragMoved += d.delta.dy;
+    final total = _dragWave + _dragSpec;
+    final lo = _minWave, hi = total - _minPane;
+    final wave = (_dragWave + _dragMoved).clamp(lo, hi < lo ? lo : hi);
+    setState(() {
+      if (expand) {
+        _waveShare = wave / total;
+      } else {
+        _waveHeight = wave.clamp(_minWave, 800.0);
+      }
+    });
+  }
+
+  /// 파형과 스펙트로그램 사이의 손잡이: 위아래로 끌어 높이를 나누고, 두 번 누르면 처음대로.
+  Widget _paneSplitter(AppLocalizations l10n, ColorScheme scheme, bool expand) {
+    return Tooltip(
+      message: l10n.paneSplitterHint,
+      waitDuration: const Duration(milliseconds: 600),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeRow,
+        child: GestureDetector(
+          key: const ValueKey('paneSplitter'),
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragStart: _paneSplitStart,
+          onVerticalDragUpdate: (d) => _paneSplitUpdate(d, expand),
+          onDoubleTap: _paneSplitReset,
+          child: SizedBox(
+            height: 10,
+            child: Center(
+              child: Container(
+                width: 48,
+                height: 3,
+                decoration: BoxDecoration(color: scheme.outline, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _paneSplitReset() => setState(() {
+    _waveShare = null;
+    _waveHeight = null;
+  });
 
   void _toggleLoudness() {
     setState(() => _showLoudness = !_showLoudness);
@@ -1112,8 +1188,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
           _waveformPending = false;
         });
       }
-    } on AudioOpenException {
-      // 파형 없이 탐색 막대로 계속한다.
+    } catch (e) {
+      // 파형 없이 탐색 막대로 계속한다. 엔진이 못 읽은 경우(AudioOpenException)뿐 아니라 뜻밖의 오류도 자리표시에서 멈추지 않게 한다.
+      if (e is! AudioOpenException) debugPrint('waveform failed: $e');
       if (mounted && identical(entry, _history.current)) setState(() => _waveformPending = false);
     }
   }
@@ -1882,6 +1959,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
     Widget pane(Widget row, double height, int flex) => expand ? Expanded(flex: flex, child: row) : SizedBox(height: height, child: row);
     // 위: 파일 정보와 분석 카드. 아래: 위치·재생 단추 줄 (낮은 창에서도 늘 보이게 스크롤 밖에 둔다).
+    // 파형:스펙트로그램 높이 나눔 (flex 합 1000). 손잡이로 바꾼다.
+    final waveFlex = ((_waveShare ?? _defaultWaveShare) * 1000).round().clamp(100, 900);
     final top = <Widget>[
       _FileHeader(path: widget.path, info: info),
       SizedBox(height: expand ? AppSpacing.lg : AppSpacing.xxl),
@@ -1908,6 +1987,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       actions: [
                         TimeZoomGroup(view: view),
                         AmpZoomGroup(view: view),
+                        if (_waveform!.isStereo)
+                          IconButton(
+                            key: const ValueKey('channelSplitToggle'),
+                            tooltip: l10n.waveChannelsToggle,
+                            isSelected: _splitChannels,
+                            visualDensity: VisualDensity.compact,
+                            icon: const AppIcon(AppIcons.channels),
+                            selectedIcon: AppIcon(AppIcons.channels, color: theme.colorScheme.primary),
+                            onPressed: () => setState(() => _splitChannels = !_splitChannels),
+                          ),
                         IconButton(
                           key: const ValueKey('loudnessToggle'),
                           tooltip: l10n.loudnessToggle,
@@ -1924,12 +2013,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     pane(
                       inset(
                         Row(
+                          key: _wavePaneKey,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            AmplitudeGutter(view: view),
+                            AmplitudeGutter(view: view, split: _splitChannels && _waveform!.isStereo),
                             Expanded(
                               child: WaveformView(
                                 key: const ValueKey('waveform'),
+                                split: _splitChannels && _waveform!.isStereo,
                                 cutMarks: _cutsShown?.fractions,
                                 clipMarks: _showLoudness ? _clipMarks(_waveform!.loudness) : null,
                                 waveform: _waveform!,
@@ -1948,9 +2039,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           ],
                         ),
                       ),
-                      110,
-                      2,
+                      _waveHeight ?? _defaultWaveHeight,
+                      waveFlex,
                     ),
+                    if (hasSpec) _paneSplitter(l10n, scheme, expand),
                   ] else if (_waveformPending)
                     fill(WaveformPlaceholder(height: expand ? null : 110), 2),
                   if (hasSpec) ...[
@@ -1968,6 +2060,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     pane(
                       inset(
                         Row(
+                          key: _specPaneKey,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             FreqGutter(view: view),
@@ -2001,7 +2094,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         ),
                       ),
                       150,
-                      3,
+                      1000 - waveFlex,
                     ),
                   ] else if (_spectrogramPending)
                     fill(SpectrogramPlaceholder(key: const ValueKey('spectrogramPending'), height: expand ? null : 150), 3),

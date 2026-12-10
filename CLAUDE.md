@@ -32,6 +32,12 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     다시 묶어 그린다(`lib/player/waveform_view.dart`). 계산하는 동안은 같은 높이의 자리표시, 실패하면 탐색 막대로 바뀐다
     — 재생은 파형을 기다리지 않는다. 확대·스크롤을 넣을 때는 이 피크를 더 고운 단계로 쓰고, 더 고운 단계가 필요하면
     `FRAMES_PER_PEAK`를 나눠 여러 단계(mipmap)로 늘린다.
+  - 파형 L/R 따로 보기: 같은 읽기에서 채널별 피크도 잰다(`waveform.rs`의 `ChannelPeaks` — 스테레오 이상이면 앞 두 채널의 최솟값·최댓값 네 배열,
+    모노는 비어 있다; `compute_range`도 같다 → API `EnginePeaks.left_*`·`right_*`·`EngineWaveRange.left_*`·`right_*` → Dart `Waveform.channels`·
+    `WaveformDetail.channels`(`ChannelPeaks`), 모노면 null). 합친 `mins`·`maxs`(두 채널 바깥 끝)는 그대로다. 스테레오 파일은 **처음부터 나눠 보이고**(모노는 늘 한 줄)
+    파형 머리줄의 [좌·우 채널 따로 보기·합쳐 보기] 단추(`channelSplitToggle`, `_splitChannels` 기본 true, 저장하지 않는다)로 합쳐 볼 수 있다. 나누면 파형 높이를 위(L)·아래(R) 절반으로 나눠
+    각각 가운데 선과 ±1/배율 눈금(`AmplitudeGutter(split:)`)을 가진다. 재생선·선택·확대·진폭 배율은 둘이 같이 쓴다. 스펙트로그램·음량 정보는
+    그대로 합친 값이다.
   - 스펙트로그램: `rust/src/engine/spectrogram.rs`가 파형처럼 파일을 끝까지 디코딩해(`compute_spectrogram`, 재생과 따로,
     Dart에서는 `Future`) 모노로 섞고 Hann 창 2048(realfft)로 약 1600칸(간격 = 길이÷1600, 최소 256프레임)을 FFT한다.
     크기는 dBFS를 -120..0 → u8로 담은 격자(`data[칸*bins+b]`)다. 대비는 화면이 정한다 — `lib/player/spectrogram.dart`가
@@ -71,6 +77,9 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     눈금 칸 폭은 `kGutterWidth`이고 눈금자·스크롤 막대도 그만큼 비워 줄을 맞춘다. 그림 위에 올리면 오른쪽 아래에 조작 안내가 뜬다.
     재생 위치가 화면 오른쪽 끝을 넘어가면 다음 화면으로 넘긴다(따라가기).
     창 폭·높이는 다 쓴다(높이 600 이상이면 파형:스펙트로그램 = 2:3으로 남는 높이를 나눠 쓰고, 낮으면 고정 높이 + 스크롤).
+    파형·스펙트로그램 사이의 손잡이(`paneSplitter`, 위아래로 끈다, 두 번 누르면 처음대로, 저장하지 않는다)로 나눔을 바꾼다 —
+    넉넉한 창은 파형 몫 `_waveShare`(기본 0.4, 스테레오를 나눠 보이면 0.5), 낮은 창은 파형 고정 높이 `_waveHeight`(기본 110, 나눠 보이면 200).
+    최소 높이는 스펙트로그램 80 px, 파형 80 px(나눠 보이면 120 px).
     **확대하면 그 구간만 엔진에 다시 잰다** (`compute_waveform_range`, `compute_spectrogram_range`, 시간은 초 f64): 파형은 화소당
     프레임이 피크 간격(256)보다 촘촘해지면, 스펙트로그램은 계산해 둔 칸이 화소보다 드물어지거나 주파수 2배 이상이면 요청한다.
     보이는 범위 앞뒤·위아래 반 화면씩 더 재서(밀어도 다시 안 잰다) 손을 뗀 뒤 180 ms 뒤에 한 번 부르고, 오는 동안은 기존 격자를

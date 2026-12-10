@@ -1348,6 +1348,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cutPreviewConfirm => 'Cut';
 
   @override
+  String get waveChannelsToggle =>
+      'Show left and right channels separately or combined';
+
+  @override
+  String get paneSplitterHint =>
+      'Drag to resize the waveform and spectrogram (double-click to reset)';
+
+  @override
   String get loudnessToggle => 'Show or hide loudness';
 
   @override

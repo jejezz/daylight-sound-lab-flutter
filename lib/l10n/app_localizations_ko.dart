@@ -1309,6 +1309,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cutPreviewConfirm => '자르기';
 
   @override
+  String get waveChannelsToggle => '좌·우 채널 따로 보기·합쳐 보기';
+
+  @override
+  String get paneSplitterHint => '끌어서 파형·스펙트로그램 높이 조절 (두 번 누르면 처음대로)';
+
+  @override
   String get loudnessToggle => '음량 정보 보이기·숨기기';
 
   @override
