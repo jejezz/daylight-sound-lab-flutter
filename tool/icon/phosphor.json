@@ -61,5 +61,6 @@
   "batch": "stack",
   "waiting": "circleDashed",
   "spectrum": "chartLine",
-  "speed": "gauge"
+  "speed": "gauge",
+  "channels": "rows"
 }

@@ -633,6 +633,12 @@ class EnginePeaks {
   final int framesPerPeak;
   final Float32List mins;
   final Float32List maxs;
+
+  /// 왼쪽·오른쪽 채널 따로의 피크 (L/R 따로 보기). 스테레오 이상일 때만 채우고 모노는 비어 있다. 길이는 `mins`와 같다.
+  final Float32List leftMins;
+  final Float32List leftMaxs;
+  final Float32List rightMins;
+  final Float32List rightMaxs;
   final double? floorDb;
   final double? medianDb;
 
@@ -644,6 +650,10 @@ class EnginePeaks {
     required this.framesPerPeak,
     required this.mins,
     required this.maxs,
+    required this.leftMins,
+    required this.leftMaxs,
+    required this.rightMins,
+    required this.rightMaxs,
     this.floorDb,
     this.medianDb,
     required this.loudness,
@@ -655,6 +665,10 @@ class EnginePeaks {
       framesPerPeak.hashCode ^
       mins.hashCode ^
       maxs.hashCode ^
+      leftMins.hashCode ^
+      leftMaxs.hashCode ^
+      rightMins.hashCode ^
+      rightMaxs.hashCode ^
       floorDb.hashCode ^
       medianDb.hashCode ^
       loudness.hashCode;
@@ -668,6 +682,10 @@ class EnginePeaks {
           framesPerPeak == other.framesPerPeak &&
           mins == other.mins &&
           maxs == other.maxs &&
+          leftMins == other.leftMins &&
+          leftMaxs == other.leftMaxs &&
+          rightMins == other.rightMins &&
+          rightMaxs == other.rightMaxs &&
           floorDb == other.floorDb &&
           medianDb == other.medianDb &&
           loudness == other.loudness;
@@ -1022,12 +1040,22 @@ class EngineWaveRange {
   final Float32List mins;
   final Float32List maxs;
 
+  /// 채널별 (스테레오 이상일 때만, 모노는 비어 있다). 길이는 `mins`와 같다.
+  final Float32List leftMins;
+  final Float32List leftMaxs;
+  final Float32List rightMins;
+  final Float32List rightMaxs;
+
   const EngineWaveRange({
     required this.sampleRate,
     required this.startSec,
     required this.spanSec,
     required this.mins,
     required this.maxs,
+    required this.leftMins,
+    required this.leftMaxs,
+    required this.rightMins,
+    required this.rightMaxs,
   });
 
   @override
@@ -1036,7 +1064,11 @@ class EngineWaveRange {
       startSec.hashCode ^
       spanSec.hashCode ^
       mins.hashCode ^
-      maxs.hashCode;
+      maxs.hashCode ^
+      leftMins.hashCode ^
+      leftMaxs.hashCode ^
+      rightMins.hashCode ^
+      rightMaxs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1047,7 +1079,11 @@ class EngineWaveRange {
           startSec == other.startSec &&
           spanSec == other.spanSec &&
           mins == other.mins &&
-          maxs == other.maxs;
+          maxs == other.maxs &&
+          leftMins == other.leftMins &&
+          leftMaxs == other.leftMaxs &&
+          rightMins == other.rightMins &&
+          rightMaxs == other.rightMaxs;
 }
 
 /// 스펙트로그램 FFT 창 함수.

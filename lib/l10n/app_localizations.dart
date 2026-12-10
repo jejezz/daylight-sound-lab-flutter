@@ -2299,6 +2299,12 @@ abstract class AppLocalizations {
   /// **'자르기'**
   String get cutPreviewConfirm;
 
+  /// No description provided for @waveChannelsToggle.
+  ///
+  /// In ko, this message translates to:
+  /// **'좌·우 채널 따로 보기·합쳐 보기'**
+  String get waveChannelsToggle;
+
   /// No description provided for @loudnessToggle.
   ///
   /// In ko, this message translates to:

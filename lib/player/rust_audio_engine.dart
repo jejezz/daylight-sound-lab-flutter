@@ -51,6 +51,7 @@ class RustAudioEngine implements AudioEngine {
         framesPerPeak: p.framesPerPeak,
         mins: p.mins,
         maxs: p.maxs,
+        channels: ChannelPeaks.maybe(p.leftMins, p.leftMaxs, p.rightMins, p.rightMaxs, p.mins.length),
         floorDb: p.floorDb,
         medianDb: p.medianDb,
         loudness: _loudness(p.loudness),
@@ -74,7 +75,14 @@ class RustAudioEngine implements AudioEngine {
   Future<WaveformDetail> waveformRange(String path, {required double startSec, required double spanSec, required int columns}) async {
     try {
       final r = await rust.computeWaveformRange(path: path, startSec: startSec, spanSec: spanSec, columns: columns);
-      return WaveformDetail(sampleRate: r.sampleRate, startSec: r.startSec, spanSec: r.spanSec, mins: r.mins, maxs: r.maxs);
+      return WaveformDetail(
+        sampleRate: r.sampleRate,
+        startSec: r.startSec,
+        spanSec: r.spanSec,
+        mins: r.mins,
+        maxs: r.maxs,
+        channels: ChannelPeaks.maybe(r.leftMins, r.leftMaxs, r.rightMins, r.rightMaxs, r.mins.length),
+      );
     } on AnyhowException catch (e) {
       throw AudioOpenException(e.message);
     }

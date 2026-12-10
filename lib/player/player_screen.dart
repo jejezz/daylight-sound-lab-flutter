@@ -732,6 +732,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// 음량 줄을 보인다 (파형 머리줄의 단추).
   bool _showLoudness = true;
 
+  /// 파형을 왼쪽(위)·오른쪽(아래)으로 나눠 보인다 (스테레오 파일에서만 단추가 뜬다; 저장하지 않는다).
+  bool _splitChannels = false;
+
   /// 선택 구간을 잰 음량 정보. [_selTarget]은 재고 있거나 잰 파일·구간 (같으면 다시 재지 않는다).
   LoudnessStats? _selLoudness;
   ({String path, double start, double end})? _selTarget;
@@ -1908,6 +1911,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       actions: [
                         TimeZoomGroup(view: view),
                         AmpZoomGroup(view: view),
+                        if (_waveform!.isStereo)
+                          IconButton(
+                            key: const ValueKey('channelSplitToggle'),
+                            tooltip: l10n.waveChannelsToggle,
+                            isSelected: _splitChannels,
+                            visualDensity: VisualDensity.compact,
+                            icon: const AppIcon(AppIcons.channels),
+                            selectedIcon: AppIcon(AppIcons.channels, color: theme.colorScheme.primary),
+                            onPressed: () => setState(() => _splitChannels = !_splitChannels),
+                          ),
                         IconButton(
                           key: const ValueKey('loudnessToggle'),
                           tooltip: l10n.loudnessToggle,
@@ -1926,10 +1939,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            AmplitudeGutter(view: view),
+                            AmplitudeGutter(view: view, split: _splitChannels && _waveform!.isStereo),
                             Expanded(
                               child: WaveformView(
                                 key: const ValueKey('waveform'),
+                                split: _splitChannels && _waveform!.isStereo,
                                 cutMarks: _cutsShown?.fractions,
                                 clipMarks: _showLoudness ? _clipMarks(_waveform!.loudness) : null,
                                 waveform: _waveform!,

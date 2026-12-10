@@ -1946,16 +1946,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   EnginePeaks dco_decode_engine_peaks(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return EnginePeaks(
       sampleRate: dco_decode_u_32(arr[0]),
       framesPerPeak: dco_decode_u_32(arr[1]),
       mins: dco_decode_list_prim_f_32_strict(arr[2]),
       maxs: dco_decode_list_prim_f_32_strict(arr[3]),
-      floorDb: dco_decode_opt_box_autoadd_f_32(arr[4]),
-      medianDb: dco_decode_opt_box_autoadd_f_32(arr[5]),
-      loudness: dco_decode_engine_loudness(arr[6]),
+      leftMins: dco_decode_list_prim_f_32_strict(arr[4]),
+      leftMaxs: dco_decode_list_prim_f_32_strict(arr[5]),
+      rightMins: dco_decode_list_prim_f_32_strict(arr[6]),
+      rightMaxs: dco_decode_list_prim_f_32_strict(arr[7]),
+      floorDb: dco_decode_opt_box_autoadd_f_32(arr[8]),
+      medianDb: dco_decode_opt_box_autoadd_f_32(arr[9]),
+      loudness: dco_decode_engine_loudness(arr[10]),
     );
   }
 
@@ -2112,14 +2116,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   EngineWaveRange dco_decode_engine_wave_range(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return EngineWaveRange(
       sampleRate: dco_decode_u_32(arr[0]),
       startSec: dco_decode_f_64(arr[1]),
       spanSec: dco_decode_f_64(arr[2]),
       mins: dco_decode_list_prim_f_32_strict(arr[3]),
       maxs: dco_decode_list_prim_f_32_strict(arr[4]),
+      leftMins: dco_decode_list_prim_f_32_strict(arr[5]),
+      leftMaxs: dco_decode_list_prim_f_32_strict(arr[6]),
+      rightMins: dco_decode_list_prim_f_32_strict(arr[7]),
+      rightMaxs: dco_decode_list_prim_f_32_strict(arr[8]),
     );
   }
 
@@ -2665,6 +2673,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_framesPerPeak = sse_decode_u_32(deserializer);
     var var_mins = sse_decode_list_prim_f_32_strict(deserializer);
     var var_maxs = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_leftMins = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_leftMaxs = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_rightMins = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_rightMaxs = sse_decode_list_prim_f_32_strict(deserializer);
     var var_floorDb = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_medianDb = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_loudness = sse_decode_engine_loudness(deserializer);
@@ -2673,6 +2685,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       framesPerPeak: var_framesPerPeak,
       mins: var_mins,
       maxs: var_maxs,
+      leftMins: var_leftMins,
+      leftMaxs: var_leftMaxs,
+      rightMins: var_rightMins,
+      rightMaxs: var_rightMaxs,
       floorDb: var_floorDb,
       medianDb: var_medianDb,
       loudness: var_loudness,
@@ -2859,12 +2875,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_spanSec = sse_decode_f_64(deserializer);
     var var_mins = sse_decode_list_prim_f_32_strict(deserializer);
     var var_maxs = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_leftMins = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_leftMaxs = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_rightMins = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_rightMaxs = sse_decode_list_prim_f_32_strict(deserializer);
     return EngineWaveRange(
       sampleRate: var_sampleRate,
       startSec: var_startSec,
       spanSec: var_spanSec,
       mins: var_mins,
       maxs: var_maxs,
+      leftMins: var_leftMins,
+      leftMaxs: var_leftMaxs,
+      rightMins: var_rightMins,
+      rightMaxs: var_rightMaxs,
     );
   }
 
@@ -3457,6 +3481,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.framesPerPeak, serializer);
     sse_encode_list_prim_f_32_strict(self.mins, serializer);
     sse_encode_list_prim_f_32_strict(self.maxs, serializer);
+    sse_encode_list_prim_f_32_strict(self.leftMins, serializer);
+    sse_encode_list_prim_f_32_strict(self.leftMaxs, serializer);
+    sse_encode_list_prim_f_32_strict(self.rightMins, serializer);
+    sse_encode_list_prim_f_32_strict(self.rightMaxs, serializer);
     sse_encode_opt_box_autoadd_f_32(self.floorDb, serializer);
     sse_encode_opt_box_autoadd_f_32(self.medianDb, serializer);
     sse_encode_engine_loudness(self.loudness, serializer);
@@ -3596,6 +3624,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_f_64(self.spanSec, serializer);
     sse_encode_list_prim_f_32_strict(self.mins, serializer);
     sse_encode_list_prim_f_32_strict(self.maxs, serializer);
+    sse_encode_list_prim_f_32_strict(self.leftMins, serializer);
+    sse_encode_list_prim_f_32_strict(self.leftMaxs, serializer);
+    sse_encode_list_prim_f_32_strict(self.rightMins, serializer);
+    sse_encode_list_prim_f_32_strict(self.rightMaxs, serializer);
   }
 
   @protected
