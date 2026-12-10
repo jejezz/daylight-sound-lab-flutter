@@ -732,8 +732,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// 음량 줄을 보인다 (파형 머리줄의 단추).
   bool _showLoudness = true;
 
-  /// 파형을 왼쪽(위)·오른쪽(아래)으로 나눠 보인다 (스테레오 파일에서만 단추가 뜬다; 저장하지 않는다).
-  bool _splitChannels = false;
+  /// 파형을 왼쪽(위)·오른쪽(아래)으로 나눠 보인다. 스테레오는 처음부터 나눠 보이고(모노는 늘 한 줄),
+  /// 단추로 합쳐 볼 수 있다 (스테레오 파일에서만 단추가 뜬다; 저장하지 않는다).
+  bool _splitChannels = true;
 
   /// 선택 구간을 잰 음량 정보. [_selTarget]은 재고 있거나 잰 파일·구간 (같으면 다시 재지 않는다).
   LoudnessStats? _selLoudness;

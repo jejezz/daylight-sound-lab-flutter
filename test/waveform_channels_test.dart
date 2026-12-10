@@ -58,17 +58,17 @@ void main() {
       tester.widget<WaveformView>(find.byKey(const ValueKey('waveform'))).split;
 
   testWidgets(
-    'a stereo file gets a button that splits the waveform into left and right',
+    'a stereo file opens split into left and right; the button combines them',
     (tester) async {
       await open(tester, stereo: true);
-      expect(split(tester), isFalse, reason: 'starts combined');
-      await tester.tap(find.byKey(const ValueKey('channelSplitToggle')));
-      await tester.pump();
-      expect(split(tester), isTrue);
-      expect(tester.takeException(), isNull);
+      expect(split(tester), isTrue, reason: 'stereo starts split');
       await tester.tap(find.byKey(const ValueKey('channelSplitToggle')));
       await tester.pump();
       expect(split(tester), isFalse);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('channelSplitToggle')));
+      await tester.pump();
+      expect(split(tester), isTrue);
       await close(tester);
     },
   );
@@ -84,8 +84,7 @@ void main() {
     tester,
   ) async {
     final engine = await open(tester, stereo: true);
-    await tester.tap(find.byKey(const ValueKey('channelSplitToggle')));
-    await tester.pump();
+    expect(split(tester), isTrue);
     final view = tester
         .widget<WaveformView>(find.byKey(const ValueKey('waveform')))
         .view;

@@ -34,8 +34,8 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
     `FRAMES_PER_PEAK`를 나눠 여러 단계(mipmap)로 늘린다.
   - 파형 L/R 따로 보기: 같은 읽기에서 채널별 피크도 잰다(`waveform.rs`의 `ChannelPeaks` — 스테레오 이상이면 앞 두 채널의 최솟값·최댓값 네 배열,
     모노는 비어 있다; `compute_range`도 같다 → API `EnginePeaks.left_*`·`right_*`·`EngineWaveRange.left_*`·`right_*` → Dart `Waveform.channels`·
-    `WaveformDetail.channels`(`ChannelPeaks`), 모노면 null). 합친 `mins`·`maxs`(두 채널 바깥 끝)는 그대로다. 스테레오 파일의 파형 머리줄에만
-    [좌·우 채널 따로 보기] 단추(`channelSplitToggle`, `_splitChannels`, 저장하지 않는다)가 뜨고, 켜면 파형 높이를 위(L)·아래(R) 절반으로 나눠
+    `WaveformDetail.channels`(`ChannelPeaks`), 모노면 null). 합친 `mins`·`maxs`(두 채널 바깥 끝)는 그대로다. 스테레오 파일은 **처음부터 나눠 보이고**(모노는 늘 한 줄)
+    파형 머리줄의 [좌·우 채널 따로 보기·합쳐 보기] 단추(`channelSplitToggle`, `_splitChannels` 기본 true, 저장하지 않는다)로 합쳐 볼 수 있다. 나누면 파형 높이를 위(L)·아래(R) 절반으로 나눠
     각각 가운데 선과 ±1/배율 눈금(`AmplitudeGutter(split:)`)을 가진다. 재생선·선택·확대·진폭 배율은 둘이 같이 쓴다. 스펙트로그램·음량 정보는
     그대로 합친 값이다.
   - 스펙트로그램: `rust/src/engine/spectrogram.rs`가 파형처럼 파일을 끝까지 디코딩해(`compute_spectrogram`, 재생과 따로,
