@@ -2210,6 +2210,10 @@ impl SseDecode for crate::api::player::EnginePeaks {
         let mut var_framesPerPeak = <u32>::sse_decode(deserializer);
         let mut var_mins = <Vec<f32>>::sse_decode(deserializer);
         let mut var_maxs = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_leftMins = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_leftMaxs = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_rightMins = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_rightMaxs = <Vec<f32>>::sse_decode(deserializer);
         let mut var_floorDb = <Option<f32>>::sse_decode(deserializer);
         let mut var_medianDb = <Option<f32>>::sse_decode(deserializer);
         let mut var_loudness = <crate::api::player::EngineLoudness>::sse_decode(deserializer);
@@ -2218,6 +2222,10 @@ impl SseDecode for crate::api::player::EnginePeaks {
             frames_per_peak: var_framesPerPeak,
             mins: var_mins,
             maxs: var_maxs,
+            left_mins: var_leftMins,
+            left_maxs: var_leftMaxs,
+            right_mins: var_rightMins,
+            right_maxs: var_rightMaxs,
             floor_db: var_floorDb,
             median_db: var_medianDb,
             loudness: var_loudness,
@@ -2412,12 +2420,20 @@ impl SseDecode for crate::api::player::EngineWaveRange {
         let mut var_spanSec = <f64>::sse_decode(deserializer);
         let mut var_mins = <Vec<f32>>::sse_decode(deserializer);
         let mut var_maxs = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_leftMins = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_leftMaxs = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_rightMins = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_rightMaxs = <Vec<f32>>::sse_decode(deserializer);
         return crate::api::player::EngineWaveRange {
             sample_rate: var_sampleRate,
             start_sec: var_startSec,
             span_sec: var_spanSec,
             mins: var_mins,
             maxs: var_maxs,
+            left_mins: var_leftMins,
+            left_maxs: var_leftMaxs,
+            right_mins: var_rightMins,
+            right_maxs: var_rightMaxs,
         };
     }
 }
@@ -3136,6 +3152,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::player::EnginePeaks {
             self.frames_per_peak.into_into_dart().into_dart(),
             self.mins.into_into_dart().into_dart(),
             self.maxs.into_into_dart().into_dart(),
+            self.left_mins.into_into_dart().into_dart(),
+            self.left_maxs.into_into_dart().into_dart(),
+            self.right_mins.into_into_dart().into_dart(),
+            self.right_maxs.into_into_dart().into_dart(),
             self.floor_db.into_into_dart().into_dart(),
             self.median_db.into_into_dart().into_dart(),
             self.loudness.into_into_dart().into_dart(),
@@ -3418,6 +3438,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::player::EngineWaveRange {
             self.span_sec.into_into_dart().into_dart(),
             self.mins.into_into_dart().into_dart(),
             self.maxs.into_into_dart().into_dart(),
+            self.left_mins.into_into_dart().into_dart(),
+            self.left_maxs.into_into_dart().into_dart(),
+            self.right_mins.into_into_dart().into_dart(),
+            self.right_maxs.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3738,6 +3762,10 @@ impl SseEncode for crate::api::player::EnginePeaks {
         <u32>::sse_encode(self.frames_per_peak, serializer);
         <Vec<f32>>::sse_encode(self.mins, serializer);
         <Vec<f32>>::sse_encode(self.maxs, serializer);
+        <Vec<f32>>::sse_encode(self.left_mins, serializer);
+        <Vec<f32>>::sse_encode(self.left_maxs, serializer);
+        <Vec<f32>>::sse_encode(self.right_mins, serializer);
+        <Vec<f32>>::sse_encode(self.right_maxs, serializer);
         <Option<f32>>::sse_encode(self.floor_db, serializer);
         <Option<f32>>::sse_encode(self.median_db, serializer);
         <crate::api::player::EngineLoudness>::sse_encode(self.loudness, serializer);
@@ -3872,6 +3900,10 @@ impl SseEncode for crate::api::player::EngineWaveRange {
         <f64>::sse_encode(self.span_sec, serializer);
         <Vec<f32>>::sse_encode(self.mins, serializer);
         <Vec<f32>>::sse_encode(self.maxs, serializer);
+        <Vec<f32>>::sse_encode(self.left_mins, serializer);
+        <Vec<f32>>::sse_encode(self.left_maxs, serializer);
+        <Vec<f32>>::sse_encode(self.right_mins, serializer);
+        <Vec<f32>>::sse_encode(self.right_maxs, serializer);
     }
 }
 

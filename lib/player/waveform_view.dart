@@ -33,7 +33,11 @@ class WaveformView extends StatefulWidget {
     this.onSelectionDone,
     this.cutMarks,
     this.clipMarks,
+    this.split = false,
   });
+
+  /// L/R 따로 보기 (스테레오 파형일 때만 뜻이 있다): 위 절반 왼쪽, 아래 절반 오른쪽.
+  final bool split;
 
   /// 마우스를 올렸을 때 구석에 뜨는 조작 안내.
   final String? hint;
@@ -170,6 +174,7 @@ class _WaveformViewState extends State<WaveformView> {
               start: view.start,
               span: view.span,
               amp: view.ampZoom,
+              split: widget.split,
               fraction: play,
               played: scheme.primary,
               rest: scheme.onSurfaceVariant.withValues(alpha: 0.45),
@@ -191,6 +196,7 @@ class _WaveformPainter extends CustomPainter {
     required this.start,
     required this.span,
     required this.amp,
+    required this.split,
     required this.fraction,
     required this.played,
     required this.rest,
@@ -207,53 +213,76 @@ class _WaveformPainter extends CustomPainter {
 
   /// 세로 배율: 값에 곱해 그리고 화면 밖은 가장자리에서 자른다.
   final double amp;
+
+  /// L/R 따로 보기: 위 절반 왼쪽, 아래 절반 오른쪽 (채널 값이 없으면 합친 파형으로 그린다).
+  final bool split;
   final double fraction;
   final Color played, rest, playhead, baseline;
 
-  // 재생 위치만 바뀔 때(같은 구간·폭) 열 계산을 반복하지 않는다.
-  static Object? _cachedSource;
-  static int _cachedCount = 0;
-  static double _cachedFrom = -1, _cachedTo = -1;
-  static ({Float32List mins, Float32List maxs})? _cached;
+  // 재생 위치만 바뀔 때(같은 구간·폭) 열 계산을 반복하지 않는다. 칸(0 합침, 1 왼쪽, 2 오른쪽)마다 하나씩.
+  static final List<_Grouped?> _cache = List.filled(3, null);
 
-  static ({Float32List mins, Float32List maxs}) _group(Object source, Float32List mins, Float32List maxs, int count, double from, double to) {
-    if (!identical(_cachedSource, source) || _cachedCount != count || _cachedFrom != from || _cachedTo != to || _cached == null) {
-      _cached = groupPeaks(mins, maxs, count, from, to);
-      _cachedSource = source;
-      _cachedCount = count;
-      _cachedFrom = from;
-      _cachedTo = to;
-    }
-    return _cached!;
+  static ({Float32List mins, Float32List maxs}) _group(int slot, Object source, Float32List mins, Float32List maxs, int count, double from, double to) {
+    final c = _cache[slot];
+    if (c != null && identical(c.source, source) && c.count == count && c.from == from && c.to == to) return c.result;
+    final r = groupPeaks(mins, maxs, count, from, to);
+    _cache[slot] = _Grouped(source, count, from, to, r);
+    return r;
   }
+
+  /// [slot] 채널의 (최솟값, 최댓값) 배열. 0은 두 채널을 합친 것.
+  static (Float32List, Float32List) _arrays(int slot, Float32List mins, Float32List maxs, ChannelPeaks? ch) => switch (slot) {
+    1 when ch != null => (ch.leftMins, ch.leftMaxs),
+    2 when ch != null => (ch.rightMins, ch.rightMaxs),
+    _ => (mins, maxs),
+  };
 
   @override
   void paint(Canvas canvas, Size size) {
     final cols = size.width.floor();
     if (cols <= 0 || size.height <= 0) return;
-    final mid = size.height / 2;
-    canvas.drawLine(Offset(0, mid), Offset(size.width, mid), Paint()..color = baseline..strokeWidth = 1);
 
     final end = start + span;
     final d = detail;
     final useDetail = d != null && d.covers(start * durationSec, end * durationSec);
+    final lanes = split && (useDetail ? d.channels != null : waveform.channels != null);
     final playX = (fraction - start) / span * size.width;
     final playedPaint = Paint()..color = played..strokeWidth = 1;
     final restPaint = Paint()..color = rest..strokeWidth = 1;
+    final linePaint = Paint()..color = baseline..strokeWidth = 1;
 
-    if (useDetail) {
-      final from = (start * durationSec - d.startSec) / d.spanSec;
-      final to = (end * durationSec - d.startSec) / d.spanSec;
-      final inView = (to - from) * d.length;
-      if (inView * 2 <= cols) {
-        _paintSamples(canvas, size, d, playedPaint, restPaint, playX);
+    final half = size.height / 2;
+    final rects = lanes
+        ? [Rect.fromLTWH(0, 0, size.width, half), Rect.fromLTWH(0, half, size.width, half)]
+        : [Rect.fromLTWH(0, 0, size.width, size.height)];
+    for (var i = 0; i < rects.length; i++) {
+      final slot = lanes ? i + 1 : 0;
+      final rect = rects[i];
+      canvas.drawLine(Offset(0, rect.center.dy), Offset(size.width, rect.center.dy), linePaint);
+      if (useDetail) {
+        final (mins, maxs) = _arrays(slot, d.mins, d.maxs, d.channels);
+        final from = (start * durationSec - d.startSec) / d.spanSec;
+        final to = (end * durationSec - d.startSec) / d.spanSec;
+        final inView = (to - from) * d.length;
+        if (inView * 2 <= cols) {
+          _paintSamples(canvas, rect, d, mins, maxs, playedPaint, restPaint, playX);
+        } else {
+          _paintColumns(canvas, rect, _group(slot, mins, mins, maxs, cols, from, to), playedPaint, restPaint, playX);
+        }
       } else {
-        final c = _group(d, d.mins, d.maxs, cols, from, to);
-        _paintColumns(canvas, size, c, playedPaint, restPaint, playX);
+        final (mins, maxs) = _arrays(slot, waveform.mins, waveform.maxs, waveform.channels);
+        _paintColumns(canvas, rect, _group(slot, mins, mins, maxs, cols, start, end), playedPaint, restPaint, playX);
       }
-    } else {
-      final c = _group(waveform, waveform.mins, waveform.maxs, cols, start, end);
-      _paintColumns(canvas, size, c, playedPaint, restPaint, playX);
+    }
+    if (lanes) {
+      canvas.drawLine(Offset(0, half), Offset(size.width, half), Paint()..color = baseline..strokeWidth = 1.5);
+      for (var i = 0; i < 2; i++) {
+        final tp = TextPainter(
+          text: TextSpan(text: i == 0 ? 'L' : 'R', style: TextStyle(color: rest, fontSize: 11, fontWeight: FontWeight.w600)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(4, rects[i].top + 2));
+      }
     }
 
     if (playX >= 0 && playX <= size.width) {
@@ -262,11 +291,11 @@ class _WaveformPainter extends CustomPainter {
     }
   }
 
-  void _paintColumns(Canvas canvas, Size size, ({Float32List mins, Float32List maxs}) c, Paint playedPaint, Paint restPaint, double playX) {
-    final mid = size.height / 2;
+  void _paintColumns(Canvas canvas, Rect rect, ({Float32List mins, Float32List maxs}) c, Paint playedPaint, Paint restPaint, double playX) {
+    final mid = rect.center.dy, h = rect.height / 2;
     for (var x = 0; x < c.mins.length; x++) {
-      var top = mid - (c.maxs[x] * amp).clamp(-1.0, 1.0) * mid;
-      var bottom = mid - (c.mins[x] * amp).clamp(-1.0, 1.0) * mid;
+      var top = mid - (c.maxs[x] * amp).clamp(-1.0, 1.0) * h;
+      var bottom = mid - (c.mins[x] * amp).clamp(-1.0, 1.0) * h;
       // 무음도 가는 선으로 보이게 한다 (최소 1px).
       if (bottom - top < 1) {
         top = mid - 0.5;
@@ -277,18 +306,19 @@ class _WaveformPainter extends CustomPainter {
   }
 
   /// 칸이 화소보다 드문 끝까지 확대한 모습: 프레임들을 선으로 잇고, 넉넉하면 점을 찍는다.
-  void _paintSamples(Canvas canvas, Size size, WaveformDetail d, Paint playedPaint, Paint restPaint, double playX) {
-    final mid = size.height / 2;
+  void _paintSamples(Canvas canvas, Rect rect, WaveformDetail d, Float32List mins, Float32List maxs, Paint playedPaint, Paint restPaint, double playX) {
+    final mid = rect.center.dy, h = rect.height / 2, width = rect.width;
     final n = d.length;
-    final perColumnPx = size.width / (span * durationSec / d.spanSec * n);
+    final perColumnPx = width / (span * durationSec / d.spanSec * n);
     final first = ((start * durationSec - d.startSec) / d.spanSec * n).floor() - 1;
     final last = ((start + span) * durationSec - d.startSec) / d.spanSec * n;
-    double xOf(int j) => ((d.startSec + (j + 0.5) / n * d.spanSec) / durationSec - start) / span * size.width;
+    double xOf(int j) => ((d.startSec + (j + 0.5) / n * d.spanSec) / durationSec - start) / span * width;
+    double yOf(double v) => mid - (v * amp).clamp(-1.0, 1.0) * h;
     final hiPath = Path(), loPath = Path();
     var started = false;
     for (var j = first.clamp(0, n - 1); j <= last.ceil() + 1 && j < n; j++) {
       final x = xOf(j);
-      final yHi = mid - (d.maxs[j] * amp).clamp(-1.0, 1.0) * mid, yLo = mid - (d.mins[j] * amp).clamp(-1.0, 1.0) * mid;
+      final yHi = yOf(maxs[j]), yLo = yOf(mins[j]);
       if (!started) {
         hiPath.moveTo(x, yHi);
         loPath.moveTo(x, yLo);
@@ -300,11 +330,11 @@ class _WaveformPainter extends CustomPainter {
     }
     for (final path in [hiPath, loPath]) {
       canvas.save();
-      canvas.clipRect(Rect.fromLTWH(0, 0, playX.clamp(0.0, size.width), size.height));
+      canvas.clipRect(Rect.fromLTWH(0, rect.top, playX.clamp(0.0, width), rect.height));
       canvas.drawPath(path, Paint()..color = played..style = PaintingStyle.stroke..strokeWidth = 1.5);
       canvas.restore();
       canvas.save();
-      canvas.clipRect(Rect.fromLTWH(playX.clamp(0.0, size.width), 0, size.width, size.height));
+      canvas.clipRect(Rect.fromLTWH(playX.clamp(0.0, width), rect.top, width, rect.height));
       canvas.drawPath(path, Paint()..color = rest.withValues(alpha: 0.9)..style = PaintingStyle.stroke..strokeWidth = 1.5);
       canvas.restore();
     }
@@ -312,8 +342,8 @@ class _WaveformPainter extends CustomPainter {
       for (var j = first.clamp(0, n - 1); j <= last.ceil() + 1 && j < n; j++) {
         final x = xOf(j);
         final p = x < playX ? playedPaint : restPaint;
-        canvas.drawCircle(Offset(x, mid - (d.maxs[j] * amp).clamp(-1.0, 1.0) * mid), 2.5, p);
-        if (d.mins[j] != d.maxs[j]) canvas.drawCircle(Offset(x, mid - (d.mins[j] * amp).clamp(-1.0, 1.0) * mid), 2.5, p);
+        canvas.drawCircle(Offset(x, yOf(maxs[j])), 2.5, p);
+        if (mins[j] != maxs[j]) canvas.drawCircle(Offset(x, yOf(mins[j])), 2.5, p);
       }
     }
   }
@@ -324,12 +354,22 @@ class _WaveformPainter extends CustomPainter {
       old.start != start ||
       old.span != span ||
       old.amp != amp ||
+      old.split != split ||
       !identical(old.waveform, waveform) ||
       !identical(old.detail, detail) ||
       old.played != played ||
       old.rest != rest ||
       old.playhead != playhead ||
       old.baseline != baseline;
+}
+
+class _Grouped {
+  const _Grouped(this.source, this.count, this.from, this.to, this.result);
+
+  final Object source;
+  final int count;
+  final double from, to;
+  final ({Float32List mins, Float32List maxs}) result;
 }
 
 /// 파형 계산 중에 보이는 자리표시: 같은 높이의 빈 상자.

@@ -68,6 +68,7 @@ class FakeAudioEngine implements AudioEngine {
       spanSec: spanSec,
       mins: Float32List.fromList([for (var i = 0; i < n; i++) -0.5]),
       maxs: Float32List.fromList([for (var i = 0; i < n; i++) 0.5]),
+      channels: waveStereo ? _channels(Float32List.fromList([for (var i = 0; i < n; i++) 0.5])) : null,
     );
   }
 
@@ -330,9 +331,24 @@ class FakeAudioEngine implements AudioEngine {
     return rangeLoudness;
   }
 
+  /// true면 파형에 채널별 피크(왼쪽은 양의 램프, 오른쪽은 그 음수·절반)가 들어 있다 (L/R 따로 보기).
+  bool waveStereo = false;
+
+  ChannelPeaks _channels(Float32List maxs) {
+    final n = maxs.length;
+    return ChannelPeaks(
+      leftMins: Float32List(n),
+      leftMaxs: maxs,
+      rightMins: Float32List.fromList([for (final v in maxs) -v / 2]),
+      rightMaxs: Float32List(n),
+    );
+  }
+
   Waveform _ramp() {
     const n = 400;
+    final ramp = Float32List.fromList([for (var i = 0; i < n; i++) (i + 1) / n]);
     return Waveform(
+      channels: waveStereo ? _channels(ramp) : null,
       floorDb: waveFloorDb,
       medianDb: waveMedianDb,
       loudness: waveLoudness,

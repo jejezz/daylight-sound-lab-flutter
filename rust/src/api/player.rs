@@ -130,6 +130,11 @@ pub struct EnginePeaks {
     pub frames_per_peak: u32,
     pub mins: Vec<f32>,
     pub maxs: Vec<f32>,
+    /// 왼쪽·오른쪽 채널 따로의 피크 (L/R 따로 보기). 스테레오 이상일 때만 채우고 모노는 비어 있다. 길이는 `mins`와 같다.
+    pub left_mins: Vec<f32>,
+    pub left_maxs: Vec<f32>,
+    pub right_mins: Vec<f32>,
+    pub right_maxs: Vec<f32>,
     pub floor_db: Option<f32>,
     pub median_db: Option<f32>,
     /// 같은 읽기에서 잰 음량 정보.
@@ -222,6 +227,10 @@ pub fn compute_waveform(path: String) -> anyhow::Result<EnginePeaks> {
         frames_per_peak: p.frames_per_peak,
         mins: p.mins,
         maxs: p.maxs,
+        left_mins: p.channels.l_mins,
+        left_maxs: p.channels.l_maxs,
+        right_mins: p.channels.r_mins,
+        right_maxs: p.channels.r_maxs,
         floor_db: p.levels.map(|l| l.floor_db),
         median_db: p.levels.map(|l| l.median_db),
         loudness: p.stats.into(),
@@ -236,6 +245,11 @@ pub struct EngineWaveRange {
     pub span_sec: f64,
     pub mins: Vec<f32>,
     pub maxs: Vec<f32>,
+    /// 채널별 (스테레오 이상일 때만, 모노는 비어 있다). 길이는 `mins`와 같다.
+    pub left_mins: Vec<f32>,
+    pub left_maxs: Vec<f32>,
+    pub right_mins: Vec<f32>,
+    pub right_maxs: Vec<f32>,
 }
 
 /// [start_sec]부터 [span_sec]초를 [columns]칸으로 묶는다 (그 구간만 디코딩한다).
@@ -249,6 +263,10 @@ pub fn compute_waveform_range(path: String, start_sec: f64, span_sec: f64, colum
         span_sec: r.frames as f64 / r.sample_rate as f64,
         mins: r.mins,
         maxs: r.maxs,
+        left_mins: r.channels.l_mins,
+        left_maxs: r.channels.l_maxs,
+        right_mins: r.channels.r_mins,
+        right_maxs: r.channels.r_maxs,
     })
 }
 

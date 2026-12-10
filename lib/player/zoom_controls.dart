@@ -327,7 +327,10 @@ String formatAmplitude(double a) {
 
 /// 파형 왼쪽의 진폭 눈금 (+a · 0 · −a). 세로로 확대하면 화면 끝의 값 a = 1/배율이 된다.
 class AmplitudeGutter extends StatelessWidget {
-  const AmplitudeGutter({super.key, this.view});
+  const AmplitudeGutter({super.key, this.view, this.split = false});
+
+  /// L/R 따로 보기: 위·아래 절반이 각각 ±1/배율 눈금을 가진다.
+  final bool split;
 
   /// null이면 배율 1 (±1).
   final ViewRange? view;
@@ -340,13 +343,22 @@ class AmplitudeGutter extends StatelessWidget {
       final a = formatAmplitude(1 / zoom);
       // "−0.016"처럼 긴 값은 칸(44 px)에 맞게 줄여 그린다 — 자르면 "+0.2"처럼 틀린 값으로 읽힌다.
       Widget fit(Text t) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: t);
-      return Column(
+      Widget lane({Key? topKey}) => Column(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          fit(Text('+$a', key: const ValueKey('ampTop'), style: style, maxLines: 1)),
+          fit(Text('+$a', key: topKey, style: style, maxLines: 1)),
           Text('0', style: style, textAlign: TextAlign.right),
           fit(Text('−$a', style: style, maxLines: 1)),
+        ],
+      );
+      if (!split) return lane(topKey: const ValueKey('ampTop'));
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: lane(topKey: const ValueKey('ampTop'))),
+          const SizedBox(height: 3),
+          Expanded(child: lane()),
         ],
       );
     }

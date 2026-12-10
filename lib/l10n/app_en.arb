@@ -600,6 +600,7 @@
   "cutPreviewNext": "Next cut (listen from 1 s before)",
   "cutPreviewCancel": "Cancel",
   "cutPreviewConfirm": "Cut",
+  "waveChannelsToggle": "Show left and right channels separately or combined",
   "loudnessToggle": "Show or hide loudness",
   "loudnessScopeFile": "Whole file",
   "loudnessScopeSelection": "Selection",
