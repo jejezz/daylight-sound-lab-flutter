@@ -370,10 +370,8 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
   `AppFonts.userContent`(시스템 글꼴)로 표시한다.
 - UI 아이콘은 Phosphor Duotone만 쓴다: `AppIcon(AppIcons.…)`. 아이콘을 더하려면 `tool/icon/phosphor.json`에 한 줄을 넣고
   `python tool/icon/phosphor_icons.py`를 다시 실행한다 (`lib/theme/app_icons.dart`는 손으로 고치지 않는다). `Icons.`는 쓰지 않는다.
-- 앱 아이콘 글리프(`assets/icon/source_glyph.png`)는 Pillow로 그린 **임시 파형 글리프**다. Icons8 글리프로 바꾼 뒤
-  `python tool/icon/generate_icons.py <icons8-grinning-cat-1024.png>`를 다시 실행한다(고양이 원본은 templates 저장소
-  `common/tool/icon/`에 있고 이 저장소에는 두지 않는다). 판 hue는 111로 고정했다(`assets/icon/cat.json`) — 앱이 많아져
-  20° 떨어진 hue가 없어, 가장 넓은 빈 구간의 가운데(notes2hub 98°와 daylight-broom 124° 사이)를 골랐다.
+- 앱 아이콘은 청록 둥근 카드 + 흰 파형 + 오른쪽 아래 고양이 발자국 도장이다(2026-12-18, 규약 icons.md의 "도장 방식"). `python3 tool/icon/make_soundlab_icon.py`가 직접 그려
+  `assets/icon/source_glyph.png`와 macOS·Windows·Linux 아이콘을 만든다. 판은 크림색 단색, Windows·Linux는 판 없이 모양만. 도장은 모든 앱이 같은 크기(마스터 1024px에서 388px)이고 높이는 약 91%다. 손으로 고치지 않는다. `generate_icons.py`는 공통 파일 사본이라 건드리지 않는다. 고양이 원본·`cat.json`은 쓰지 않는다.
 - macOS 마이크: `NSMicrophoneUsageDescription`(Info.plist)과 `com.apple.security.device.audio-input`(entitlements)을 넣어 두었다.
   샌드박스는 규약대로 끈다.
 - 릴리스는 macOS·Windows·Linux를 만든다. macOS 빌드(`release.yml`의 `build-macos`)는 저장소 변수 `BUILD_MACOS=true`일 때만
