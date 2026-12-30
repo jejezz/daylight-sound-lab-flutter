@@ -22,7 +22,6 @@ import '../settings/settings_dialog.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 import '../update/update_dialogs.dart' show formatBytes;
-import '../window/focus_tint.dart';
 import 'file_history.dart';
 import 'home_screen.dart';
 
@@ -438,7 +437,6 @@ class _TabBarState extends State<_TabBar> {
           ),
           child: Stack(
             children: [
-              const Positioned.fill(child: FocusTint()),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

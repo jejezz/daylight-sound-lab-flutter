@@ -14,7 +14,6 @@ import '../player/audio_engine.dart';
 import '../player/preview_player.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
-import '../window/focus_tint.dart';
 import 'record_settings.dart';
 
 /// 녹음 파일을 두는 기본 폴더: 문서 폴더 아래 앱 이름 폴더.
@@ -379,7 +378,7 @@ class _RecordScreenState extends State<RecordScreen> {
         if (!didPop) _confirmDiscard();
       },
       child: Scaffold(
-        appBar: AppBar(flexibleSpace: const FocusTint(), title: Text(l10n.recordTitle)),
+        appBar: AppBar(title: Text(l10n.recordTitle)),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
