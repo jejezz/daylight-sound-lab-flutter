@@ -11,7 +11,6 @@ import '../l10n/app_localizations.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
 import '../update/update_dialogs.dart' show formatBytes;
-import '../window/focus_tint.dart';
 import 'audio_engine.dart';
 import 'axis_ticks.dart';
 import 'dock.dart';
@@ -1635,7 +1634,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
             appBar: !widget.showAppBar
                 ? null
                 : AppBar(
-              flexibleSpace: const FocusTint(),
               leading: widget.onBack == null
                   ? null
                   : IconButton(

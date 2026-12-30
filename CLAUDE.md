@@ -377,3 +377,7 @@ https://github.com/jejezz/application-release-templates/tree/main/conventions
 - 릴리스는 macOS·Windows·Linux를 만든다. macOS 빌드(`release.yml`의 `build-macos`)는 저장소 변수 `BUILD_MACOS=true`일 때만
   돈다(서명 시크릿은 등록되어 있고 v0.1.0부터 켰다). 끄면 `.github/release-notes-header.md`의 macOS 줄도 뺀다.
 - `window_manager ^0.5.2`, `screen_retriever ^0.2.2`로 고정한다. 더 새 버전은 공통 코드(`lib/window/`)의 API와 맞지 않는다.
+
+## 제목 표시줄과 앱 바
+
+- 공통 규약 `conventions/title-bar.md` 적용(2026-12-30). OS가 그리는 제목 표시줄을 바로 아래 앱 바와 같은 색으로 잇고, 창 테두리는 구분선 색을 그 위에 섞어 그린다(`lib/window/title_bar_style.dart`, `windows/runner/title_bar.*`, `MainFlutterWindow.swift`의 `TitleBarStyle`). **제목은 숨기지 않는다**: 이 앱의 제목줄은 탭 줄이라 앱 이름이 없다. 색은 탭 줄과 같다. macOS는 **미확인**. `FocusTint`는 다시 넣지 않는다.

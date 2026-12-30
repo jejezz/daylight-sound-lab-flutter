@@ -18,7 +18,6 @@ import '../player/loudness_info.dart';
 import '../player/user_presets.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
-import '../window/focus_tint.dart';
 import 'batch_runner.dart';
 import 'batch_settings.dart';
 
@@ -199,7 +198,6 @@ class _BatchScreenState extends State<BatchScreen> {
             autofocus: true,
             child: Scaffold(
               appBar: AppBar(
-                flexibleSpace: const FocusTint(),
                 title: Text(l10n.batchTitle),
               ),
               body: DropTarget(

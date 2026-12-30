@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 
-import '../app_identity.dart';
 import '../help/shortcuts_dialog.dart';
 import '../l10n/app_localizations.dart';
 import '../archive/edit_archive.dart';
@@ -24,7 +23,7 @@ import '../record/record_settings.dart';
 import '../settings/settings_dialog.dart';
 import '../theme/app_icons.dart';
 import '../theme/app_theme.dart';
-import '../window/focus_tint.dart';
+import '../window/app_bar_title.dart';
 import 'file_history.dart';
 import 'reveal_file.dart';
 
@@ -217,8 +216,7 @@ class _HomeScreenState extends State<HomeScreen> {
           appBar: !widget.showAppBar
               ? null
               : AppBar(
-            flexibleSpace: const FocusTint(),
-            title: const Text(AppIdentity.displayName),
+            title: const AppBarTitle(),
             actions: [
               IconButton(
                 tooltip: l10n.settingsTooltip,
